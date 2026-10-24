@@ -759,6 +759,153 @@ class MediaRepository(
         }
     }
 
+    fun getTrendingAnime(): Flow<List<JikanAnime>> = flow {
+        val cacheKey = "trending_anime"
+        val cached = ApiCache.get<List<JikanAnime>>(cacheKey)
+        if (cached != null) {
+            emit(cached)
+            return@flow
+        }
+
+        try {
+            val gql = """
+            query {
+              Page(page: 1, perPage: 20) {
+                media(type: ANIME, sort: TRENDING_DESC, isAdult: false) {
+                  id
+                  title { english romaji userPreferred }
+                  coverImage { extraLarge large }
+                  bannerImage
+                  startDate { year }
+                  meanScore
+                  description
+                  genres
+                  episodes
+                  status
+                }
+              }
+            }
+            """.trimIndent()
+            val req = com.loopa.network.AniListRequest(gql, null)
+            val res = anilistApi.query(req)
+            val mediaList = res.data?.Page?.media
+            if (!mediaList.isNullOrEmpty()) {
+                val list = mediaList.map { a ->
+                    val cleanTitle = a.title?.english ?: a.title?.romaji ?: a.title?.userPreferred ?: "Unknown"
+                    val cover = a.coverImage?.extraLarge ?: a.coverImage?.large
+                    val cleanSynopsis = a.description?.replace(Regex("<[^>]*>"), "")
+                    val scoreOutOf10 = a.meanScore?.let { it / 10.0 }
+                    JikanAnime(
+                        malId = a.id,
+                        title = cleanTitle,
+                        synopsis = cleanSynopsis,
+                        images = com.loopa.model.JikanImages(
+                            jpg = com.loopa.model.JikanJpg(
+                                imageUrl = cover,
+                                largeImageUrl = cover
+                            )
+                        ),
+                        score = scoreOutOf10
+                    )
+                }
+                ApiCache.put(cacheKey, list)
+                emit(list)
+                return@flow
+            }
+        } catch (e: Exception) {
+            android.util.Log.w("MediaRepository", "AniList getTrendingAnime failed: ${e.message}")
+        }
+
+        try {
+            val response = kitsuApi.getTrendingAnime(20)
+            val kitsuList = response.data
+            if (!kitsuList.isNullOrEmpty()) {
+                val list = kitsuList.map { k ->
+                    val t = k.attributes?.canonicalTitle ?: k.attributes?.titles?.en ?: k.attributes?.titles?.en_jp ?: "Unknown"
+                    val img = k.attributes?.posterImage?.large ?: k.attributes?.posterImage?.original ?: k.attributes?.posterImage?.small
+                    val scoreVal = k.attributes?.averageRating?.toDoubleOrNull()?.let { it / 10.0 }
+                    JikanAnime(
+                        malId = k.id.toIntOrNull() ?: (100000 + t.hashCode()),
+                        title = t,
+                        synopsis = k.attributes?.synopsis,
+                        images = com.loopa.model.JikanImages(
+                            jpg = com.loopa.model.JikanJpg(
+                                imageUrl = img,
+                                largeImageUrl = img
+                            )
+                        ),
+                        score = scoreVal
+                    )
+                }
+                ApiCache.put(cacheKey, list)
+                emit(list)
+                return@flow
+            }
+        } catch (_: Exception) {}
+
+        emit(emptyList())
+    }
+
+    fun getPopularAnime(): Flow<List<JikanAnime>> = flow {
+        val cacheKey = "popular_anime"
+        val cached = ApiCache.get<List<JikanAnime>>(cacheKey)
+        if (cached != null) {
+            emit(cached)
+            return@flow
+        }
+
+        try {
+            val gql = """
+            query {
+              Page(page: 1, perPage: 20) {
+                media(type: ANIME, sort: POPULARITY_DESC, isAdult: false) {
+                  id
+                  title { english romaji userPreferred }
+                  coverImage { extraLarge large }
+                  bannerImage
+                  startDate { year }
+                  meanScore
+                  description
+                  genres
+                  episodes
+                  status
+                }
+              }
+            }
+            """.trimIndent()
+            val req = com.loopa.network.AniListRequest(gql, null)
+            val res = anilistApi.query(req)
+            val mediaList = res.data?.Page?.media
+            if (!mediaList.isNullOrEmpty()) {
+                val list = mediaList.map { a ->
+                    val cleanTitle = a.title?.english ?: a.title?.romaji ?: a.title?.userPreferred ?: "Unknown"
+                    val cover = a.coverImage?.extraLarge ?: a.coverImage?.large
+                    val cleanSynopsis = a.description?.replace(Regex("<[^>]*>"), "")
+                    val scoreOutOf10 = a.meanScore?.let { it / 10.0 }
+                    JikanAnime(
+                        malId = a.id,
+                        title = cleanTitle,
+                        synopsis = cleanSynopsis,
+                        images = com.loopa.model.JikanImages(
+                            jpg = com.loopa.model.JikanJpg(
+                                imageUrl = cover,
+                                largeImageUrl = cover
+                            )
+                        ),
+                        score = scoreOutOf10
+                    )
+                }
+                ApiCache.put(cacheKey, list)
+                emit(list)
+                return@flow
+            }
+        } catch (e: Exception) {
+            android.util.Log.w("MediaRepository", "AniList getPopularAnime failed: ${e.message}")
+        }
+
+        emit(emptyList())
+    }
+
     fun getTopAnime(): Flow<List<JikanAnime>> = flow {
         val cacheKey = "top_anime"
         val cached = ApiCache.get<List<JikanAnime>>(cacheKey)

@@ -284,6 +284,12 @@ class MediaViewModel(application: Application) : AndroidViewModel(application) {
     private val _popularTv = MutableStateFlow<List<TmdbMovie>>(emptyList())
     val popularTv: StateFlow<List<TmdbMovie>> = _popularTv.asStateFlow()
 
+    private val _trendingAnime = MutableStateFlow<List<com.loopa.model.JikanAnime>>(emptyList())
+    val trendingAnime: StateFlow<List<com.loopa.model.JikanAnime>> = _trendingAnime.asStateFlow()
+
+    private val _popularAnime = MutableStateFlow<List<com.loopa.model.JikanAnime>>(emptyList())
+    val popularAnime: StateFlow<List<com.loopa.model.JikanAnime>> = _popularAnime.asStateFlow()
+
     private val _topAnime = MutableStateFlow<List<com.loopa.model.JikanAnime>>(emptyList())
     val topAnime: StateFlow<List<com.loopa.model.JikanAnime>> = _topAnime.asStateFlow()
 
@@ -861,6 +867,18 @@ class MediaViewModel(application: Application) : AndroidViewModel(application) {
                 repository.getPopularTv(apiKey)
                     .catch { /* ignore */ }
                     .collect { tv -> _popularTv.value = tv }
+            }
+
+            launch {
+                repository.getTrendingAnime()
+                    .catch { /* ignore */ }
+                    .collect { anime -> _trendingAnime.value = anime }
+            }
+
+            launch {
+                repository.getPopularAnime()
+                    .catch { /* ignore */ }
+                    .collect { anime -> _popularAnime.value = anime }
             }
 
             launch {

@@ -156,33 +156,8 @@
                 </div>
 
                 <!-- Hero Section (Spotlight) -->
-                <div id="hero-section" class="relative w-full h-[56vh] min-h-[440px] max-h-[620px] rounded-[26px] overflow-hidden border-2 border-[#2C2C35] bg-[#141414]">
+                <div id="hero-section" class="discover-section relative w-full h-[56vh] min-h-[440px] max-h-[620px] rounded-[26px] overflow-hidden border-2 border-[#2C2C35] bg-[#141414]" data-cat="all">
                 </div>
-
-                <!-- Trending Now Row -->
-                <section class="discover-section" data-cat="all,movies,series">
-                    <div class="flex items-center justify-between mb-3 px-1 md:px-2">
-                        <div class="flex items-center gap-3">
-                            <span class="w-2.5 h-2.5 rounded-full bg-[#FF6A2B]"></span>
-                            <h2 class="text-xl font-black text-[#F3F0E8] uppercase tracking-tight">Trending Now</h2>
-                            <a class="see-all-link ml-2 font-black text-xs text-[#FF6A2B]" href="#" data-see-all="trending">See All <i class="fa-solid fa-chevron-right text-[9px]"></i></a>
-                        </div>
-                        <div class="flex gap-2 items-center">
-                            <button id="btnRefreshRadar" title="Refresh content" class="header-nav-btn" onclick="App.refreshDashboard()">
-                                <i class="fa-solid fa-rotate text-[10px]"></i>
-                            </button>
-                            <button class="header-nav-btn" onclick="App.scrollRow('row-trending', 'left')">
-                                <i class="fa-solid fa-chevron-left text-[10px]"></i>
-                            </button>
-                            <button class="header-nav-btn" onclick="App.scrollRow('row-trending', 'right')">
-                                <i class="fa-solid fa-chevron-right text-[10px]"></i>
-                            </button>
-                        </div>
-                    </div>
-                    <div class="scroll-fade-container">
-                        <div class="flex gap-3 md:gap-3.5 overflow-x-auto no-scrollbar py-3 px-1" id="row-trending"></div>
-                    </div>
-                </section>
 
                 <!-- Top 10 Today Row (Monumental Typography) -->
                 <section id="top10-section" class="discover-section" data-cat="all">
@@ -208,7 +183,56 @@
                     </div>
                 </section>
 
-                <!-- Popular Movies Row -->
+                <!-- ── 1. ALL CATEGORY ROWS ──────────────────────────────────────── -->
+                <!-- Trending Now (All) -->
+                <section class="discover-section" data-cat="all">
+                    <div class="flex items-center justify-between mb-3 px-1 md:px-2">
+                        <div class="flex items-center gap-3">
+                            <span class="w-2.5 h-2.5 rounded-full bg-[#FF6A2B]"></span>
+                            <h2 class="text-xl font-black text-[#F3F0E8] uppercase tracking-tight">Trending Now</h2>
+                            <a class="see-all-link ml-2 font-black text-xs text-[#FF6A2B]" href="#" data-see-all="trending">See All <i class="fa-solid fa-chevron-right text-[9px]"></i></a>
+                        </div>
+                        <div class="flex gap-2 items-center">
+                            <button id="btnRefreshRadar" title="Refresh content" class="header-nav-btn" onclick="App.refreshDashboard()">
+                                <i class="fa-solid fa-rotate text-[10px]"></i>
+                            </button>
+                            <button class="header-nav-btn" onclick="App.scrollRow('row-trending', 'left')">
+                                <i class="fa-solid fa-chevron-left text-[10px]"></i>
+                            </button>
+                            <button class="header-nav-btn" onclick="App.scrollRow('row-trending', 'right')">
+                                <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="scroll-fade-container">
+                        <div class="flex gap-3 md:gap-3.5 overflow-x-auto no-scrollbar py-3 px-1" id="row-trending"></div>
+                    </div>
+                </section>
+
+                <!-- ── 2. MOVIES CATEGORY ROWS (Trending, Popular, Top Rated, Upcoming) -->
+                <!-- Trending Movies -->
+                <section class="discover-section hidden" data-cat="movies">
+                    <div class="flex items-center justify-between mb-3 px-1 md:px-2">
+                        <div class="flex items-center gap-3">
+                            <span class="w-2.5 h-2.5 rounded-full bg-[#FF6A2B]"></span>
+                            <h2 class="text-xl font-black text-[#F3F0E8] uppercase tracking-tight">Trending Movies</h2>
+                            <a class="see-all-link ml-2 font-black text-xs text-[#FF6A2B]" href="#" data-see-all="movies">See All <i class="fa-solid fa-chevron-right text-[9px]"></i></a>
+                        </div>
+                        <div class="flex gap-2">
+                            <button class="header-nav-btn" onclick="App.scrollRow('row-trending-movies', 'left')">
+                                <i class="fa-solid fa-chevron-left text-[10px]"></i>
+                            </button>
+                            <button class="header-nav-btn" onclick="App.scrollRow('row-trending-movies', 'right')">
+                                <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="scroll-fade-container">
+                        <div class="flex gap-3 md:gap-3.5 overflow-x-auto no-scrollbar py-3 px-1" id="row-trending-movies"></div>
+                    </div>
+                </section>
+
+                <!-- Popular Movies (All & Movies) -->
                 <section class="discover-section" data-cat="all,movies">
                     <div class="flex items-center justify-between mb-3 px-1 md:px-2">
                         <div class="flex items-center gap-3">
@@ -230,13 +254,80 @@
                     </div>
                 </section>
 
-                <!-- Popular TV Shows Row -->
-                <section class="discover-section" data-cat="all,series">
+                <!-- Top Rated Movies (All & Movies) -->
+                <section class="discover-section" data-cat="all,movies">
                     <div class="flex items-center justify-between mb-3 px-1 md:px-2">
-                        <div class="flex items-center gap-4">
+                        <div class="flex items-center gap-3">
+                            <span class="w-2.5 h-2.5 rounded-full bg-[#FF6A2B]"></span>
+                            <h2 class="text-xl font-black text-[#F3F0E8] uppercase tracking-tight">Top Rated Movies</h2>
+                            <a class="see-all-link ml-2 font-black text-xs text-[#FF6A2B]" href="#" data-see-all="movies">See All <i class="fa-solid fa-chevron-right text-[9px]"></i></a>
+                        </div>
+                        <div class="flex gap-2">
+                            <button class="header-nav-btn" onclick="App.scrollRow('row-top-movies', 'left')">
+                                <i class="fa-solid fa-chevron-left text-[10px]"></i>
+                            </button>
+                            <button class="header-nav-btn" onclick="App.scrollRow('row-top-movies', 'right')">
+                                <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="scroll-fade-container">
+                        <div class="flex gap-3 md:gap-3.5 overflow-x-auto no-scrollbar py-3 px-1" id="row-top-movies"></div>
+                    </div>
+                </section>
+
+                <!-- Upcoming Movies (All & Movies) -->
+                <section class="discover-section" data-cat="all,movies">
+                    <div class="flex items-center justify-between mb-3 px-1 md:px-2">
+                        <div class="flex items-center gap-3">
+                            <span class="w-2.5 h-2.5 rounded-full bg-[#FF6A2B]"></span>
+                            <h2 class="text-xl font-black text-[#F3F0E8] uppercase tracking-tight">Upcoming Movies</h2>
+                            <a class="see-all-link ml-2 font-black text-xs text-[#FF6A2B]" href="#" data-see-all="movies">See All <i class="fa-solid fa-chevron-right text-[9px]"></i></a>
+                        </div>
+                        <div class="flex gap-2">
+                            <button class="header-nav-btn" onclick="App.scrollRow('row-upcoming-movies', 'left')">
+                                <i class="fa-solid fa-chevron-left text-[10px]"></i>
+                            </button>
+                            <button class="header-nav-btn" onclick="App.scrollRow('row-upcoming-movies', 'right')">
+                                <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="scroll-fade-container">
+                        <div class="flex gap-3 md:gap-3.5 overflow-x-auto no-scrollbar py-3 px-1" id="row-upcoming-movies"></div>
+                    </div>
+                </section>
+
+                <!-- ── 3. SERIES CATEGORY ROWS (Trending, Popular, Top Rated, Upcoming) -->
+                <!-- Trending Series -->
+                <section class="discover-section hidden" data-cat="series">
+                    <div class="flex items-center justify-between mb-3 px-1 md:px-2">
+                        <div class="flex items-center gap-3">
+                            <span class="w-2.5 h-2.5 rounded-full bg-[#DFFF5E]"></span>
+                            <h2 class="text-xl font-black text-[#F3F0E8] uppercase tracking-tight">Trending Series</h2>
+                            <a class="see-all-link ml-2 font-black text-xs text-[#DFFF5E]" href="#" data-see-all="tv">See All <i class="fa-solid fa-chevron-right text-[9px]"></i></a>
+                        </div>
+                        <div class="flex gap-2">
+                            <button class="header-nav-btn" onclick="App.scrollRow('row-trending-tv', 'left')">
+                                <i class="fa-solid fa-chevron-left text-[10px]"></i>
+                            </button>
+                            <button class="header-nav-btn" onclick="App.scrollRow('row-trending-tv', 'right')">
+                                <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="scroll-fade-container">
+                        <div class="flex gap-3 md:gap-3.5 overflow-x-auto no-scrollbar py-3 px-1" id="row-trending-tv"></div>
+                    </div>
+                </section>
+
+                <!-- Popular TV Shows -->
+                <section class="discover-section hidden" data-cat="series">
+                    <div class="flex items-center justify-between mb-3 px-1 md:px-2">
+                        <div class="flex items-center gap-3">
                             <span class="w-2.5 h-2.5 rounded-full bg-[#DFFF5E]"></span>
                             <h2 class="text-xl font-black text-[#F3F0E8] uppercase tracking-tight">Popular TV Shows</h2>
-                            <a class="see-all-link font-black text-xs text-[#DFFF5E]" href="#" data-see-all="tv">See All <i class="fa-solid fa-chevron-right text-[9px]"></i></a>
+                            <a class="see-all-link ml-2 font-black text-xs text-[#DFFF5E]" href="#" data-see-all="tv">See All <i class="fa-solid fa-chevron-right text-[9px]"></i></a>
                         </div>
                         <div class="flex gap-2">
                             <button class="header-nav-btn" onclick="App.scrollRow('row-tv', 'left')">
@@ -252,12 +343,101 @@
                     </div>
                 </section>
 
-                <!-- Top Rated Anime Row -->
-                <section class="discover-section" data-cat="all,anime">
+                <!-- Top Rated TV -->
+                <section class="discover-section hidden" data-cat="series">
+                    <div class="flex items-center justify-between mb-3 px-1 md:px-2">
+                        <div class="flex items-center gap-3">
+                            <span class="w-2.5 h-2.5 rounded-full bg-[#DFFF5E]"></span>
+                            <h2 class="text-xl font-black text-[#F3F0E8] uppercase tracking-tight">Top Rated TV</h2>
+                            <a class="see-all-link ml-2 font-black text-xs text-[#DFFF5E]" href="#" data-see-all="tv">See All <i class="fa-solid fa-chevron-right text-[9px]"></i></a>
+                        </div>
+                        <div class="flex gap-2">
+                            <button class="header-nav-btn" onclick="App.scrollRow('row-top-tv', 'left')">
+                                <i class="fa-solid fa-chevron-left text-[10px]"></i>
+                            </button>
+                            <button class="header-nav-btn" onclick="App.scrollRow('row-top-tv', 'right')">
+                                <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="scroll-fade-container">
+                        <div class="flex gap-3 md:gap-3.5 overflow-x-auto no-scrollbar py-3 px-1" id="row-top-tv"></div>
+                    </div>
+                </section>
+
+                <!-- Upcoming Series (Airing Today) -->
+                <section class="discover-section hidden" data-cat="series">
+                    <div class="flex items-center justify-between mb-3 px-1 md:px-2">
+                        <div class="flex items-center gap-3">
+                            <span class="w-2.5 h-2.5 rounded-full bg-[#DFFF5E]"></span>
+                            <h2 class="text-xl font-black text-[#F3F0E8] uppercase tracking-tight">Upcoming Series</h2>
+                            <a class="see-all-link ml-2 font-black text-xs text-[#DFFF5E]" href="#" data-see-all="tv">See All <i class="fa-solid fa-chevron-right text-[9px]"></i></a>
+                        </div>
+                        <div class="flex gap-2">
+                            <button class="header-nav-btn" onclick="App.scrollRow('row-airing-tv', 'left')">
+                                <i class="fa-solid fa-chevron-left text-[10px]"></i>
+                            </button>
+                            <button class="header-nav-btn" onclick="App.scrollRow('row-airing-tv', 'right')">
+                                <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="scroll-fade-container">
+                        <div class="flex gap-3 md:gap-3.5 overflow-x-auto no-scrollbar py-3 px-1" id="row-airing-tv"></div>
+                    </div>
+                </section>
+
+                <!-- ── 4. ANIME CATEGORY ROWS (Trending, Popular, Top Rated, Upcoming) -->
+                <!-- Trending Anime -->
+                <section class="discover-section hidden" data-cat="anime">
                     <div class="flex items-center justify-between mb-3 px-1 md:px-2">
                         <div class="flex items-center gap-3">
                             <span class="w-2.5 h-2.5 rounded-full bg-[#7FD4FF]"></span>
-                            <h2 class="text-xl font-black text-[#F3F0E8] uppercase tracking-tight">Top Anime</h2>
+                            <h2 class="text-xl font-black text-[#F3F0E8] uppercase tracking-tight">Trending Anime</h2>
+                            <a class="see-all-link ml-2 font-black text-xs text-[#7FD4FF]" href="#" data-see-all="anime">See All <i class="fa-solid fa-chevron-right text-[9px]"></i></a>
+                        </div>
+                        <div class="flex gap-2">
+                            <button class="header-nav-btn" onclick="App.scrollRow('row-trending-anime', 'left')">
+                                <i class="fa-solid fa-chevron-left text-[10px]"></i>
+                            </button>
+                            <button class="header-nav-btn" onclick="App.scrollRow('row-trending-anime', 'right')">
+                                <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="scroll-fade-container">
+                        <div class="flex gap-3 md:gap-3.5 overflow-x-auto no-scrollbar py-3 px-1" id="row-trending-anime"></div>
+                    </div>
+                </section>
+
+                <!-- Popular Anime -->
+                <section class="discover-section hidden" data-cat="anime">
+                    <div class="flex items-center justify-between mb-3 px-1 md:px-2">
+                        <div class="flex items-center gap-3">
+                            <span class="w-2.5 h-2.5 rounded-full bg-[#7FD4FF]"></span>
+                            <h2 class="text-xl font-black text-[#F3F0E8] uppercase tracking-tight">Popular Anime</h2>
+                            <a class="see-all-link ml-2 font-black text-xs text-[#7FD4FF]" href="#" data-see-all="anime">See All <i class="fa-solid fa-chevron-right text-[9px]"></i></a>
+                        </div>
+                        <div class="flex gap-2">
+                            <button class="header-nav-btn" onclick="App.scrollRow('row-popular-anime', 'left')">
+                                <i class="fa-solid fa-chevron-left text-[10px]"></i>
+                            </button>
+                            <button class="header-nav-btn" onclick="App.scrollRow('row-popular-anime', 'right')">
+                                <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="scroll-fade-container">
+                        <div class="flex gap-3 md:gap-3.5 overflow-x-auto no-scrollbar py-3 px-1" id="row-popular-anime"></div>
+                    </div>
+                </section>
+
+                <!-- Top Rated Anime -->
+                <section class="discover-section hidden" data-cat="anime">
+                    <div class="flex items-center justify-between mb-3 px-1 md:px-2">
+                        <div class="flex items-center gap-3">
+                            <span class="w-2.5 h-2.5 rounded-full bg-[#7FD4FF]"></span>
+                            <h2 class="text-xl font-black text-[#F3F0E8] uppercase tracking-tight">Top Rated Anime</h2>
                             <a class="see-all-link ml-2 font-black text-xs text-[#7FD4FF]" href="#" data-see-all="anime">See All <i class="fa-solid fa-chevron-right text-[9px]"></i></a>
                         </div>
                         <div class="flex gap-2">
@@ -274,75 +454,25 @@
                     </div>
                 </section>
 
-                <!-- Top Rated Movies Row -->
-                <section class="discover-section hidden" data-cat="movies">
+                <!-- Upcoming Anime -->
+                <section class="discover-section hidden" data-cat="anime">
                     <div class="flex items-center justify-between mb-3 px-1 md:px-2">
-                        <h2 class="text-xl font-black text-[#F3F0E8] uppercase tracking-tight">Top Rated Movies</h2>
+                        <div class="flex items-center gap-3">
+                            <span class="w-2.5 h-2.5 rounded-full bg-[#7FD4FF]"></span>
+                            <h2 class="text-xl font-black text-[#F3F0E8] uppercase tracking-tight">Upcoming Anime</h2>
+                            <a class="see-all-link ml-2 font-black text-xs text-[#7FD4FF]" href="#" data-see-all="anime">See All <i class="fa-solid fa-chevron-right text-[9px]"></i></a>
+                        </div>
                         <div class="flex gap-2">
-                            <button class="header-nav-btn" onclick="App.scrollRow('row-top-movies', 'left')">
+                            <button class="header-nav-btn" onclick="App.scrollRow('row-upcoming-anime', 'left')">
                                 <i class="fa-solid fa-chevron-left text-[10px]"></i>
                             </button>
-                            <button class="header-nav-btn" onclick="App.scrollRow('row-top-movies', 'right')">
+                            <button class="header-nav-btn" onclick="App.scrollRow('row-upcoming-anime', 'right')">
                                 <i class="fa-solid fa-chevron-right text-[10px]"></i>
                             </button>
                         </div>
                     </div>
                     <div class="scroll-fade-container">
-                        <div class="flex gap-3 md:gap-3.5 overflow-x-auto no-scrollbar py-3 px-1" id="row-top-movies"></div>
-                    </div>
-                </section>
-
-                <!-- Upcoming Movies Row -->
-                <section class="discover-section hidden" data-cat="movies">
-                    <div class="flex items-center justify-between mb-3 px-1 md:px-2">
-                        <h2 class="text-xl font-black text-[#F3F0E8] uppercase tracking-tight">Upcoming Movies</h2>
-                        <div class="flex gap-2">
-                            <button class="header-nav-btn" onclick="App.scrollRow('row-upcoming-movies', 'left')">
-                                <i class="fa-solid fa-chevron-left text-[10px]"></i>
-                            </button>
-                            <button class="header-nav-btn" onclick="App.scrollRow('row-upcoming-movies', 'right')">
-                                <i class="fa-solid fa-chevron-right text-[10px]"></i>
-                            </button>
-                        </div>
-                    </div>
-                    <div class="scroll-fade-container">
-                        <div class="flex gap-3 md:gap-3.5 overflow-x-auto no-scrollbar py-3 px-1" id="row-upcoming-movies"></div>
-                    </div>
-                </section>
-
-                <!-- Top Rated TV Row -->
-                <section class="discover-section hidden" data-cat="series">
-                    <div class="flex items-center justify-between mb-3 px-1 md:px-2">
-                        <h2 class="text-xl font-black text-[#F3F0E8] uppercase tracking-tight">Top Rated TV</h2>
-                        <div class="flex gap-2">
-                            <button class="header-nav-btn" onclick="App.scrollRow('row-top-tv', 'left')">
-                                <i class="fa-solid fa-chevron-left text-[10px]"></i>
-                            </button>
-                            <button class="header-nav-btn" onclick="App.scrollRow('row-top-tv', 'right')">
-                                <i class="fa-solid fa-chevron-right text-[10px]"></i>
-                            </button>
-                        </div>
-                    </div>
-                    <div class="scroll-fade-container">
-                        <div class="flex gap-3 md:gap-3.5 overflow-x-auto no-scrollbar py-3 px-1" id="row-top-tv"></div>
-                    </div>
-                </section>
-
-                <!-- Airing Today TV Row -->
-                <section class="discover-section hidden" data-cat="series">
-                    <div class="flex items-center justify-between mb-3 px-1 md:px-2">
-                        <h2 class="text-xl font-black text-[#F3F0E8] uppercase tracking-tight">Airing Today</h2>
-                        <div class="flex gap-2">
-                            <button class="header-nav-btn" onclick="App.scrollRow('row-airing-tv', 'left')">
-                                <i class="fa-solid fa-chevron-left text-[10px]"></i>
-                            </button>
-                            <button class="header-nav-btn" onclick="App.scrollRow('row-airing-tv', 'right')">
-                                <i class="fa-solid fa-chevron-right text-[10px]"></i>
-                            </button>
-                        </div>
-                    </div>
-                    <div class="scroll-fade-container">
-                        <div class="flex gap-3 md:gap-3.5 overflow-x-auto no-scrollbar py-3 px-1" id="row-airing-tv"></div>
+                        <div class="flex gap-3 md:gap-3.5 overflow-x-auto no-scrollbar py-3 px-1" id="row-upcoming-anime"></div>
                     </div>
                 </section>
             </div>
@@ -771,15 +901,15 @@
     <!-- PJAX Overlay Container -->
     <div id="staticPageOverlay" class="fixed inset-0 z-[200] bg-[#141414] overflow-y-auto hidden opacity-0 transition-opacity duration-300"></div>
 
-    <script src="js/config.js?v=26" defer></script>
-    <script src="js/storage.js?v=26" defer></script>
-    <script src="js/api.js?v=26" defer></script>
-    <script src="js/supabase.js?v=26" defer></script>
-    <script src="js/portability.js?v=26" defer></script>
-    <script src="js/search-engine.js?v=26" defer></script>
-    <script src="js/drawers.js?v=26" defer></script>
-    <script src="js/ui.js?v=26" defer></script>
-    <script src="js/app.js?v=26" defer></script>
+    <script src="js/config.js?v=27" defer></script>
+    <script src="js/storage.js?v=27" defer></script>
+    <script src="js/api.js?v=27" defer></script>
+    <script src="js/supabase.js?v=27" defer></script>
+    <script src="js/portability.js?v=27" defer></script>
+    <script src="js/search-engine.js?v=27" defer></script>
+    <script src="js/drawers.js?v=27" defer></script>
+    <script src="js/ui.js?v=27" defer></script>
+    <script src="js/app.js?v=27" defer></script>
 
     <!-- Service Worker Registration -->
     <script>

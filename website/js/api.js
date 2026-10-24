@@ -257,6 +257,16 @@ const API = {
         return (d.results || []).filter(i => i.poster_path).slice(0, 20).map(i => this._normTMDB(i, 'movie'));
     },
 
+    async fetchTrendingMovies() {
+        const d = await this._tmdb('/trending/movie/week');
+        return (d.results || []).filter(i => i.poster_path).slice(0, 20).map(i => this._normTMDB(i, 'movie'));
+    },
+
+    async fetchTrendingTV() {
+        const d = await this._tmdb('/trending/tv/week');
+        return (d.results || []).filter(i => i.poster_path).slice(0, 20).map(i => this._normTMDB(i, 'tv'));
+    },
+
     async fetchPopularMovies() {
         const d = await this._tmdb('/movie/popular');
         return (d.results || []).filter(i => i.poster_path).slice(0, 20)
@@ -291,6 +301,56 @@ const API = {
         const d = await this._tmdb('/tv/airing_today');
         return (d.results || []).filter(i => i.poster_path).slice(0, 20)
             .map(i => this._normTMDB(i, 'tv'));
+    },
+
+    async fetchTrendingAnime() {
+        try {
+            const gql = `
+            query {
+              Page(page: 1, perPage: 20) {
+                media(type: ANIME, sort: TRENDING_DESC, isAdult: false) {
+                  id title { english romaji userPreferred } coverImage { extraLarge large } bannerImage startDate { year } meanScore description genres episodes status
+                }
+              }
+            }
+            `;
+            const data = await this._anilist(gql);
+            const list = data?.Page?.media || [];
+            if (list.length > 0) return list.map(a => this._normAniList(a));
+        } catch (e) {
+            console.warn('[Trending Anime] AniList failed:', e.message);
+        }
+
+        try {
+            const d = await this._jikan('/top/anime', { filter: 'airing', limit: 20 });
+            return (d.data || []).filter(a => a.images?.jpg?.large_image_url).slice(0, 20)
+                .map(a => this._normJikan(a));
+        } catch { return []; }
+    },
+
+    async fetchPopularAnime() {
+        try {
+            const gql = `
+            query {
+              Page(page: 1, perPage: 20) {
+                media(type: ANIME, sort: POPULARITY_DESC, isAdult: false) {
+                  id title { english romaji userPreferred } coverImage { extraLarge large } bannerImage startDate { year } meanScore description genres episodes status
+                }
+              }
+            }
+            `;
+            const data = await this._anilist(gql);
+            const list = data?.Page?.media || [];
+            if (list.length > 0) return list.map(a => this._normAniList(a));
+        } catch (e) {
+            console.warn('[Popular Anime] AniList failed:', e.message);
+        }
+
+        try {
+            const d = await this._jikan('/top/anime', { filter: 'bypopularity', limit: 20 });
+            return (d.data || []).filter(a => a.images?.jpg?.large_image_url).slice(0, 20)
+                .map(a => this._normJikan(a));
+        } catch { return []; }
     },
 
     async fetchTopAnime() {

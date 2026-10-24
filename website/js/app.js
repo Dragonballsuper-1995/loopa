@@ -374,13 +374,14 @@ const App = {
 
                 const cat = pill.dataset.category;
                 document.querySelectorAll('#view-discover .discover-section').forEach(sec => {
-                    const secCats = (sec.dataset.cat || '').split(',');
-                    if (cat === 'all' || secCats.includes(cat)) {
+                    const secCats = (sec.dataset.cat || '').split(',').map(s => s.trim());
+                    if (secCats.includes(cat)) {
                         sec.classList.remove('hidden');
                     } else {
                         sec.classList.add('hidden');
                     }
                 });
+                this._attachTier3Observers();
             });
         });
 
@@ -491,15 +492,6 @@ const App = {
                     searchInput.value = cat === 'trending' ? '2025' : cat === 'movies' ? 'popular' : cat === 'tv' ? 'series' : cat;
                     searchInput.dispatchEvent(new Event('input'));
                 }
-            });
-        });
-
-                const list = cat === 'anime' ? this.s.animeList
-                    : cat === 'movies' ? this.s.moviesList
-                    : cat === 'tv' ? this.s.tvList
-                    : this.s.trendingList;
-
-                UI.renderSearchGrid(list.length ? list : this.s.trendingList);
             });
         });
 
@@ -856,10 +848,15 @@ const App = {
     // ── Tier-3 IntersectionObserver lazy rows ────────────────────────────────
     _attachTier3Observers() {
         const tier3 = [
+            { rowId: 'row-trending-movies', fetch: () => API.fetchTrendingMovies()    },
             { rowId: 'row-top-movies',      fetch: () => API.fetchTopRatedMovies()    },
             { rowId: 'row-upcoming-movies', fetch: () => API.fetchUpcomingMovies()    },
+            { rowId: 'row-trending-tv',     fetch: () => API.fetchTrendingTV()        },
             { rowId: 'row-top-tv',          fetch: () => API.fetchTopRatedTV()        },
             { rowId: 'row-airing-tv',       fetch: () => API.fetchAiringTodayTV()     },
+            { rowId: 'row-trending-anime',  fetch: () => API.fetchTrendingAnime()     },
+            { rowId: 'row-popular-anime',   fetch: () => API.fetchPopularAnime()      },
+            { rowId: 'row-anime',           fetch: () => API.fetchTopAnime()          },
             { rowId: 'row-upcoming-anime',  fetch: () => API.fetchUpcomingAnime()     },
         ];
 
