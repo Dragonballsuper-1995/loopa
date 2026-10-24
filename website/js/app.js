@@ -35,13 +35,17 @@ const App = {
     },
 
     async init() {
+        // Start live clock and date tickers
+        this._startClockTicker();
+        this._bindLockScreen();
+
         const session = await SBAuth.getSession();
         if (session?.user) {
             this.s.user = session.user;
             this._boot();
         } else {
-            document.getElementById('authModal').classList.add('active');
-            setTimeout(() => document.getElementById('authContent').style.transform = 'translateY(0)', 10);
+            const lock = document.getElementById('lockScreen');
+            if (lock) lock.classList.remove('unlocked');
         }
 
         SBAuth.onAuthStateChange((event, session) => {
@@ -51,9 +55,10 @@ const App = {
             }
             if (event === 'SIGNED_OUT') {
                 this.s.user = null;
-                document.getElementById('appContainer').classList.add('opacity-0');
-                document.getElementById('authModal').classList.add('active');
-                setTimeout(() => document.getElementById('authContent').style.transform = 'translateY(0)', 10);
+                const appContainer = document.getElementById('appContainer');
+                if (appContainer) appContainer.classList.add('opacity-0');
+                const lock = document.getElementById('lockScreen');
+                if (lock) lock.classList.remove('unlocked');
             }
         });
 
@@ -61,17 +66,66 @@ const App = {
         PWAInstaller.init();
     },
 
+    _bindLockScreen() {
+        const pullSlab = document.getElementById('lockPullSlab');
+        const authForm = document.getElementById('lockAuthForm');
+        const pushPrompt = document.getElementById('lockPushPrompt');
+        if (pullSlab && authForm) {
+            pullSlab.addEventListener('click', (e) => {
+                if (e.target.closest('input') || e.target.closest('button')) return;
+                authForm.classList.toggle('hidden');
+                if (!authForm.classList.contains('hidden')) {
+                    if (pushPrompt) pushPrompt.classList.add('hidden');
+                    const emailInput = document.getElementById('authEmail');
+                    if (emailInput) emailInput.focus();
+                } else {
+                    if (pushPrompt) pushPrompt.classList.remove('hidden');
+                }
+            });
+        }
+    },
+
+    _startClockTicker() {
+        const updateClocks = () => {
+            const now = new Date();
+            const hours = String(now.getHours()).padStart(2, '0');
+            const minutes = String(now.getMinutes()).padStart(2, '0');
+            const hEl = document.getElementById('lockHourDisplay');
+            const mEl = document.getElementById('lockMinuteDisplay');
+            const timeEl = document.getElementById('homeClockTime');
+            if (hEl) hEl.textContent = hours;
+            if (mEl) mEl.textContent = minutes;
+            if (timeEl) timeEl.textContent = `${hours}:${minutes}`;
+
+            const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+            const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+            const dateStr = `${days[now.getDay()]} ${now.getDate()}`;
+            const fullDateStr = `${days[now.getDay()]} ${now.getDate()} ${months[now.getMonth()]}`;
+
+            const lockDate = document.getElementById('lockDateDisplay');
+            const homeDate = document.getElementById('homeDateDisplay');
+            if (lockDate) lockDate.textContent = fullDateStr;
+            if (homeDate) homeDate.textContent = dateStr;
+        };
+
+        updateClocks();
+        setInterval(updateClocks, 1000);
+    },
+
     async _boot() {
-        document.getElementById('authModal').classList.remove('active');
-        document.getElementById('appContainer').classList.remove('opacity-0');
+        const lock = document.getElementById('lockScreen');
+        if (lock) lock.classList.add('unlocked');
+        const appContainer = document.getElementById('appContainer');
+        if (appContainer) appContainer.classList.remove('opacity-0');
+
+        if (window.DrawersManager) {
+            window.DrawersManager.init();
+        }
         
         const email = this.s.user?.email || 'GUEST';
         const handle = email.split('@')[0].toUpperCase().substring(0, 10);
-        const handleHTML = `<span class="unskew">${handle}</span>`;
         const uH = document.getElementById('userHandle');
-        const uHD = document.getElementById('userHandleDesktop');
-        if(uH) uH.innerHTML = handleHTML;
-        if(uHD) uHD.innerHTML = handleHTML;
+        if(uH) uH.textContent = handle;
         const dropdownEmail = document.getElementById('dropdownEmail');
         if(dropdownEmail) dropdownEmail.textContent = this.s.user?.email || 'GUEST PROTOCOL';
         this._updateSyncTime();
@@ -566,52 +620,30 @@ const App = {
         location.reload();
     },
 
-    // ── Navigation ────────────────────────────────────────────────────────────
+    // ── Navigation (Lumen Drawer Mapping) ────────────────────────────────────
     navigateTo(view, fromSearchInput = false) {
         sessionStorage.setItem('loopa_last_view', view);
-        
-        if (view !== 'search') {
-            // Pause hero carousel when leaving Radar tab (don't destroy the interval)
-            this.s.heroPaused = true;
-        } else {
-            // Resume hero when returning to Radar (if page is visible)
-            if (!document.hidden) {
-                this.s.heroPaused = false;
+        this.s.view = view;
+
+        if (window.DrawersManager) {
+            if (view === 'watchlist') {
+                window.DrawersManager.openDrawer('system');
+                this._loadTerminal();
+            } else if (view === 'ai') {
+                window.DrawersManager.openDrawer('discover');
+                if (!this.s.aiLoaded) this._loadAI();
+            } else if (view === 'series') {
+                window.DrawersManager.openDrawer('series');
+            } else {
+                window.DrawersManager.openDrawer('watch');
             }
         }
-        this.s.view = view;
-        ['search', 'watchlist', 'ai'].forEach(v => {
-            const el = document.getElementById(`tab-${v}`);
-            if (el) el.classList.add('hidden');
-        });
-        const activeEl = document.getElementById(`tab-${view}`);
-        if (activeEl) activeEl.classList.remove('hidden');
 
-        document.querySelectorAll('.nav-btn').forEach(btn => {
-            const isActive = btn.dataset.nav === view;
-            btn.classList.toggle('active-nav', isActive);
-        });
-
-        // Phase 2B: Re-evaluate header transparency on tab switch
-        window.dispatchEvent(new Event('scroll'));
-
-        if (view === 'search') {
+        if (view === 'search' || view === 'watch') {
             if (!fromSearchInput) {
                 const searchInput = document.getElementById('searchInput');
                 if (searchInput) {
-                    const savedSearch = sessionStorage.getItem('loopa_last_search');
-                    if (savedSearch) {
-                        searchInput.value = savedSearch;
-                        // Trigger search automatically if we had one
-                        if (savedSearch.trim().length > 0) {
-                            // Let the input event handle it, or just set it
-                            setTimeout(() => {
-                                searchInput.dispatchEvent(new Event('input', { bubbles: true }));
-                            }, 50);
-                        }
-                    } else {
-                        searchInput.value = '';
-                    }
+                    searchInput.value = '';
                 }
                 const browseContent = document.getElementById('radar-browse-content');
                 const resultsContainer = document.getElementById('search-results-container');
@@ -620,9 +652,6 @@ const App = {
                 this._loadDashboard();
             }
         }
-        if (view === 'watchlist') this._loadTerminal();
-        if (view === 'ai' && !this.s.aiLoaded) this._loadAI();
-
     },
 
     // ── Data Loading ──────────────────────────────────────────────────────────

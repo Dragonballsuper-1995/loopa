@@ -89,14 +89,14 @@ fun MediaDetailSheet(
         },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = Loopa.Surface,
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp),
         dragHandle = {
             Box(
                 Modifier
-                    .padding(top = 10.dp, bottom = 6.dp)
-                    .width(36.dp)
+                    .padding(top = 12.dp, bottom = 8.dp)
+                    .width(42.dp)
                     .height(4.dp)
-                    .clip(Loopa.PillShape)
+                    .clip(CircleShape)
                     .background(Loopa.BorderMd)
             )
         }

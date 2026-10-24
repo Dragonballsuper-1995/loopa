@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
@@ -42,6 +43,10 @@ import coil.compose.AsyncImage
 import com.loopa.model.TmdbMovie
 import com.loopa.ui.components.RecommendationCard
 import com.loopa.ui.components.RecommendationCardSkeleton
+import com.loopa.ui.theme.SlabInk
+import com.loopa.ui.theme.SlabLime
+import com.loopa.ui.theme.SlabOrange
+import com.loopa.ui.theme.SlabPaper
 import com.loopa.util.TmdbUrlHelper
 import com.loopa.viewmodel.MediaUiState
 import com.loopa.viewmodel.MediaViewModel
@@ -165,21 +170,12 @@ fun DiscoverScreen(
                     }
                 }
 
-                // 2. Search bar with gradient scrim overlaid on top
+                // 2. Search bar with solid Slab header pinned at top
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .align(Alignment.TopCenter)
-                        .background(
-                            brush = Brush.verticalGradient(
-                                colorStops = arrayOf(
-                                    0.0f to Color(0xF5060608),
-                                    0.45f to Color(0xCC060608),
-                                    0.75f to Color(0x66060608),
-                                    1.0f to Color.Transparent
-                                )
-                            )
-                        )
+                        .background(SlabInk)
                         .windowInsetsPadding(WindowInsets.statusBars)
                 ) {
                     Spacer(modifier = Modifier.height(10.dp))
@@ -191,14 +187,14 @@ fun DiscoverScreen(
                             query = it
                             viewModel.search(it)
                         },
-                        placeholder = "Search targets...",
+                        placeholder = "Search the universe...",
                         modifier = Modifier
                             .padding(horizontal = 20.dp)
                             .fillMaxWidth()
                     )
 
                     if (query.isNotBlank()) {
-                        // Quick filter pills matching Website
+                        // Quick filter pills matching authentic Slab OS
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -211,16 +207,12 @@ fun DiscoverScreen(
                                 val isSelected = selectedMediaType == type
                                 Box(
                                     modifier = Modifier
-                                        .clip(Loopa.PillShape)
-                                        .background(if (isSelected) Loopa.Amber else Loopa.Surface.copy(alpha = 0.85f))
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(if (isSelected) SlabLime else Color(0xFF1F1F24))
                                         .border(
-                                            1.dp,
-                                            if (isSelected) Color.Transparent else Loopa.Border,
-                                            Loopa.PillShape
-                                        )
-                                        .then(
-                                            if (isSelected) Modifier.shadow(8.dp, Loopa.PillShape, spotColor = Loopa.Amber)
-                                            else Modifier
+                                            2.dp,
+                                            if (isSelected) SlabInk else Color(0xFF2C2C35),
+                                            RoundedCornerShape(14.dp)
                                         )
                                         .clickable { selectedMediaType = type }
                                         .padding(horizontal = 16.dp, vertical = 7.dp),
@@ -228,8 +220,8 @@ fun DiscoverScreen(
                                 ) {
                                     Text(
                                         text = type,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (isSelected) Loopa.Base else Loopa.TextSecondary,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (isSelected) SlabInk else SlabPaper,
                                         fontSize = 12.sp
                                     )
                                 }
@@ -237,7 +229,7 @@ fun DiscoverScreen(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
                 }
 
                 // 3. Hover Preview Overlay
@@ -363,34 +355,29 @@ fun RadarSearchBar(
     modifier: Modifier = Modifier
 ) {
     var isFocused by remember { mutableStateOf(false) }
-    val elevation by animateDpAsState(targetValue = if (isFocused) 6.dp else 2.dp, label = "elevation")
 
-    Surface(
+    Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(50.dp)
-            .shadow(elevation, Loopa.PillShape)
+            .height(58.dp)
+            .clip(RoundedCornerShape(22.dp))
+            .background(SlabPaper)
+            .border(2.dp, SlabInk, RoundedCornerShape(22.dp))
+            .padding(horizontal = 18.dp)
             .onFocusChanged {
                 isFocused = it.isFocused
                 onFocusChange(it.isFocused)
             },
-        color = Loopa.Surface.copy(alpha = 0.85f),
-        shape = Loopa.PillShape,
-        border = BorderStroke(
-            width = 1.dp,
-            color = if (isFocused) Loopa.Amber.copy(alpha = 0.6f) else Loopa.Border
-        )
+        contentAlignment = Alignment.CenterStart
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 16.dp),
+            modifier = Modifier.fillMaxSize(),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
                 imageVector = Icons.Filled.Search,
-                contentDescription = "Search icon",
-                tint = if (isFocused) Loopa.Amber else Loopa.TextMuted,
+                contentDescription = "Search",
+                tint = SlabInk,
                 modifier = Modifier.size(20.dp)
             )
 
@@ -401,20 +388,20 @@ fun RadarSearchBar(
                 onValueChange = onQueryChange,
                 singleLine = true,
                 textStyle = TextStyle(
-                    color = Loopa.TextPrimary,
+                    color = SlabInk,
                     fontSize = 15.sp,
-                    fontWeight = FontWeight.Medium
+                    fontWeight = FontWeight.SemiBold
                 ),
-                cursorBrush = SolidColor(Loopa.Amber),
+                cursorBrush = SolidColor(SlabOrange),
                 modifier = Modifier.weight(1f),
                 decorationBox = { innerTextField ->
                     Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
                         if (query.isEmpty()) {
                             Text(
                                 text = placeholder,
-                                color = Loopa.TextMuted.copy(alpha = 0.7f),
+                                color = SlabInk.copy(alpha = 0.55f),
                                 fontSize = 15.sp,
-                                fontWeight = FontWeight.Normal
+                                fontWeight = FontWeight.Medium
                             )
                         }
                         innerTextField()
@@ -430,7 +417,7 @@ fun RadarSearchBar(
                     Icon(
                         imageVector = Icons.Filled.Clear,
                         contentDescription = "Clear",
-                        tint = Loopa.TextMuted,
+                        tint = SlabInk,
                         modifier = Modifier.size(16.dp)
                     )
                 }

@@ -107,11 +107,11 @@ const UI = {
     },
 
     _statusBadgeClass(status) {
-        if (status === 'Watched')  return 'bg-loopSurface/90 border-white/10 text-textSecondary';
-        return 'bg-loopAmberSubtle/90 border-loopAmber/30 text-loopAmber';
+        if (status === 'Watched')  return 'bg-[#DFFF5E] border-2 border-[#141414] text-[#141414] font-black';
+        return 'bg-[#FF6A2B] border-2 border-[#141414] text-[#141414] font-black';
     },
 
-    // ── Card (Horizontal Row) ─────────────────────────────────────────────────
+    // ── Card (Horizontal Row — Lumen Slab Style) ──────────────────────────────
     posterCardRow(item, onClick) {
         const src  = item.posterUrl || item.image_url || this._fallbackPoster(item.title);
         const type = item.mediaType || item.media_type || '';
@@ -122,15 +122,13 @@ const UI = {
                 w.media_type === (item.mediaType || item.media_type))
             : null;
 
-        // Episode tracking removed per design refresh
-
         let statusBadge = '';
         if (wlEntry && wlEntry.list_name) {
             const badgeClass = this._statusBadgeClass(wlEntry.list_name);
             const isWatching = wlEntry.list_name === 'Watching';
             const icon = isWatching ? 'fa-play' : 'fa-check';
             statusBadge = `
-                <div class="absolute top-2 right-2 z-20 backdrop-blur-sm px-2 py-0.5 rounded-full border ${badgeClass} flex items-center gap-1 text-[9px] font-semibold tracking-wide shadow-md">
+                <div class="absolute top-2.5 right-2.5 z-20 px-2 py-0.5 rounded-[12px] ${badgeClass} flex items-center gap-1 text-[9px] uppercase tracking-wider shadow-none">
                     <i class="fa-solid ${icon}" style="font-size:7px;"></i> ${isWatching ? 'Watching' : 'Watched'}
                 </div>
             `;
@@ -139,36 +137,24 @@ const UI = {
         const year = (item.releaseDate || item.firstAirDate || item.year || '').toString().slice(0, 4);
         const rating = item.score || item.voteAverage;
         const ratingHtml = rating && Number(rating) > 0
-            ? `<span class="ml-auto text-loopAmber text-[11px] font-bold">★ ${Number(rating).toFixed(1)}</span>`
+            ? `<span class="ml-auto text-[#FF6A2B] text-[11px] font-black tracking-tight">★ ${Number(rating).toFixed(1)}</span>`
             : '';
 
         const el = document.createElement('div');
         el.className = 'w-[160px] md:w-[200px] shrink-0 cursor-pointer snap-start group relative';
         el.innerHTML = `
-            <div class="media-card w-full aspect-[2/3] rounded-lg overflow-hidden relative bg-loopSurface border border-loopBorderSubtle">
+            <div class="media-card w-full aspect-[2/3] rounded-[22px] overflow-hidden relative bg-[#1F1F24] border-2 border-[#2C2C35] hover:border-[#FF6A2B] transition-all">
                 ${statusBadge}
                 <img src="${this._escapeHTML(src)}" alt="${this._escapeHTML(item.title)}" loading="lazy" decoding="async"
                      onerror="UI._handleImgError(this, '${this._escapeHTML(item.title)}')"
                      class="poster-img w-full h-full object-cover relative z-10">
-                <!-- Default bottom label — fades out on hover -->
-                <div class="card-default-label absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent z-10 pointer-events-none transition-opacity duration-200 group-hover:opacity-0"></div>
-                <div class="card-default-label absolute bottom-0 left-0 right-0 p-3 z-10 pointer-events-none transition-opacity duration-200 group-hover:opacity-0">
-                    <span class="text-[9px] font-semibold tracking-wider uppercase ${this._typeBadgeClass(type)} block mb-1">${this._escapeHTML(type)}</span>
-                    <h3 class="text-sm font-semibold text-white leading-tight line-clamp-2">${this._escapeHTML(item.title)}</h3>
-                </div>
-                <!-- New sleek fade-in hover panel -->
-                <div class="card-hover-overlay absolute inset-0 bg-gradient-to-t from-loopBase/95 via-loopBase/50 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 z-20 flex flex-col justify-end p-3 pointer-events-none">
-                    <p class="text-textPrimary text-xs font-bold leading-tight line-clamp-2 mb-0.5">${this._escapeHTML(item.title)}</p>
-                    <p class="text-textMuted text-[10px] font-medium mb-2.5">${year ? year + ' · ' : ''}${this._escapeHTML(type.toUpperCase())}</p>
-                    <div class="card-action-row pointer-events-auto">
-                        <button class="card-action-btn primary" title="Track This" data-hover-track>
-                            <i class="fa-solid fa-plus"></i>
-                        </button>
-                        <button class="card-action-btn" title="More Info" data-hover-info>
-                            <i class="fa-solid fa-circle-info"></i>
-                        </button>
-                        ${ratingHtml}
+                <!-- Solid Slab bottom tag -->
+                <div class="absolute bottom-0 left-0 right-0 p-3 z-10 bg-[#141414]/90 border-t-2 border-[#141414] group-hover:bg-[#FF6A2B] transition-colors">
+                    <div class="flex items-center justify-between mb-0.5">
+                        <span class="text-[9px] font-black tracking-wider uppercase text-[#C8B8FF] group-hover:text-[#141414]">${this._escapeHTML(type)}</span>
+                        ${year ? `<span class="text-[9px] font-bold text-[#8E8A82] group-hover:text-[#141414]">${year}</span>` : ''}
                     </div>
+                    <h3 class="text-xs font-black text-[#F3F0E8] group-hover:text-[#141414] leading-tight line-clamp-1 truncate font-display">${this._escapeHTML(item.title)}</h3>
                 </div>
             </div>
         `;
@@ -190,7 +176,7 @@ const UI = {
         return el;
     },
 
-    // ── Card (Grid — Search / Watchlist / AI) ─────────────────────────────────
+    // ── Card (Grid — Search / Watchlist / AI — Slab Style) ───────────────────
     posterCardGrid(item, inList, onClick, isAI = false) {
         const src = item.posterUrl || item.image_url || this._fallbackPoster(item.title);
         const type = item.mediaType || item.media_type || '';
@@ -201,13 +187,13 @@ const UI = {
             const isWatching = item.list_name === 'Watching';
             const icon = isWatching ? 'fa-play' : 'fa-check';
             statusBadge = `
-                <div class="absolute top-2 right-2 z-20 backdrop-blur-sm px-2.5 py-1 rounded-full border ${badgeClass} flex items-center gap-1.5 text-[9px] font-semibold tracking-wide shadow-md">
+                <div class="absolute top-2.5 right-2.5 z-20 px-2 py-0.5 rounded-[12px] ${badgeClass} flex items-center gap-1 text-[9px] uppercase tracking-wider shadow-none">
                     <i class="fa-solid ${icon}" style="font-size:7px;"></i> ${isWatching ? 'Watching' : 'Watched'}
                 </div>
             `;
         } else if (item.isAiMatch) {
             statusBadge = `
-                <div class="absolute top-2 left-2 z-20 bg-loopAmber text-loopBase px-2 py-0.5 rounded-full font-bold text-[8px] tracking-wider uppercase flex items-center gap-1 shadow-md">
+                <div class="absolute top-2.5 left-2.5 z-20 bg-[#DFFF5E] text-[#141414] border-2 border-[#141414] px-2 py-0.5 rounded-[12px] font-black text-[8px] tracking-wider uppercase flex items-center gap-1 shadow-none">
                     <i class="fa-solid fa-sparkles text-[7px]"></i> AI Match
                 </div>
             `;
@@ -218,16 +204,18 @@ const UI = {
                                   'fa-solid fa-plus';
 
         const el = document.createElement('div');
-        el.className = `media-card w-full aspect-[2/3] relative rounded-lg overflow-hidden cursor-pointer bg-loopSurface border border-white/[0.07] group`;
+        el.className = `media-card w-full aspect-[2/3] relative rounded-[22px] overflow-hidden cursor-pointer bg-[#1F1F24] border-2 border-[#2C2C35] hover:border-[#FF6A2B] group transition-all`;
         el.innerHTML = `
             ${statusBadge}
             <img src="${this._escapeHTML(src)}" alt="${this._escapeHTML(item.title)}" loading="lazy" decoding="async"
                  onerror="UI._handleImgError(this, '${this._escapeHTML(item.title)}')"
                  class="poster-img w-full h-full object-cover relative z-10">
-            <div class="absolute inset-0 bg-loopBase/70 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex flex-col items-center justify-center p-4 text-center z-20 group-hover:delay-0 group-hover:group-hover:delay-[500ms]:opacity-0">
-                <i class="${overlayActionIcon} text-loopAmber text-3xl mb-3"></i>
-                <h3 class="text-sm font-semibold text-white leading-snug line-clamp-3">${this._escapeHTML(item.title)}</h3>
-                ${type ? `<span class="text-[9px] font-semibold text-textMuted mt-1 uppercase tracking-wider">${this._escapeHTML(type)}</span>` : ''}
+            <div class="absolute inset-0 bg-[#141414]/85 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex flex-col items-center justify-center p-4 text-center z-20">
+                <div class="w-10 h-10 rounded-full bg-[#FF6A2B] text-[#141414] flex items-center justify-center mb-2.5 border-2 border-[#141414]">
+                    <i class="${overlayActionIcon} text-base"></i>
+                </div>
+                <h3 class="text-xs font-black text-[#F3F0E8] leading-tight line-clamp-2">${this._escapeHTML(item.title)}</h3>
+                ${type ? `<span class="text-[9px] font-bold text-[#C8B8FF] mt-1 uppercase tracking-wider">${this._escapeHTML(type)}</span>` : ''}
             </div>
         `;
         el.addEventListener('click', () => onClick(item));
@@ -382,37 +370,36 @@ const UI = {
         container.innerHTML = `
             <img id="hero-bg-img" src="${this._escapeHTML(backdrop)}" decoding="async"
                  onerror="UI._handleImgError(this, '${this._escapeHTML(item.title)}')"
-                 class="absolute inset-0 w-full h-full object-cover object-[center_15%] transition-opacity duration-500 scale-105"
+                 class="absolute inset-0 w-full h-full object-cover object-[center_15%] transition-opacity duration-500"
                  alt="${this._escapeHTML(item.title)}">
 
-            <!-- Deep cinematic vignette layers -->
-            <div class="absolute inset-0 bg-gradient-to-t from-loopBase via-loopBase/50 to-transparent"></div>
-            <div class="absolute inset-0 bg-gradient-to-r from-loopBase via-loopBase/60 to-transparent hidden md:block"></div>
-            <div class="absolute inset-0 bg-radial-gradient from-transparent via-black/20 to-black/60 pointer-events-none"></div>
+            <!-- Solid ink overlay bands for authentic physical Slab contrast -->
+            <div class="absolute inset-0 bg-gradient-to-t from-[#141414] via-[#141414]/70 to-transparent"></div>
+            <div class="absolute inset-0 bg-gradient-to-r from-[#141414] via-[#141414]/80 to-transparent hidden md:block"></div>
 
-            <!-- Content overlay — bottom-left aligned -->
+            <!-- Content overlay — bottom-left aligned in Slab style -->
             <div id="hero-content-wrapper" class="absolute bottom-0 left-0 right-0 max-w-[1600px] mx-auto px-5 md:px-8 lg:px-14 pb-8 md:pb-12 flex flex-col transition-opacity duration-300 z-20">
 
-                <!-- Metadata row: Rating · Year · Type · 4K · Dolby -->
+                <!-- Metadata row in solid color slabs -->
                 <div id="hero-meta-row" class="flex items-center gap-2 mb-3 flex-wrap">
                     ${metaHtml}
                 </div>
 
-                <!-- Title -->
-                <h1 id="hero-title" class="hero-title text-textPrimary max-w-3xl mb-3 line-clamp-2">${this._escapeHTML(item.title)}</h1>
+                <!-- Title in Bricolage Grotesque 800 weight -->
+                <h1 id="hero-title" class="text-3xl sm:text-5xl md:text-6xl font-black text-[#F3F0E8] tracking-tight max-w-4xl mb-3 line-clamp-2 font-display">${this._escapeHTML(item.title)}</h1>
 
                 <!-- Synopsis Overview Snippet -->
-                <p id="hero-overview" class="text-sm md:text-base text-textSecondary/90 max-w-2xl line-clamp-2 md:line-clamp-3 mb-6 leading-relaxed font-normal">${this._escapeHTML(synopsis)}</p>
+                <p id="hero-overview" class="text-xs sm:text-sm md:text-base text-[#C9C5BC] max-w-2xl line-clamp-2 md:line-clamp-3 mb-6 leading-relaxed font-medium">${this._escapeHTML(synopsis)}</p>
 
-                <!-- Dual CTA Action Row -->
+                <!-- Solid Slab Dual CTA Row -->
                 <div class="flex items-center gap-3 flex-wrap">
-                    <button id="hero-track-btn" class="btn-primary text-sm flex items-center gap-2.5 px-7 py-3 shadow-lg shadow-loopAmber/25 hover:scale-105 transition-all">
+                    <button id="hero-track-btn" class="bg-[#FF6A2B] hover:bg-[#E05316] text-[#141414] font-black text-xs sm:text-sm flex items-center gap-2.5 px-6 py-3 rounded-[22px] border-2 border-[#141414] transition-all">
                         <i class="fa-solid fa-play text-xs"></i> Watch Trailer
                     </button>
-                    <button id="hero-info-btn" class="btn-secondary text-sm flex items-center gap-2 px-6 py-3 hover:border-white/30 transition-all">
+                    <button id="hero-info-btn" class="bg-[#F3F0E8] hover:bg-[#DFFF5E] text-[#141414] font-black text-xs sm:text-sm flex items-center gap-2 px-6 py-3 rounded-[22px] border-2 border-[#141414] transition-all">
                         <i class="fa-solid fa-plus text-xs"></i> Add to List
                     </button>
-                    <button id="hero-details-btn" class="header-nav-btn !w-11 !h-11 !rounded-full text-white/80 hover:text-white" title="More Details">
+                    <button id="hero-details-btn" class="w-11 h-11 bg-[#1F1F24] border-2 border-[#2C2C35] hover:border-[#FF6A2B] rounded-[16px] text-[#F3F0E8] flex items-center justify-center font-bold" title="More Details">
                         <i class="fa-solid fa-circle-info text-sm"></i>
                     </button>
                 </div>

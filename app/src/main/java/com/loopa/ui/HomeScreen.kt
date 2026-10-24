@@ -1,5 +1,6 @@
 package com.loopa.ui
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -15,14 +16,25 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.*
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.loopa.ui.theme.SlabInk
+import com.loopa.ui.theme.SlabLime
+import com.loopa.ui.theme.SlabLilac
+import com.loopa.ui.theme.SlabOrange
+import com.loopa.ui.theme.SlabPaper
+import com.loopa.ui.theme.SlabSky
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -122,389 +134,764 @@ fun HomeScreen(
         return
     }
 
-    Box(modifier = Modifier.fillMaxSize().background(Loopa.Base)) {
+    var activeDrawer by remember { mutableStateOf("watch") }
+    val coroutineScope = rememberCoroutineScope()
+    val now = remember { Calendar.getInstance() }
+    val dateNumeral = remember { SimpleDateFormat("EEE d", Locale.getDefault()).format(now.time) }
+    val timeNumeral = remember { SimpleDateFormat("HH:mm", Locale.getDefault()).format(now.time) }
+
+    Box(modifier = Modifier.fillMaxSize().background(SlabInk)) {
         LazyColumn(
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = 80.dp)
         ) {
-
-            // ── 1. Hero Section ────────────────────────────────────────────
+            // ── Lumen Header & Status ────────────────────────────────────────
             item {
-                val heroItems = remember(uiState) {
-                    when (val s = uiState) {
-                        is MediaUiState.Success -> s.trending.filter { it.backdropPath != null || it.posterPath != null }.take(5)
-                        else -> emptyList()
+                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) {
+                    // Top status row
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "$timeNumeral · loopa os",
+                            color = SlabLime,
+                            fontWeight = FontWeight.Black,
+                            fontSize = 11.sp,
+                            letterSpacing = 1.sp
+                        )
+                        Text(
+                            text = "Cloud Synced",
+                            color = SlabPaper.copy(alpha = 0.7f),
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 11.sp
+                        )
                     }
-                }
-                HeroCarousel(
-                    heroItems = heroItems,
-                    viewModel = viewModel,
-                    onActiveTrackMovieChange = { activeTrackMovie = it },
-                    onHoverMovieChange = { hoverMovie = it }
-                )
-                Spacer(Modifier.height(24.dp))
-            }
 
-            // ── 2. Trending Row ────────────────────────────────────────────
-            item {
-                LoopSectionHeader(
-                    title = "Trending",
-                    highlightPrefix = "Trending",
-                    showDivider = false,
-                    onSeeAll = {
-                        val state = uiState
-                        if (state is MediaUiState.Success && state.trending.isNotEmpty()) {
-                            handleSeeAll(SeeAllCategory("Trending", state.trending))
+                    Spacer(Modifier.height(16.dp))
+
+                    // Date Header
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text(
+                                text = dateNumeral,
+                                color = SlabPaper,
+                                fontSize = 42.sp,
+                                fontWeight = FontWeight.Black,
+                                letterSpacing = (-2).sp,
+                                lineHeight = 42.sp
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = "22° Sunny · Universe Curated",
+                                color = SlabPaper.copy(alpha = 0.6f),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+
+                        // User Pill
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(Color(0xFF1F1F24))
+                                .border(2.dp, Color(0xFF2C2C35), RoundedCornerShape(16.dp))
+                                .clickable { activeDrawer = "system" }
+                                .padding(horizontal = 14.dp, vertical = 10.dp)
+                        ) {
+                            Text(
+                                text = "GUEST",
+                                color = SlabPaper,
+                                fontWeight = FontWeight.Black,
+                                fontSize = 11.sp
+                            )
                         }
                     }
-                )
-                Spacer(Modifier.height(12.dp))
-                when (val state = uiState) {
-                    is MediaUiState.Loading -> LoadingRow()
-                    is MediaUiState.Success -> {
-                        LazyRow(
-                            contentPadding = PaddingValues(horizontal = 16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            items(state.trending.take(10), key = { "trending_${it.id}_${it.mediaType}" }) { movie ->
-                                val imageUrl = TmdbUrlHelper.posterUrl(movie.posterPath, "w342")
-                                HomePosterCard(
-                                    title = movie.title ?: movie.name ?: "Unknown",
-                                    imageUrl = imageUrl,
-                                    mediaType = movie.mediaType ?: "movie",
-                                    onClick = { activeTrackMovie = movie },
-                                    onLongPress = { hoverMovie = movie },
-                                    onRelease = { hoverMovie = null }
+
+                    Spacer(Modifier.height(18.dp))
+
+                    // 58dp Paper Search Slab
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(58.dp)
+                            .clip(RoundedCornerShape(22.dp))
+                            .background(SlabPaper)
+                            .border(2.dp, SlabInk, RoundedCornerShape(22.dp))
+                            .clickable { navController.navigate("search") }
+                            .padding(horizontal = 18.dp),
+                        contentAlignment = Alignment.CenterStart
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Filled.Search,
+                                contentDescription = "Search",
+                                tint = SlabInk,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Text(
+                                text = "Search the web & media...",
+                                color = SlabInk.copy(alpha = 0.6f),
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.height(14.dp))
+                }
+            }
+
+            // ── 1. Orange Drawer: WATCH ───────────────────────────────────────
+            item {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp))
+                        .background(SlabOrange)
+                        .border(2.dp, SlabInk, RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp))
+                ) {
+                    SlabDrawerHeader(
+                        title = "WATCH",
+                        subtitle = "MOVIES · SPOTLIGHT",
+                        backgroundColor = SlabOrange,
+                        isExpanded = activeDrawer == "watch",
+                        onClick = { activeDrawer = "watch" }
+                    )
+
+                    AnimatedVisibility(visible = activeDrawer == "watch") {
+                        Column(modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
+                            // Spotlight Hero
+                            val heroItems = remember(uiState) {
+                                when (val s = uiState) {
+                                    is MediaUiState.Success -> s.trending.filter { it.backdropPath != null || it.posterPath != null }.take(5)
+                                    else -> emptyList()
+                                }
+                            }
+                            if (heroItems.isNotEmpty()) {
+                                HeroCarousel(
+                                    heroItems = heroItems,
+                                    viewModel = viewModel,
+                                    onActiveTrackMovieChange = { activeTrackMovie = it },
+                                    onHoverMovieChange = { hoverMovie = it }
                                 )
+                                Spacer(Modifier.height(20.dp))
+                            }
+
+                            // Trending Row
+                            LoopSectionHeader(
+                                title = "Trending Now",
+                                highlightPrefix = "Trending",
+                                showDivider = false,
+                                onSeeAll = {
+                                    val state = uiState
+                                    if (state is MediaUiState.Success && state.trending.isNotEmpty()) {
+                                        handleSeeAll(SeeAllCategory("Trending", state.trending))
+                                    }
+                                }
+                            )
+                            Spacer(Modifier.height(10.dp))
+                            when (val state = uiState) {
+                                is MediaUiState.Loading -> LoadingRow()
+                                is MediaUiState.Success -> {
+                                    LazyRow(
+                                        contentPadding = PaddingValues(horizontal = 16.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        items(state.trending.take(10), key = { "trending_${it.id}_${it.mediaType}" }) { movie ->
+                                            val imageUrl = TmdbUrlHelper.posterUrl(movie.posterPath, "w342")
+                                            HomePosterCard(
+                                                title = movie.title ?: movie.name ?: "Unknown",
+                                                imageUrl = imageUrl,
+                                                mediaType = movie.mediaType ?: "movie",
+                                                onClick = { activeTrackMovie = movie },
+                                                onLongPress = { hoverMovie = movie },
+                                                onRelease = { hoverMovie = null }
+                                            )
+                                        }
+                                    }
+                                }
+                                is MediaUiState.Error -> ErrorRow("Failed to load trending items")
+                                else -> {}
+                            }
+                            Spacer(Modifier.height(24.dp))
+
+                            // Top 10 Today Row
+                            LoopSectionHeader(
+                                title = "Top 10 Today",
+                                highlightPrefix = "Top 10",
+                                showDivider = false,
+                                onSeeAll = {
+                                    if (top10Today.isNotEmpty()) {
+                                        handleSeeAll(SeeAllCategory("Top 10 Today", top10Today))
+                                    }
+                                }
+                            )
+                            Spacer(Modifier.height(10.dp))
+                            if (top10Today.isEmpty()) {
+                                LoadingRow()
+                            } else {
+                                LazyRow(
+                                    contentPadding = PaddingValues(horizontal = 16.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(0.dp)
+                                ) {
+                                    itemsIndexed(top10Today, key = { index, movie -> "top10_${movie.id}_$index" }) { index, movie ->
+                                        val imageUrl = TmdbUrlHelper.posterUrl(movie.posterPath, "w342")
+                                        Top10PosterCard(
+                                            rank = index + 1,
+                                            title = movie.title ?: movie.name ?: "Unknown",
+                                            imageUrl = imageUrl,
+                                            mediaType = movie.mediaType ?: "movie",
+                                            onClick = { activeTrackMovie = movie },
+                                            onLongPress = { hoverMovie = movie },
+                                            onRelease = { hoverMovie = null }
+                                        )
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.height(24.dp))
+
+                            // Popular Movies
+                            LoopSectionHeader(
+                                title = "Popular Movies",
+                                highlightPrefix = "Popular",
+                                showDivider = false,
+                                onSeeAll = {
+                                    if (popularMovies.isNotEmpty()) {
+                                        handleSeeAll(SeeAllCategory("Popular Movies", popularMovies))
+                                    }
+                                }
+                            )
+                            Spacer(Modifier.height(10.dp))
+                            if (popularMovies.isEmpty()) {
+                                LoadingRow()
+                            } else {
+                                LazyRow(
+                                    contentPadding = PaddingValues(horizontal = 16.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    items(popularMovies.take(10), key = { "pop_mov_${it.id}" }) { movie ->
+                                        val imageUrl = TmdbUrlHelper.posterUrl(movie.posterPath, "w342")
+                                        HomePosterCard(
+                                            title = movie.title ?: "Unknown",
+                                            imageUrl = imageUrl,
+                                            mediaType = "movie",
+                                            onClick = { activeTrackMovie = movie },
+                                            onLongPress = { hoverMovie = movie },
+                                            onRelease = { hoverMovie = null }
+                                        )
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.height(24.dp))
+
+                            // Top Rated Movies
+                            LoopSectionHeader(
+                                title = "Top Rated Movies",
+                                highlightPrefix = "Top Rated",
+                                showDivider = false,
+                                onSeeAll = {
+                                    if (topRatedMovies.isNotEmpty()) {
+                                        handleSeeAll(SeeAllCategory("Top Rated Movies", topRatedMovies))
+                                    }
+                                }
+                            )
+                            Spacer(Modifier.height(10.dp))
+                            if (topRatedMovies.isEmpty()) {
+                                LoadingRow()
+                            } else {
+                                LazyRow(
+                                    contentPadding = PaddingValues(horizontal = 16.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    items(topRatedMovies.take(10), key = { "top_mov_${it.id}" }) { movie ->
+                                        val imageUrl = TmdbUrlHelper.posterUrl(movie.posterPath, "w342")
+                                        HomePosterCard(
+                                            title = movie.title ?: "Unknown",
+                                            imageUrl = imageUrl,
+                                            mediaType = "movie",
+                                            onClick = { activeTrackMovie = movie },
+                                            onLongPress = { hoverMovie = movie },
+                                            onRelease = { hoverMovie = null }
+                                        )
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.height(24.dp))
+
+                            // Upcoming Movies
+                            LoopSectionHeader(
+                                title = "Upcoming Movies",
+                                highlightPrefix = "Upcoming",
+                                showDivider = false,
+                                onSeeAll = {
+                                    if (upcomingMovies.isNotEmpty()) {
+                                        handleSeeAll(SeeAllCategory("Upcoming Movies", upcomingMovies))
+                                    }
+                                }
+                            )
+                            Spacer(Modifier.height(10.dp))
+                            if (upcomingMovies.isEmpty()) {
+                                LoadingRow()
+                            } else {
+                                LazyRow(
+                                    contentPadding = PaddingValues(horizontal = 16.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    items(upcomingMovies.take(10), key = { "up_mov_${it.id}" }) { movie ->
+                                        val imageUrl = TmdbUrlHelper.posterUrl(movie.posterPath, "w342")
+                                        HomePosterCard(
+                                            title = movie.title ?: "Unknown",
+                                            imageUrl = imageUrl,
+                                            mediaType = "movie",
+                                            onClick = { activeTrackMovie = movie },
+                                            onLongPress = { hoverMovie = movie },
+                                            onRelease = { hoverMovie = null }
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
-                    is MediaUiState.Error -> ErrorRow("Failed to load trending items")
-                    else -> {}
                 }
-                Spacer(Modifier.height(28.dp))
             }
 
-            // ── Top 10 Today Row ─────────────────────────────────
+            // ── 2. Lime Drawer: SERIES ─────────────────────────────────────────
             item {
-                LoopSectionHeader(
-                    title = "Top 10 Today",
-                    highlightPrefix = "Top 10",
-                    showDivider = false,
-                    onSeeAll = {
-                        if (top10Today.isNotEmpty()) {
-                            handleSeeAll(SeeAllCategory("Top 10 Today", top10Today))
-                        }
-                    }
-                )
-                Spacer(Modifier.height(12.dp))
-                if (top10Today.isEmpty()) {
-                    LoadingRow()
-                } else {
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(0.dp)
-                    ) {
-                        itemsIndexed(top10Today, key = { index, movie -> "top10_${movie.id}_$index" }) { index, movie ->
-                            val imageUrl = TmdbUrlHelper.posterUrl(movie.posterPath, "w342")
-                            Top10PosterCard(
-                                rank = index + 1,
-                                title = movie.title ?: movie.name ?: "Unknown",
-                                imageUrl = imageUrl,
-                                mediaType = movie.mediaType ?: "movie",
-                                onClick = { activeTrackMovie = movie },
-                                onLongPress = { hoverMovie = movie },
-                                onRelease = { hoverMovie = null }
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .offset(y = (-16).dp)
+                        .clip(RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp))
+                        .background(SlabLime)
+                        .border(2.dp, SlabInk, RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp))
+                ) {
+                    SlabDrawerHeader(
+                        title = "SERIES",
+                        subtitle = "TV SHOWS · AIRING",
+                        backgroundColor = SlabLime,
+                        isExpanded = activeDrawer == "series",
+                        onClick = { activeDrawer = "series" }
+                    )
+
+                    AnimatedVisibility(visible = activeDrawer == "series") {
+                        Column(modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
+                            // Popular TV
+                            LoopSectionHeader(
+                                title = "Popular TV Shows",
+                                highlightPrefix = "Popular",
+                                showDivider = false,
+                                onSeeAll = {
+                                    if (popularTv.isNotEmpty()) {
+                                        handleSeeAll(SeeAllCategory("Popular TV", popularTv))
+                                    }
+                                }
                             )
+                            Spacer(Modifier.height(10.dp))
+                            if (popularTv.isEmpty()) {
+                                LoadingRow()
+                            } else {
+                                LazyRow(
+                                    contentPadding = PaddingValues(horizontal = 16.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    items(popularTv.take(10), key = { "pop_tv_${it.id}" }) { tv ->
+                                        val imageUrl = TmdbUrlHelper.posterUrl(tv.posterPath, "w342")
+                                        HomePosterCard(
+                                            title = tv.name ?: tv.title ?: "Unknown",
+                                            imageUrl = imageUrl,
+                                            mediaType = "tv",
+                                            onClick = { activeTrackMovie = tv },
+                                            onLongPress = { hoverMovie = tv },
+                                            onRelease = { hoverMovie = null }
+                                        )
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.height(24.dp))
+
+                            // Top Rated TV
+                            LoopSectionHeader(
+                                title = "Top Rated TV",
+                                highlightPrefix = "Top Rated",
+                                showDivider = false,
+                                onSeeAll = {
+                                    if (topRatedTv.isNotEmpty()) {
+                                        handleSeeAll(SeeAllCategory("Top Rated TV", topRatedTv))
+                                    }
+                                }
+                            )
+                            Spacer(Modifier.height(10.dp))
+                            if (topRatedTv.isEmpty()) {
+                                LoadingRow()
+                            } else {
+                                LazyRow(
+                                    contentPadding = PaddingValues(horizontal = 16.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    items(topRatedTv.take(10), key = { "top_tv_${it.id}" }) { tv ->
+                                        val imageUrl = TmdbUrlHelper.posterUrl(tv.posterPath, "w342")
+                                        HomePosterCard(
+                                            title = tv.name ?: tv.title ?: "Unknown",
+                                            imageUrl = imageUrl,
+                                            mediaType = "tv",
+                                            onClick = { activeTrackMovie = tv },
+                                            onLongPress = { hoverMovie = tv },
+                                            onRelease = { hoverMovie = null }
+                                        )
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.height(24.dp))
+
+                            // Airing Today TV
+                            LoopSectionHeader(
+                                title = "Airing Today TV",
+                                highlightPrefix = "Airing Today",
+                                showDivider = false,
+                                onSeeAll = {
+                                    if (airingTodayTv.isNotEmpty()) {
+                                        handleSeeAll(SeeAllCategory("Airing Today TV", airingTodayTv))
+                                    }
+                                }
+                            )
+                            Spacer(Modifier.height(10.dp))
+                            if (airingTodayTv.isEmpty()) {
+                                LoadingRow()
+                            } else {
+                                LazyRow(
+                                    contentPadding = PaddingValues(horizontal = 16.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    items(airingTodayTv.take(10), key = { "air_tv_${it.id}" }) { tv ->
+                                        val imageUrl = TmdbUrlHelper.posterUrl(tv.posterPath, "w342")
+                                        HomePosterCard(
+                                            title = tv.name ?: tv.title ?: "Unknown",
+                                            imageUrl = imageUrl,
+                                            mediaType = "tv",
+                                            onClick = { activeTrackMovie = tv },
+                                            onLongPress = { hoverMovie = tv },
+                                            onRelease = { hoverMovie = null }
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
-                Spacer(Modifier.height(28.dp))
             }
 
-            // ── 3. Anime Row (matches Website order) ─────────────────────────
+            // ── 3. Sky Drawer: DISCOVER ────────────────────────────────────────
             item {
-                LoopSectionHeader(
-                    title = "Anime",
-                    highlightPrefix = "Anime",
-                    showDivider = false,
-                    onSeeAll = {
-                        if (topAnime.isNotEmpty()) {
-                            handleSeeAll(SeeAllCategory("Top Anime", mapAnimeListToTmdb(topAnime)))
-                        }
-                    }
-                )
-                Spacer(Modifier.height(12.dp))
-                if (topAnime.isEmpty()) {
-                    LoadingRow()
-                } else {
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        items(topAnimeMapped, key = { "anime_${it.id}" }) { tmdbEquivalent ->
-                            HomePosterCard(
-                                title = tmdbEquivalent.title ?: "",
-                                imageUrl = tmdbEquivalent.posterPath,
-                                mediaType = "anime",
-                                onClick = { activeTrackMovie = tmdbEquivalent },
-                                onLongPress = { hoverMovie = tmdbEquivalent },
-                                onRelease = { hoverMovie = null }
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .offset(y = (-32).dp)
+                        .clip(RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp))
+                        .background(SlabSky)
+                        .border(2.dp, SlabInk, RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp))
+                ) {
+                    SlabDrawerHeader(
+                        title = "DISCOVER",
+                        subtitle = "ANIME & AI RADAR",
+                        backgroundColor = SlabSky,
+                        isExpanded = activeDrawer == "discover",
+                        onClick = { activeDrawer = "discover" }
+                    )
+
+                    AnimatedVisibility(visible = activeDrawer == "discover") {
+                        Column(modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
+                            // Top Anime
+                            LoopSectionHeader(
+                                title = "Top Anime",
+                                highlightPrefix = "Top",
+                                showDivider = false,
+                                onSeeAll = {
+                                    if (topAnime.isNotEmpty()) {
+                                        handleSeeAll(SeeAllCategory("Top Anime", mapAnimeListToTmdb(topAnime)))
+                                    }
+                                }
                             )
+                            Spacer(Modifier.height(10.dp))
+                            if (topAnime.isEmpty()) {
+                                LoadingRow()
+                            } else {
+                                LazyRow(
+                                    contentPadding = PaddingValues(horizontal = 16.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    items(topAnimeMapped, key = { "anime_${it.id}" }) { tmdbEquivalent ->
+                                        HomePosterCard(
+                                            title = tmdbEquivalent.title ?: "",
+                                            imageUrl = tmdbEquivalent.posterPath,
+                                            mediaType = "anime",
+                                            onClick = { activeTrackMovie = tmdbEquivalent },
+                                            onLongPress = { hoverMovie = tmdbEquivalent },
+                                            onRelease = { hoverMovie = null }
+                                        )
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.height(24.dp))
+
+                            // Upcoming Anime
+                            LoopSectionHeader(
+                                title = "Upcoming Anime",
+                                highlightPrefix = "Upcoming",
+                                showDivider = false,
+                                onSeeAll = {
+                                    if (upcomingAnime.isNotEmpty()) {
+                                        handleSeeAll(SeeAllCategory("Upcoming Anime", mapAnimeListToTmdb(upcomingAnime)))
+                                    }
+                                }
+                            )
+                            Spacer(Modifier.height(10.dp))
+                            if (upcomingAnime.isEmpty()) {
+                                LoadingRow()
+                            } else {
+                                LazyRow(
+                                    contentPadding = PaddingValues(horizontal = 16.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    items(upcomingAnimeMapped, key = { "up_anime_${it.id}" }) { tmdbEquivalent ->
+                                        HomePosterCard(
+                                            title = tmdbEquivalent.title ?: "",
+                                            imageUrl = tmdbEquivalent.posterPath,
+                                            mediaType = "anime",
+                                            onClick = { activeTrackMovie = tmdbEquivalent },
+                                            onLongPress = { hoverMovie = tmdbEquivalent },
+                                            onRelease = { hoverMovie = null }
+                                        )
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.height(24.dp))
+
+                            // AI Concierge Prompt Slab
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp)
+                                    .clip(RoundedCornerShape(22.dp))
+                                    .background(SlabInk)
+                                    .border(2.dp, SlabInk, RoundedCornerShape(22.dp))
+                                    .padding(20.dp)
+                            ) {
+                                Column {
+                                    Text(
+                                        text = "Loopa AI Radar",
+                                        color = SlabLime,
+                                        fontSize = 20.sp,
+                                        fontWeight = FontWeight.Black
+                                    )
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(
+                                        text = "Personalized intelligent radar across your universe",
+                                        color = SlabPaper.copy(alpha = 0.7f),
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Spacer(Modifier.height(14.dp))
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(Color(0xFF24242A))
+                                                .clickable { navController.navigate("ai") }
+                                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                                        ) {
+                                            Text("🚀 Interstellar Sci-Fi", color = SlabPaper, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                        }
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(Color(0xFF24242A))
+                                                .clickable { navController.navigate("ai") }
+                                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                                        ) {
+                                            Text("⚡ 90s Anime", color = SlabPaper, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
-                Spacer(Modifier.height(28.dp))
             }
 
-            // ── 4. Popular Movies Row ──────────────────────────────────────
+            // ── 4. Paper Drawer: SYSTEM ────────────────────────────────────────
             item {
-                LoopSectionHeader(
-                    title = "Popular Movies",
-                    highlightPrefix = "Popular",
-                    showDivider = false,
-                    onSeeAll = {
-                        if (popularMovies.isNotEmpty()) {
-                            handleSeeAll(SeeAllCategory("Popular Movies", popularMovies))
-                        }
-                    }
-                )
-                Spacer(Modifier.height(12.dp))
-                if (popularMovies.isEmpty()) {
-                    LoadingRow()
-                } else {
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        items(popularMovies.take(10), key = { "pop_mov_${it.id}" }) { movie ->
-                            val imageUrl = TmdbUrlHelper.posterUrl(movie.posterPath, "w342")
-                            HomePosterCard(
-                                title = movie.title ?: "Unknown",
-                                imageUrl = imageUrl,
-                                mediaType = "movie",
-                                onClick = { activeTrackMovie = movie },
-                                onLongPress = { hoverMovie = movie },
-                                onRelease = { hoverMovie = null }
-                            )
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .offset(y = (-48).dp)
+                        .clip(RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp))
+                        .background(SlabPaper)
+                        .border(2.dp, SlabInk, RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp))
+                ) {
+                    SlabDrawerHeader(
+                        title = "SYSTEM",
+                        subtitle = "LIST & TOOLS",
+                        backgroundColor = SlabPaper,
+                        isExpanded = activeDrawer == "system",
+                        onClick = { activeDrawer = "system" }
+                    )
+
+                    AnimatedVisibility(visible = activeDrawer == "system") {
+                        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp)) {
+                            // My Watchlist Header
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column {
+                                    Text(
+                                        text = "My Watchlist",
+                                        color = SlabInk,
+                                        fontSize = 22.sp,
+                                        fontWeight = FontWeight.Black
+                                    )
+                                    Text(
+                                        text = "${savedItems.size} titles tracked",
+                                        color = SlabInk.copy(alpha = 0.7f),
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(SlabInk)
+                                        .clickable { navController.navigate("watchlist") }
+                                        .padding(horizontal = 14.dp, vertical = 8.dp)
+                                ) {
+                                    Text(
+                                        text = "OPEN FULL LIST",
+                                        color = SlabLime,
+                                        fontWeight = FontWeight.Black,
+                                        fontSize = 11.sp
+                                    )
+                                }
+                            }
+
+                            Spacer(Modifier.height(16.dp))
+
+                            // Saved items row or empty state
+                            if (savedItems.isEmpty()) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(18.dp))
+                                        .background(SlabInk.copy(alpha = 0.05f))
+                                        .border(2.dp, SlabInk.copy(alpha = 0.2f), RoundedCornerShape(18.dp))
+                                        .padding(vertical = 32.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = "Your watchlist is empty. Add titles from Watch or Series.",
+                                        color = SlabInk.copy(alpha = 0.7f),
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            } else {
+                                LazyRow(
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    items(savedItems.take(10), key = { "saved_${it.id}" }) { item ->
+                                        val tmdbEquiv = TmdbMovie(
+                                            id = item.id,
+                                            title = item.title,
+                                            name = item.title,
+                                            posterPath = item.imageUrl,
+                                            backdropPath = item.imageUrl,
+                                            releaseDate = item.date ?: "",
+                                            firstAirDate = "",
+                                            voteAverage = item.score,
+                                            overview = "",
+                                            mediaType = item.mediaType,
+                                            genreIds = null,
+                                            popularity = null
+                                        )
+                                        val posterImg = item.imageUrl?.let {
+                                            if (it.startsWith("http")) it else TmdbUrlHelper.posterUrl(it, "w342")
+                                        }
+                                        HomePosterCard(
+                                            title = item.title,
+                                            imageUrl = posterImg,
+                                            mediaType = item.mediaType,
+                                            onClick = { activeTrackMovie = tmdbEquiv }
+                                        )
+                                    }
+                                }
+                            }
+
+                            Spacer(Modifier.height(24.dp))
+
+                            // Account & Cloud Info Box
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(18.dp))
+                                    .background(SlabInk)
+                                    .padding(18.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column {
+                                        Text(
+                                            text = "Loopa Cloud Account",
+                                            color = SlabOrange,
+                                            fontWeight = FontWeight.Black,
+                                            fontSize = 14.sp
+                                        )
+                                        Text(
+                                            text = "Active · Real-time sync",
+                                            color = SlabPaper.copy(alpha = 0.7f),
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 11.sp
+                                        )
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(SlabOrange)
+                                            .clickable {
+                                                coroutineScope.launch {
+                                                    viewModel.syncData()
+                                                }
+                                            }
+                                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                                    ) {
+                                        Text(
+                                            text = "SYNC NOW",
+                                            color = SlabInk,
+                                            fontWeight = FontWeight.Black,
+                                            fontSize = 11.sp
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
-                Spacer(Modifier.height(28.dp))
             }
 
-            // ── 5. Popular TV Row ──────────────────────────────────────────
             item {
-                LoopSectionHeader(
-                    title = "Popular TV",
-                    highlightPrefix = "Popular",
-                    showDivider = false,
-                    onSeeAll = {
-                        if (popularTv.isNotEmpty()) {
-                            handleSeeAll(SeeAllCategory("Popular TV", popularTv))
-                        }
-                    }
-                )
-                Spacer(Modifier.height(12.dp))
-                if (popularTv.isEmpty()) {
-                    LoadingRow()
-                } else {
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        items(popularTv.take(10), key = { "pop_tv_${it.id}" }) { tv ->
-                            val imageUrl = TmdbUrlHelper.posterUrl(tv.posterPath, "w342")
-                            HomePosterCard(
-                                title = tv.name ?: tv.title ?: "Unknown",
-                                imageUrl = imageUrl,
-                                mediaType = "tv",
-                                onClick = { activeTrackMovie = tv },
-                                onLongPress = { hoverMovie = tv },
-                                onRelease = { hoverMovie = null }
-                            )
-                        }
-                    }
-                }
-                Spacer(Modifier.height(28.dp))
-            }
-
-            // ── 6. Top Rated Movies ───────────────────────────────────────────
-            item {
-                LoopSectionHeader(
-                    title = "Top Rated Movies",
-                    highlightPrefix = "Top Rated",
-                    showDivider = false,
-                    onSeeAll = {
-                        if (topRatedMovies.isNotEmpty()) {
-                            handleSeeAll(SeeAllCategory("Top Rated Movies", topRatedMovies))
-                        }
-                    }
-                )
-                Spacer(Modifier.height(12.dp))
-                if (topRatedMovies.isEmpty()) {
-                    LoadingRow()
-                } else {
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        items(topRatedMovies.take(10), key = { "top_mov_${it.id}" }) { movie ->
-                            val imageUrl = TmdbUrlHelper.posterUrl(movie.posterPath, "w342")
-                            HomePosterCard(
-                                title = movie.title ?: "Unknown",
-                                imageUrl = imageUrl,
-                                mediaType = "movie",
-                                onClick = { activeTrackMovie = movie },
-                                onLongPress = { hoverMovie = movie },
-                                onRelease = { hoverMovie = null }
-                            )
-                        }
-                    }
-                }
-                Spacer(Modifier.height(28.dp))
-            }
-
-            // ── 7. Upcoming Movies ───────────────────────────────────────────
-            item {
-                LoopSectionHeader(
-                    title = "Upcoming Movies",
-                    highlightPrefix = "Upcoming",
-                    showDivider = false,
-                    onSeeAll = {
-                        if (upcomingMovies.isNotEmpty()) {
-                            handleSeeAll(SeeAllCategory("Upcoming Movies", upcomingMovies))
-                        }
-                    }
-                )
-                Spacer(Modifier.height(12.dp))
-                if (upcomingMovies.isEmpty()) {
-                    LoadingRow()
-                } else {
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        items(upcomingMovies.take(10), key = { "up_mov_${it.id}" }) { movie ->
-                            val imageUrl = TmdbUrlHelper.posterUrl(movie.posterPath, "w342")
-                            HomePosterCard(
-                                title = movie.title ?: "Unknown",
-                                imageUrl = imageUrl,
-                                mediaType = "movie",
-                                onClick = { activeTrackMovie = movie },
-                                onLongPress = { hoverMovie = movie },
-                                onRelease = { hoverMovie = null }
-                            )
-                        }
-                    }
-                }
-                Spacer(Modifier.height(28.dp))
-            }
-
-            // ── 8. Top Rated TV ───────────────────────────────────────────
-            item {
-                LoopSectionHeader(
-                    title = "Top Rated TV",
-                    highlightPrefix = "Top Rated",
-                    showDivider = false,
-                    onSeeAll = {
-                        if (topRatedTv.isNotEmpty()) {
-                            handleSeeAll(SeeAllCategory("Top Rated TV", topRatedTv))
-                        }
-                    }
-                )
-                Spacer(Modifier.height(12.dp))
-                if (topRatedTv.isEmpty()) {
-                    LoadingRow()
-                } else {
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        items(topRatedTv.take(10), key = { "top_tv_${it.id}" }) { tv ->
-                            val imageUrl = TmdbUrlHelper.posterUrl(tv.posterPath, "w342")
-                            HomePosterCard(
-                                title = tv.name ?: tv.title ?: "Unknown",
-                                imageUrl = imageUrl,
-                                mediaType = "tv",
-                                onClick = { activeTrackMovie = tv },
-                                onLongPress = { hoverMovie = tv },
-                                onRelease = { hoverMovie = null }
-                            )
-                        }
-                    }
-                }
-                Spacer(Modifier.height(28.dp))
-            }
-
-            // ── 9. Airing Today TV ───────────────────────────────────────────
-            item {
-                LoopSectionHeader(
-                    title = "Airing Today TV",
-                    highlightPrefix = "Airing Today",
-                    showDivider = false,
-                    onSeeAll = {
-                        if (airingTodayTv.isNotEmpty()) {
-                            handleSeeAll(SeeAllCategory("Airing Today TV", airingTodayTv))
-                        }
-                    }
-                )
-                Spacer(Modifier.height(12.dp))
-                if (airingTodayTv.isEmpty()) {
-                    LoadingRow()
-                } else {
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        items(airingTodayTv.take(10), key = { "air_tv_${it.id}" }) { tv ->
-                            val imageUrl = TmdbUrlHelper.posterUrl(tv.posterPath, "w342")
-                            HomePosterCard(
-                                title = tv.name ?: tv.title ?: "Unknown",
-                                imageUrl = imageUrl,
-                                mediaType = "tv",
-                                onClick = { activeTrackMovie = tv },
-                                onLongPress = { hoverMovie = tv },
-                                onRelease = { hoverMovie = null }
-                            )
-                        }
-                    }
-                }
-                Spacer(Modifier.height(28.dp))
-            }
-
-            // ── 10. Upcoming Anime ───────────────────────────────────────────
-            item {
-                LoopSectionHeader(
-                    title = "Upcoming Anime",
-                    highlightPrefix = "Upcoming",
-                    showDivider = false,
-                    onSeeAll = {
-                        if (upcomingAnime.isNotEmpty()) {
-                            handleSeeAll(SeeAllCategory("Upcoming Anime", mapAnimeListToTmdb(upcomingAnime)))
-                        }
-                    }
-                )
-                Spacer(Modifier.height(12.dp))
-                if (upcomingAnime.isEmpty()) {
-                    LoadingRow()
-                } else {
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        items(upcomingAnimeMapped, key = { "up_anime_${it.id}" }) { tmdbEquivalent ->
-                            HomePosterCard(
-                                title = tmdbEquivalent.title ?: "",
-                                imageUrl = tmdbEquivalent.posterPath,
-                                mediaType = "anime",
-                                onClick = { activeTrackMovie = tmdbEquivalent },
-                                onLongPress = { hoverMovie = tmdbEquivalent },
-                                onRelease = { hoverMovie = null }
-                            )
-                        }
-                    }
-                }
-                Spacer(Modifier.height(160.dp))
+                Spacer(Modifier.height(100.dp))
             }
         } // end LazyColumn
 
@@ -857,22 +1244,21 @@ fun Top10PosterCard(
     Box(
         modifier = Modifier.width(172.dp)
     ) {
-        // Monumental 3D Rank Numeral Layered Behind Poster
-        val rankColor = if (rank <= 3) Loopa.Amber else Loopa.TextMuted.copy(alpha = 0.38f)
+        // Monumental Slab Rank Numeral (Lumen Grotesque Style)
+        val rankColor = if (rank <= 3) Loopa.Amber else Loopa.Raised
         Text(
             text = rank.toString(),
-            fontSize = 112.sp,
-            fontWeight = FontWeight.Black,
-            fontFamily = DmSans,
+            fontSize = 124.sp,
+            fontWeight = FontWeight.ExtraBold,
             color = rankColor,
-            lineHeight = 100.sp,
+            lineHeight = 95.sp,
             letterSpacing = (-8).sp,
             modifier = Modifier
                 .align(Alignment.BottomStart)
-                .offset(x = (-6).dp, y = 14.dp)
+                .offset(x = (-8).dp, y = 14.dp)
         )
 
-        // Poster Card with Cineby-style Top Rank Ribbon
+        // Poster Card with Slab Top Rank Ribbon
         Box(
             modifier = Modifier
                 .padding(start = 44.dp)
@@ -887,27 +1273,92 @@ fun Top10PosterCard(
                 onRelease = onRelease
             )
 
-            // Cineby-style TOP 01 Ribbon at top-left of poster
+            // Solid Slab TOP Rank Ribbon
             val ribbonText = if (rank < 10) "TOP 0$rank" else "TOP $rank"
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(topStart = 16.dp, bottomEnd = 8.dp))
-                    .background(
-                        if (rank <= 3) Brush.linearGradient(listOf(Loopa.Amber, Loopa.Terracotta))
-                        else Brush.linearGradient(listOf(Loopa.Raised, Loopa.Surface))
-                    )
+                    .clip(RoundedCornerShape(topStart = 22.dp, bottomEnd = 12.dp))
+                    .background(if (rank <= 3) Loopa.Amber else Loopa.Surface)
                     .border(
-                        1.dp,
-                        if (rank <= 3) Loopa.Amber.copy(alpha = 0.5f) else Loopa.Border,
-                        RoundedCornerShape(topStart = 16.dp, bottomEnd = 8.dp)
+                        2.dp,
+                        Loopa.BorderStrong,
+                        RoundedCornerShape(topStart = 22.dp, bottomEnd = 12.dp)
                     )
-                    .padding(horizontal = 7.dp, vertical = 3.dp)
+                    .padding(horizontal = 8.dp, vertical = 3.dp)
             ) {
                 Text(
                     text = ribbonText,
                     color = if (rank <= 3) Color.White else Loopa.TextSecondary,
                     fontSize = 9.sp,
                     fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 0.5.sp
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun SlabDrawerHeader(
+    title: String,
+    subtitle: String,
+    backgroundColor: Color,
+    isExpanded: Boolean,
+    onClick: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(top = 12.dp, bottom = 14.dp, start = 20.dp, end = 20.dp)
+    ) {
+        // Slab Grab Bar Pill
+        Box(
+            modifier = Modifier
+                .align(Alignment.CenterHorizontally)
+                .width(42.dp)
+                .height(4.dp)
+                .clip(CircleShape)
+                .background(SlabInk.copy(alpha = 0.25f))
+        )
+
+        Spacer(Modifier.height(10.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column {
+                Text(
+                    text = title,
+                    color = SlabInk,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Black,
+                    letterSpacing = (-0.5).sp
+                )
+                Text(
+                    text = subtitle,
+                    color = SlabInk.copy(alpha = 0.65f),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.5.sp
+                )
+            }
+
+            // Pill Badge indicating expansion state
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(if (isExpanded) SlabInk else SlabInk.copy(alpha = 0.08f))
+                    .border(1.5.dp, SlabInk, RoundedCornerShape(12.dp))
+                    .padding(horizontal = 10.dp, vertical = 5.dp)
+            ) {
+                Text(
+                    text = if (isExpanded) "EXPANDED" else "TAP TO OPEN",
+                    color = if (isExpanded) backgroundColor else SlabInk,
+                    fontWeight = FontWeight.Black,
+                    fontSize = 10.sp,
                     letterSpacing = 0.5.sp
                 )
             }

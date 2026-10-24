@@ -4,42 +4,47 @@ module.exports = {
     theme: {
         extend: {
             colors: {
-                loopBase: '#060608',           // Ultra-deep obsidian canvas
-                loopSurface: '#101014',        // Deep surface for cards and panels
-                loopRaised: '#181820',         // Elevated cards / active states
-                loopGlass: 'rgba(16, 16, 22, 0.75)',
-                loopAmber: '#FF5A36',          // Electric Sunset Coral / Primary CTA
-                loopAmberStrong: '#E04826',    // Active / pressed
-                loopAmberSubtle: '#26120E',    // Subtle chip tint
-                loopTerracotta: '#E88A6E',     // Secondary warm accent
-                textPrimary: '#FFFFFF',        // Pure white high-contrast text
-                textSecondary: '#A3A3B2',      // Refined neutral gray
-                textMuted: '#686878',          // Muted meta text
-                loopSuccess: '#4ADE80',        // Watched green
-                loopError: '#F87171',          // Error red
-                accentCyan: '#00D2FF',         // Tech specs / anime badge
-                accentGold: '#FFB800',         // Star ratings / awards
-                accentPurple: '#8A4FFF',       // AI Concierge
-                // Named border tokens
-                loopBorderSubtle:  'rgba(255, 255, 255, 0.07)',
-                loopBorderDefault: 'rgba(255, 255, 255, 0.12)',
-                loopBorderStrong:  'rgba(255, 255, 255, 0.22)',
+                // Lumen OS 2 authentic "Slab" palette
+                slabInk: '#141414',            // Solid dark ground & outlines
+                slabPaper: '#F3F0E8',          // Warm light paper ground/slabs
+                slabOrange: '#FF6A2B',        // High-voltage primary orange
+                slabLime: '#DFFF5E',          // High-contrast electric lime
+                slabLilac: '#C8B8FF',         // Soft geometric lilac
+                slabSky: '#7FD4FF',           // Crisp geometric sky blue
+                slabMutedInk: '#C9C5BC',      // Muted info text on ink
+                
+                // Compatibility aliases mapped to Slab system
+                loopBase: '#141414',           // Ink background
+                loopSurface: '#1F1F24',        // Secondary dark slab
+                loopRaised: '#28282E',         // Raised ink tile
+                loopAmber: '#FF6A2B',          // Orange primary accent
+                loopAmberStrong: '#E05316',    
+                loopAmberSubtle: '#331B10',    
+                textPrimary: '#F3F0E8',        // Paper white high-contrast text
+                textSecondary: '#C9C5BC',      // Refined muted text
+                textMuted: '#8E8A82',          
+                loopSuccess: '#DFFF5E',        // Slab Lime for success/watched
+                loopError: '#FF4D4D',          // Error red
+                accentCyan: '#7FD4FF',         // Slab Sky
+                accentGold: '#FFD700',         
+                accentPurple: '#C8B8FF',       // Slab Lilac
+                loopBorderSubtle:  'rgba(255, 255, 255, 0.12)',
+                loopBorderDefault: '#141414',  // Solid 2px ink border
+                loopBorderStrong:  '#F3F0E8',  
             },
             fontFamily: {
-                sans: ['"Plus Jakarta Sans"', '"DM Sans"', 'sans-serif'],
-                display: ['"Outfit"', '"Plus Jakarta Sans"', 'sans-serif'],
+                sans: ['"Bricolage Grotesque"', '"Plus Jakarta Sans"', 'sans-serif'],
+                display: ['"Bricolage Grotesque"', 'sans-serif'],
             },
             borderRadius: {
                 'sm': '8px',
-                'md': '12px',
-                'lg': '16px',
-                'xl': '24px',
-                '2xl': '32px',
+                'md': '14px',
+                'lg': '22px',                 // Signature Slab tile radius
+                'xl': '30px',                 // Signature Slab drawer/modal radius
+                '2xl': '36px',
             },
             boxShadow: {
-                'amber': '0 0 24px rgba(255, 90, 54, 0.35)',
-                'glass': '0 1px 0 0 rgba(255, 255, 255, 0.08) inset, 0 16px 40px -8px rgba(0, 0, 0, 0.7)',
-                'card-hover': '0 20px 48px -10px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(255, 90, 54, 0.25)',
+                'none': 'none',
             }
         }
     }

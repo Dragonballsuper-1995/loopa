@@ -178,7 +178,7 @@ fun MyListsScreen(
                     modifier = Modifier
                         .clip(CircleShape)
                         .background(Loopa.Surface)
-                        .border(1.dp, Loopa.Border, CircleShape)
+                        .border(2.dp, Loopa.BorderStrong, CircleShape)
                         .clickable { showExportSheet = true }
                         .padding(10.dp),
                     contentAlignment = Alignment.Center
@@ -196,7 +196,7 @@ fun MyListsScreen(
                     modifier = Modifier
                         .clip(CircleShape)
                         .background(Loopa.Surface)
-                        .border(1.dp, Loopa.Border, CircleShape)
+                        .border(2.dp, Loopa.BorderStrong, CircleShape)
                         .clickable { importLauncher.launch("*/*") }
                         .padding(10.dp),
                     contentAlignment = Alignment.Center
@@ -214,7 +214,7 @@ fun MyListsScreen(
                     modifier = Modifier
                         .clip(CircleShape)
                         .background(Loopa.Surface)
-                        .border(1.dp, Loopa.Border, CircleShape)
+                        .border(2.dp, Loopa.BorderStrong, CircleShape)
                         .clickable {
                             if (!isGuestMode) {
                                 isSyncing = true
@@ -248,7 +248,7 @@ fun MyListsScreen(
                     modifier = Modifier
                         .clip(CircleShape)
                         .background(Loopa.Surface)
-                        .border(1.dp, Loopa.Border, CircleShape)
+                        .border(2.dp, Loopa.BorderStrong, CircleShape)
                         .clickable { navController.navigate("settings") }
                         .padding(10.dp),
                     contentAlignment = Alignment.Center
@@ -264,7 +264,7 @@ fun MyListsScreen(
         }
 
         Spacer(modifier = Modifier.height(8.dp))
-        HorizontalDivider(color = Loopa.Border, modifier = Modifier.padding(horizontal = 16.dp))
+        HorizontalDivider(color = Loopa.BorderStrong, thickness = 2.dp, modifier = Modifier.padding(horizontal = 16.dp))
         Spacer(modifier = Modifier.height(8.dp))
 
         // Filter Tabs
@@ -279,17 +279,17 @@ fun MyListsScreen(
                 val isSelected = selectedTab == index
                 Box(
                     modifier = Modifier
-                        .clip(Loopa.PillShape)
+                        .clip(RoundedCornerShape(14.dp))
                         .clickable { selectedTab = index }
-                        .background(if (isSelected) Loopa.Amber else Loopa.Surface)
-                        .border(1.dp, if (isSelected) Color.Transparent else Loopa.Border, Loopa.PillShape)
+                        .background(if (isSelected) Loopa.Lime else Loopa.Surface)
+                        .border(2.dp, if (isSelected) Loopa.BorderStrong else Loopa.BorderMd, RoundedCornerShape(14.dp))
                         .padding(horizontal = 18.dp, vertical = 8.dp)
                 ) {
                     Text(
                         text = title,
-                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                        fontWeight = FontWeight.Bold,
                         color = if (isSelected) Loopa.Base else Loopa.TextSecondary,
-                        fontSize = 14.sp
+                        fontSize = 13.sp
                     )
                 }
             }

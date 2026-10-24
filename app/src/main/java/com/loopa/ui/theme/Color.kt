@@ -2,36 +2,43 @@ package com.loopa.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// ── Loopa v3.0 Color System (Industry-Leading Obsidian & Electric Coral) ───────
+// ── Loopa Lumen OS "Slab" Design System Tokens ───────────────────────────────
 // Canvas / Background layers
-val LoopBase    = Color(0xFF060608)   // Ultra-deep obsidian canvas
-val LoopSurface = Color(0xFF101014)   // Cards, panels
-val LoopRaised  = Color(0xFF181820)   // Elevated elements, hover states
+val SlabInk       = Color(0xFF141414)   // Solid ink ground & continuous 2px outlines
+val SlabPaper     = Color(0xFFF3F0E8)   // Warm paper ground & high-contrast slabs
+val SlabOrange    = Color(0xFFFF6A2B)   // High-voltage orange primary accent
+val SlabLime      = Color(0xFFDFFF5E)   // Electric lime contrast accent
+val SlabLilac     = Color(0xFFC8B8FF)   // Geometric lilac accent
+val SlabSky       = Color(0xFF7FD4FF)   // Crisp sky blue accent
+val SlabMutedInk  = Color(0xFFC9C5BC)   // Muted text on ink
 
-// Brand Accent — Electric Sunset Coral / Primary CTA
-val LoopAmber       = Color(0xFFFF5A36)   // Primary accent — buttons, active states
-val LoopAmberStrong = Color(0xFFE04826)   // Active / pressed states
-val LoopAmberSubtle = Color(0xFF26120E)   // Chip / tag background tint
+// Mapped Loop tokens for system-wide compatibility
+val LoopBase    = SlabInk               // Pure #141414 ink background
+val LoopSurface = Color(0xFF1F1F24)     // Secondary dark slab
+val LoopRaised  = Color(0xFF28282E)     // Elevated ink tile
+val LoopAmber       = SlabOrange        // #FF6A2B
+val LoopAmberStrong = Color(0xFFE05316) // Active / pressed states
+val LoopAmberSubtle = Color(0xFF331B10) // Chip / tag background tint
 
 // Secondary Accents & Badges
-val LoopTerracotta  = Color(0xFFE88A6E)   // Secondary warm accent
-val LoopGold        = Color(0xFFFFB800)   // Star rating & awards
-val LoopCyan        = Color(0xFF00D2FF)   // Tech specs & anime badges
-val LoopPurple      = Color(0xFF8A4FFF)   // AI Concierge accent
+val LoopTerracotta  = SlabLilac         // Lilac secondary accent
+val LoopGold        = Color(0xFFFFD700) // Star rating
+val LoopCyan        = SlabSky           // #7FD4FF
+val LoopPurple      = SlabLilac         // #C8B8FF
 
 // Foreground / Typography
-val TextPrimary   = Color(0xFFFFFFFF)   // Pure crisp white
-val TextSecondary = Color(0xFFA3A3B2)   // Refined neutral gray
-val TextMuted     = Color(0xFF686878)   // Accessible meta text
+val TextPrimary   = SlabPaper           // High-contrast paper white (#F3F0E8)
+val TextSecondary = SlabMutedInk        // #C9C5BC
+val TextMuted     = Color(0xFF8E8A82)   // Accessible meta text
 
 // Semantic
-val LoopSuccess = Color(0xFF4ADE80)   // Watched state
-val LoopError   = Color(0xFFF87171)   // Error / remove state
+val LoopSuccess = SlabLime              // Watched state (#DFFF5E)
+val LoopError   = Color(0xFFFF4D4D)     // Error / remove state
 
-// Borders
-val BorderSubtle  = Color(0x12FFFFFF)   // Hairline dividers
-val BorderDefault = Color(0x1FFFFFFF)   // Card borders
-val BorderStrong  = Color(0x38FFFFFF)   // Focus rings / active strokes
+// Borders — Solid continuous Slab strokes, 0% opacity tricks
+val BorderSubtle  = Color(0x33F3F0E8)   // Hairline dividers
+val BorderDefault = SlabInk             // Solid 2px ink border
+val BorderStrong  = SlabPaper           // High-visibility focus/active stroke
 
 // ── Material You Mappings (Dark Theme) ───────────────────────────────────────
 val md_theme_dark_primary             = LoopAmber

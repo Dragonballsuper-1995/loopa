@@ -46,32 +46,34 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 
 // ── Loopa Design Tokens ───────────────────────────────────────────────────────
 object Loopa {
-    // v3.0 — Industry-Leading Obsidian & Electric Coral Design System
-    val Base          = Color(0xFF060608)
-    val Surface       = Color(0xFF101014)
-    val Raised        = Color(0xFF181820)
-    val Glass         = Color(0xB8101016)
-    val Amber         = Color(0xFFFF5A36)   // Primary Electric Sunset Coral
-    val AmberStrong   = Color(0xFFE04826)
-    val AmberSubtle   = Color(0xFF26120E)
-    val Terracotta    = Color(0xFFE88A6E)   // Secondary warm accent
-    val Gold          = Color(0xFFFFB800)   // Star rating & awards
-    val Cyan          = Color(0xFF00D2FF)   // Tech specs & anime badges
-    val Purple        = Color(0xFF8A4FFF)   // AI Concierge accent
-    val TextPrimary   = Color(0xFFFFFFFF)
-    val TextSecondary = Color(0xFFA3A3B2)
-    val TextMuted     = Color(0xFF686878)
-    val Success       = Color(0xFF4ADE80)
-    val Error         = Color(0xFFF87171)
-    val Border        = Color(0x12FFFFFF)
-    val BorderMd      = Color(0x1FFFFFFF)
-    val BorderStrong  = Color(0x38FFFFFF)
+    // Authentic Lumen OS "Slab" Design System Tokens
+    val Base          = Color(0xFF141414)   // Pure Ink
+    val Surface       = Color(0xFF1F1F24)   // Dark Slab
+    val Raised        = Color(0xFF28282E)   // Raised Slab
+    val Glass         = Color(0xFF1F1F24)   // No transparency, solid slab
+    val Amber         = Color(0xFFFF6A2B)   // Primary Orange
+    val AmberStrong   = Color(0xFFE05316)
+    val AmberSubtle   = Color(0xFF331B10)
+    val Terracotta    = Color(0xFFC8B8FF)   // Lilac
+    val Gold          = Color(0xFFFFD700)
+    val Cyan          = Color(0xFF7FD4FF)   // Sky
+    val Purple        = Color(0xFFC8B8FF)   // Lilac
+    val Lime          = Color(0xFFDFFF5E)   // Electric Lime
+    val Paper         = Color(0xFFF3F0E8)   // Warm Paper
+    val TextPrimary   = Color(0xFFF3F0E8)   // High-contrast paper white
+    val TextSecondary = Color(0xFFC9C5BC)
+    val TextMuted     = Color(0xFF8E8A82)
+    val Success       = Color(0xFFDFFF5E)   // Slab Lime
+    val Error         = Color(0xFFFF4D4D)
+    val Border        = Color(0x33F3F0E8)
+    val BorderMd      = Color(0xFF2C2C35)
+    val BorderStrong  = Color(0xFF141414)   // 2px solid ink outline
 
     val PillShape    = RoundedCornerShape(999.dp)
-    val CardShape    = RoundedCornerShape(16.dp)
-    val BadgeShape   = RoundedCornerShape(6.dp)
-    val InputShape   = RoundedCornerShape(12.dp)
-    val DialogShape  = RoundedCornerShape(24.dp)
+    val CardShape    = RoundedCornerShape(22.dp)  // Signature Slab 22px
+    val BadgeShape   = RoundedCornerShape(12.dp)
+    val InputShape   = RoundedCornerShape(22.dp)  // Signature 22px Slab Search
+    val DialogShape  = RoundedCornerShape(30.dp)  // Signature 30px Slab Drawer
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -183,10 +185,9 @@ fun LoopCard(
     Box(
         modifier = modifier
             .scale(scale)
-            .shadow(elevation = 8.dp, shape = Loopa.CardShape, ambientColor = Color.Black.copy(alpha = 0.5f), spotColor = Color.Black.copy(alpha = 0.7f))  // Phase 1C
             .clip(Loopa.CardShape)
             .background(Loopa.Surface)
-            .border(1.dp, borderColor, Loopa.CardShape)
+            .border(2.dp, Loopa.BorderStrong, Loopa.CardShape)
             .then(
                 if (onClick != null) Modifier.clickable(
                     interactionSource = interactionSource,
@@ -212,19 +213,16 @@ fun LoopDialogContainer(
 ) {
     Column(
         modifier = modifier
-            .shadow(elevation = 24.dp, shape = Loopa.DialogShape, ambientColor = Color.Black.copy(alpha = 0.6f), spotColor = Color.Black.copy(alpha = 0.85f))  // Phase 1C
             .clip(Loopa.DialogShape)
             .background(Loopa.Surface)
-            .border(1.dp, Loopa.Border, Loopa.DialogShape)
+            .border(2.dp, Loopa.BorderStrong, Loopa.DialogShape)
     ) {
-        // Amber accent top bar (subtle, not neon)
+        // Slab Lime accent top bar (2px solid)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(2.dp)
-                .background(
-                    Brush.horizontalGradient(listOf(Loopa.Amber, Loopa.AmberStrong))
-                )
+                .background(Loopa.Lime)
         )
         Box { content() }
     }
@@ -243,7 +241,7 @@ fun LoopEmptyState(
             .fillMaxWidth()
             .clip(Loopa.CardShape)
             .background(Loopa.Surface)
-            .border(1.dp, Loopa.Border, Loopa.CardShape)
+            .border(2.dp, Loopa.BorderStrong, Loopa.CardShape)
             .padding(vertical = 48.dp, horizontal = 24.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -300,7 +298,7 @@ fun LoopPosterCard(
             .aspectRatio(2f / 3f)
             .clip(Loopa.CardShape)
             .background(Loopa.Surface)
-            .border(1.dp, Loopa.Border, Loopa.CardShape)
+            .border(2.dp, Loopa.BorderStrong, Loopa.CardShape)
             .pointerInput(Unit) {
                 detectTapGestures(
                     onTap = { 

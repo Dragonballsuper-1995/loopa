@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.dp
 fun GlassCard(
     modifier: Modifier = Modifier,
     shape: Shape = Loopa.CardShape,
-    backgroundColor: Color = Loopa.Surface.copy(alpha = 0.75f),
+    backgroundColor: Color = Loopa.Surface,
     content: @Composable BoxScope.() -> Unit
 ) {
     Box(
@@ -25,13 +25,8 @@ fun GlassCard(
             .clip(shape)
             .background(backgroundColor)
             .border(
-                width = 1.dp,
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        Color.White.copy(alpha = 0.18f),
-                        Color.White.copy(alpha = 0.03f)
-                    )
-                ),
+                width = 2.dp,
+                color = Color(0xFF2C2C35),
                 shape = shape
             )
     ) {
