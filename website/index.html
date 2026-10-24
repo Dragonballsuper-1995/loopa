@@ -400,50 +400,6 @@
                     </div>
                 </section>
 
-                <!-- Data Portability & Settings Slabs -->
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <!-- Data Portability -->
-                    <div class="p-6 bg-[#1F1F24] text-[#F3F0E8] rounded-[22px] border-2 border-[#2C2C35] space-y-4">
-                        <h3 class="text-lg font-black text-[#DFFF5E] uppercase tracking-tight">Data Portability</h3>
-                        <p class="text-xs font-bold text-[#C9C5BC]">Export or restore your library anytime</p>
-                        <div class="flex flex-col sm:flex-row gap-2 pt-2">
-                            <button id="btnExportJSON" class="flex-1 px-4 py-3 bg-[#141414] hover:bg-[#DFFF5E] hover:text-[#141414] text-[#F3F0E8] font-black text-xs rounded-[14px] border-2 border-[#2C2C35] transition-colors flex items-center justify-center gap-2">
-                                <i class="fa-solid fa-file-export text-xs"></i> Export JSON
-                            </button>
-                            <button id="btnExportCSV" class="flex-1 px-4 py-3 bg-[#141414] hover:bg-[#DFFF5E] hover:text-[#141414] text-[#F3F0E8] font-black text-xs rounded-[14px] border-2 border-[#2C2C35] transition-colors flex items-center justify-center gap-2">
-                                <i class="fa-solid fa-file-csv text-xs"></i> Export CSV
-                            </button>
-                            <button id="btnImportWatchlist" class="flex-1 px-4 py-3 bg-[#141414] hover:bg-[#DFFF5E] hover:text-[#141414] text-[#F3F0E8] font-black text-xs rounded-[14px] border-2 border-[#2C2C35] transition-colors flex items-center justify-center gap-2">
-                                <i class="fa-solid fa-file-import text-xs"></i> Import
-                            </button>
-                            <input type="file" id="importFileInput" accept=".json,.csv,.xml" class="hidden" />
-                        </div>
-                    </div>
-
-                    <!-- Account & Sync -->
-                    <div class="p-6 bg-[#1F1F24] text-[#F3F0E8] rounded-[22px] border-2 border-[#2C2C35] space-y-4">
-                        <h3 class="text-lg font-black text-[#FF6A2B] uppercase tracking-tight">Account & Sync</h3>
-                        <div class="flex items-center justify-between text-xs font-bold border-b border-[#2C2C35] pb-2">
-                            <span class="text-[#C9C5BC]">Account</span>
-                            <span id="dropdownEmail" class="text-[#F3F0E8]">GUEST</span>
-                        </div>
-                        <div class="flex items-center justify-between text-xs font-bold border-b border-[#2C2C35] pb-2">
-                            <span class="text-[#C9C5BC]">Last Synced</span>
-                            <span id="dropdownSyncTime" class="text-[#F3F0E8]">Never synced</span>
-                        </div>
-                        <div class="flex gap-2 pt-1">
-                            <button id="btnDropdownSync" class="flex-1 px-4 py-3 bg-[#FF6A2B] hover:bg-[#E05316] text-[#141414] font-black text-xs rounded-[14px] transition-colors">
-                                Sync Now
-                            </button>
-                            <button id="btnSignOut" class="flex-1 px-4 py-3 bg-[#141414] hover:bg-red-500 hover:text-[#141414] text-red-400 font-black text-xs rounded-[14px] border-2 border-[#2C2C35] transition-colors">
-                                Sign Out
-                            </button>
-                            <button id="btnInstallApp" class="px-4 py-3 bg-[#141414] hover:bg-[#DFFF5E] hover:text-[#141414] text-[#F3F0E8] font-black text-xs rounded-[14px] border-2 border-[#2C2C35] transition-colors">
-                                PWA
-                            </button>
-                        </div>
-                    </div>
-                </div>
             </div>
 
             <!-- 5. VIEW: AI RADAR (Interactive Concierge) ───────────────────── -->
@@ -658,6 +614,66 @@
                     </div>
                     <div id="moreLikeThisRow" class="flex gap-3 overflow-x-auto no-scrollbar py-2"></div>
                 </section>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── Tactile Account, Sync & Data Portability Modal ───────────────────── -->
+    <div id="accountModal" class="fixed inset-0 z-50 opacity-0 pointer-events-none flex items-center justify-center p-4 bg-[#141414]/90 transition-opacity duration-300">
+        <div id="accountModalContent" class="relative w-full max-w-lg bg-[#1F1F24] border-2 border-[#141414] rounded-[30px] p-7 shadow-none space-y-6">
+            <button id="btnAccountModalClose" class="absolute top-5 right-5 w-8 h-8 rounded-full bg-[#141414] border-2 border-[#2C2C35] text-[#F3F0E8] flex items-center justify-center font-bold hover:bg-[#FF6A2B] hover:text-[#141414] transition-colors">
+                <i class="fa-solid fa-xmark text-xs"></i>
+            </button>
+
+            <!-- User Header -->
+            <div class="flex items-center gap-4">
+                <div class="w-14 h-14 rounded-2xl bg-[#FF6A2B] text-[#141414] flex items-center justify-center font-black text-xl shrink-0">
+                    <i class="fa-solid fa-user"></i>
+                </div>
+                <div class="flex-1 min-w-0">
+                    <div class="flex items-center gap-2">
+                        <span id="accountModalHandle" class="text-lg font-black text-[#F3F0E8] truncate">GUEST</span>
+                        <span id="accountModalSyncBadge" class="px-2.5 py-0.5 rounded-[10px] text-[10px] font-black uppercase bg-[#DFFF5E] text-[#141414]">Cloud Synced</span>
+                    </div>
+                    <p id="dropdownEmail" class="text-xs font-bold text-[#8E8A82] truncate mt-0.5">guest@loopa</p>
+                    <p class="text-[10px] font-bold text-[#C9C5BC] mt-0.5">Last Synced: <span id="dropdownSyncTime" class="text-[#F3F0E8]">Never synced</span></p>
+                </div>
+            </div>
+
+            <!-- Sync & Auth Actions -->
+            <div class="flex gap-2">
+                <button id="btnDropdownSync" class="flex-1 px-4 py-3 bg-[#FF6A2B] hover:bg-[#E05316] text-[#141414] font-black text-xs rounded-[16px] transition-colors flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-rotate text-xs"></i> Sync Now
+                </button>
+                <button id="btnSignOut" class="flex-1 px-4 py-3 bg-[#141414] hover:bg-red-500 hover:text-[#141414] text-red-400 font-black text-xs rounded-[16px] border-2 border-[#2C2C35] transition-colors flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-arrow-right-from-bracket text-xs"></i> <span id="btnSignOutText">Sign Out</span>
+                </button>
+                <button id="btnInstallApp" class="px-4 py-3 bg-[#141414] hover:bg-[#DFFF5E] hover:text-[#141414] text-[#F3F0E8] font-black text-xs rounded-[16px] border-2 border-[#2C2C35] transition-colors" title="PWA Install">
+                    <i class="fa-solid fa-download text-xs"></i> PWA
+                </button>
+            </div>
+
+            <!-- Data Portability Slab -->
+            <div class="p-5 bg-[#141414] rounded-[22px] border-2 border-[#2C2C35] space-y-3">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h4 class="text-xs font-black text-[#DFFF5E] uppercase tracking-wider">Data Portability</h4>
+                        <p class="text-[11px] font-bold text-[#8E8A82] mt-0.5">Export or restore your library anytime</p>
+                    </div>
+                    <i class="fa-solid fa-cloud-arrow-down text-[#DFFF5E] text-base"></i>
+                </div>
+                <div class="grid grid-cols-3 gap-2 pt-1">
+                    <button id="btnExportJSON" class="px-3 py-2.5 bg-[#1F1F24] hover:bg-[#DFFF5E] hover:text-[#141414] text-[#F3F0E8] font-black text-xs rounded-[14px] border-2 border-[#2C2C35] transition-colors flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-file-export text-[10px]"></i> JSON
+                    </button>
+                    <button id="btnExportCSV" class="px-3 py-2.5 bg-[#1F1F24] hover:bg-[#DFFF5E] hover:text-[#141414] text-[#F3F0E8] font-black text-xs rounded-[14px] border-2 border-[#2C2C35] transition-colors flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-file-csv text-[10px]"></i> CSV
+                    </button>
+                    <button id="btnImportWatchlist" class="px-3 py-2.5 bg-[#1F1F24] hover:bg-[#DFFF5E] hover:text-[#141414] text-[#F3F0E8] font-black text-xs rounded-[14px] border-2 border-[#2C2C35] transition-colors flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-file-import text-[10px]"></i> Import
+                    </button>
+                    <input type="file" id="importFileInput" accept=".json,.csv,.xml" class="hidden" />
+                </div>
             </div>
         </div>
     </div>

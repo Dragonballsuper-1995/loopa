@@ -11,18 +11,24 @@ const SlabNavManager = {
     init() {
         this._bindNavButtons();
         this._bindAuthModal();
+        this._bindAccountModal();
 
-        // Connect user dropdown trigger to watchlist or auth modal
+        // Connect user dropdown trigger to Account & Portability Modal
         const userTrigger = document.getElementById('userDropdownTrigger');
         if (userTrigger) {
             userTrigger.addEventListener('click', (e) => {
                 e.preventDefault();
                 e.stopPropagation();
-                if (typeof App !== 'undefined' && App.s.user) {
-                    this.switchView('watchlist');
-                } else {
-                    this.openAuthModal();
-                }
+                this.openAccountModal();
+            });
+        }
+
+        const userMobile = document.getElementById('userDropdownTriggerMobile');
+        if (userMobile) {
+            userMobile.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                this.openAccountModal();
             });
         }
     },
@@ -39,6 +45,61 @@ const SlabNavManager = {
         });
     },
 
+    _bindAccountModal() {
+        const modal = document.getElementById('accountModal');
+        const closeBtn = document.getElementById('btnAccountModalClose');
+        if (closeBtn && modal) {
+            closeBtn.addEventListener('click', () => this.closeAccountModal());
+        }
+        if (modal) {
+            modal.addEventListener('click', (e) => {
+                if (e.target === modal) this.closeAccountModal();
+            });
+        }
+    },
+
+    openAccountModal() {
+        const modal = document.getElementById('accountModal');
+        if (modal) {
+            modal.classList.add('active');
+            modal.classList.remove('opacity-0', 'pointer-events-none');
+            if (typeof App !== 'undefined') {
+                const isGuest = App.s.isGuest || !App.s.user || App.s.user.id === 'guest';
+                const email = App.s.user?.email || 'guest@loopa';
+                const handle = isGuest ? 'GUEST' : email.split('@')[0].toUpperCase();
+                
+                const handleEl = document.getElementById('accountModalHandle');
+                if (handleEl) handleEl.textContent = handle;
+                
+                const emailEl = document.getElementById('dropdownEmail');
+                if (emailEl) emailEl.textContent = isGuest ? 'Guest Mode (Local Storage)' : email;
+                
+                const badgeEl = document.getElementById('accountModalSyncBadge');
+                if (badgeEl) {
+                    badgeEl.textContent = isGuest ? 'Local Only' : 'Cloud Synced';
+                    badgeEl.className = isGuest 
+                        ? 'px-2.5 py-0.5 rounded-[10px] text-[10px] font-black uppercase bg-[#2C2C35] text-[#C9C5BC]'
+                        : 'px-2.5 py-0.5 rounded-[10px] text-[10px] font-black uppercase bg-[#DFFF5E] text-[#141414]';
+                }
+
+                const signBtnText = document.getElementById('btnSignOutText');
+                if (signBtnText) {
+                    signBtnText.textContent = isGuest ? 'Sign In / Join' : 'Sign Out';
+                }
+
+                if (typeof App._updateSyncTime === 'function') App._updateSyncTime();
+            }
+        }
+    },
+
+    closeAccountModal() {
+        const modal = document.getElementById('accountModal');
+        if (modal) {
+            modal.classList.remove('active');
+            modal.classList.add('opacity-0', 'pointer-events-none');
+        }
+    },
+
     _bindAuthModal() {
         const modal = document.getElementById('authModal');
         const closeBtn = document.getElementById('btnAuthModalClose');
@@ -53,8 +114,10 @@ const SlabNavManager = {
     },
 
     openAuthModal() {
+        this.closeAccountModal();
         const modal = document.getElementById('authModal');
         if (modal) {
+            modal.classList.add('active');
             modal.classList.remove('opacity-0', 'pointer-events-none');
             const emailInput = document.getElementById('authEmail');
             if (emailInput) emailInput.focus();
@@ -64,6 +127,7 @@ const SlabNavManager = {
     closeAuthModal() {
         const modal = document.getElementById('authModal');
         if (modal) {
+            modal.classList.remove('active');
             modal.classList.add('opacity-0', 'pointer-events-none');
         }
     },

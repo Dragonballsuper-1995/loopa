@@ -172,9 +172,21 @@ const App = {
         const btnGuest = document.getElementById('btnGuest');
         if (btnGuest) btnGuest.addEventListener('click', () => this._enterGuest());
         const bso = document.getElementById('btnSignOut');
-        if(bso) bso.addEventListener('click', () => this._signOut());
+        if (bso) {
+            bso.addEventListener('click', () => {
+                if (this.s.isGuest || !this.s.user || this.s.user.id === 'guest') {
+                    if (window.SlabNavManager) {
+                        window.SlabNavManager.closeAccountModal();
+                        window.SlabNavManager.openAuthModal();
+                    }
+                } else {
+                    if (window.SlabNavManager) window.SlabNavManager.closeAccountModal();
+                    this._signOut();
+                }
+            });
+        }
         const bsod = document.getElementById('btnSignOutDesktop');
-        if(bsod) bsod.addEventListener('click', () => this._signOut());
+        if (bsod) bsod.addEventListener('click', () => this._signOut());
 
         // Dropdown toggle
         const trigger = document.getElementById('userDropdownTrigger');

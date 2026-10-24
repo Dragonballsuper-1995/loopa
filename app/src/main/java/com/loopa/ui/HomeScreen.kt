@@ -17,6 +17,12 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.FileDownload
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.AutoFixHigh
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
@@ -50,15 +56,21 @@ import coil.compose.AsyncImage
 import com.loopa.ui.components.LoopTrackDialog
 import com.loopa.db.MediaItemEntity
 import com.loopa.model.TmdbMovie
+import com.loopa.model.ChatMessage
+import com.loopa.model.AiRecommendationResult
 import com.loopa.ui.theme.DmSans
 import com.loopa.util.TmdbUrlHelper
 import com.loopa.viewmodel.MediaUiState
 import com.loopa.viewmodel.MediaViewModel
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     navController: androidx.navigation.NavController,
     viewModel: MediaViewModel,
+    initialView: String = "discover",
+    isGuestMode: Boolean = false,
+    onLogout: (() -> Unit)? = null,
     onSeeAllCategory: ((SeeAllCategory) -> Unit)? = null
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -135,8 +147,110 @@ fun HomeScreen(
         return
     }
 
-    var selectedView by remember { mutableStateOf("discover") }
+    var selectedView by remember { mutableStateOf(initialView) }
+    LaunchedEffect(initialView) {
+        selectedView = initialView
+    }
+    var showAccountSheet by remember { mutableStateOf(false) }
+
     val coroutineScope = rememberCoroutineScope()
+
+    // Watchlist state
+    var watchlistTab by remember { mutableIntStateOf(0) }
+    var watchlistQuery by remember { mutableStateOf("") }
+    val watchlistTabs = listOf("All", "Movies", "TV Shows", "Anime")
+    val filteredWatchlistItems = remember(savedItems, watchlistTab, watchlistQuery) {
+        savedItems.filter { item ->
+            val matchesTab = when (watchlistTab) {
+                1 -> item.mediaType.equals("movie", ignoreCase = true)
+                2 -> item.mediaType.equals("tv", ignoreCase = true)
+                3 -> item.mediaType.equals("anime", ignoreCase = true)
+                else -> true
+            }
+            val matchesQuery = if (watchlistQuery.isBlank()) true else {
+                item.title.contains(watchlistQuery, ignoreCase = true)
+            }
+            matchesTab && matchesQuery
+        }
+    }
+
+    // AI Radar state
+    val chatHistory by viewModel.chatHistory.collectAsState()
+    val isLoadingAiRecs by viewModel.isLoadingAiRecs.collectAsState()
+    var aiInputText by remember { mutableStateOf("") }
+    LaunchedEffect(selectedView) {
+        if (selectedView == "ai") {
+            viewModel.fetchAiRecommendations()
+        }
+    }
+
+    // Data Portability launchers
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var pendingExportData by remember { mutableStateOf<String?>(null) }
+    
+    val createJsonFileLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        contract = androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json")
+    ) { uri: android.net.Uri? ->
+        if (uri != null && pendingExportData != null) {
+            coroutineScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                try {
+                    context.contentResolver.openOutputStream(uri)?.use { stream ->
+                        stream.write(pendingExportData!!.toByteArray(Charsets.UTF_8))
+                    }
+                    viewModel.showToast("Watchlist JSON saved to device!")
+                } catch (e: Exception) {
+                    viewModel.showToast("Save failed: ${e.message}")
+                } finally {
+                    pendingExportData = null
+                }
+            }
+        }
+    }
+
+    val createCsvFileLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        contract = androidx.activity.result.contract.ActivityResultContracts.CreateDocument("text/csv")
+    ) { uri: android.net.Uri? ->
+        if (uri != null && pendingExportData != null) {
+            coroutineScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                try {
+                    context.contentResolver.openOutputStream(uri)?.use { stream ->
+                        stream.write(pendingExportData!!.toByteArray(Charsets.UTF_8))
+                    }
+                    viewModel.showToast("Watchlist CSV saved to device!")
+                } catch (e: Exception) {
+                    viewModel.showToast("Save failed: ${e.message}")
+                } finally {
+                    pendingExportData = null
+                }
+            }
+        }
+    }
+
+    val importLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        contract = androidx.activity.result.contract.ActivityResultContracts.GetContent()
+    ) { uri: android.net.Uri? ->
+        if (uri != null) {
+            coroutineScope.launch {
+                try {
+                    val inputStream = context.contentResolver.openInputStream(uri)
+                    val content = inputStream?.bufferedReader()?.use { it.readText() } ?: ""
+                    if (content.isNotEmpty()) {
+                        viewModel.importWatchlistData(
+                            content = content,
+                            fileName = uri.lastPathSegment,
+                            onProgress = { cur, tot, title -> },
+                            onComplete = { summary ->
+                                viewModel.showToast("Imported ${summary.imported} of ${summary.total} titles")
+                            }
+                        )
+                    }
+                } catch (e: Exception) {
+                    viewModel.showToast("Import error: ${e.message}")
+                }
+            }
+        }
+    }
+
     val now = remember { Calendar.getInstance() }
     val dateNumeral = remember { SimpleDateFormat("EEE d", Locale.getDefault()).format(now.time) }
     val timeNumeral = remember { SimpleDateFormat("HH:mm", Locale.getDefault()).format(now.time) }
@@ -163,7 +277,7 @@ fun HomeScreen(
                             letterSpacing = 1.sp
                         )
                         Text(
-                            text = "CLOUD SYNCED",
+                            text = if (isGuestMode) "GUEST LOCAL" else "CLOUD SYNCED",
                             color = SlabPaper.copy(alpha = 0.7f),
                             fontWeight = FontWeight.Bold,
                             fontSize = 11.sp
@@ -202,11 +316,11 @@ fun HomeScreen(
                                 .clip(RoundedCornerShape(16.dp))
                                 .background(Color(0xFF1F1F24))
                                 .border(2.dp, Color(0xFF2C2C35), RoundedCornerShape(16.dp))
-                                .clickable { selectedView = "watchlist" }
+                                .clickable { showAccountSheet = true }
                                 .padding(horizontal = 14.dp, vertical = 10.dp)
                         ) {
                             Text(
-                                text = "GUEST",
+                                text = if (isGuestMode) "GUEST" else "ACCOUNT",
                                 color = SlabPaper,
                                 fontWeight = FontWeight.Black,
                                 fontSize = 11.sp
@@ -605,105 +719,171 @@ fun HomeScreen(
                 }
             }
 
-            // ── View 4: WATCHLIST ────────────────────────────────────────────
+            // ── View 4: WATCHLIST (First-Class Lumen Screen) ──────────────────
             if (selectedView == "watchlist") {
                 item {
                     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-                        // Watchlist Header Slab
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(22.dp))
-                                .background(SlabPaper)
-                                .border(2.dp, SlabInk, RoundedCornerShape(22.dp))
-                                .padding(18.dp)
+                        // Watchlist Header
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column {
-                                    Text(
-                                        text = "MY WATCHLIST",
-                                        color = SlabInk,
-                                        fontSize = 20.sp,
-                                        fontWeight = FontWeight.Black
-                                    )
-                                    Text(
-                                        text = "${savedItems.size} TITLES TRACKED",
-                                        color = SlabInk.copy(alpha = 0.65f),
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
+                            Column {
+                                Text(
+                                    text = "MY WATCHLIST",
+                                    color = SlabPaper,
+                                    fontSize = 26.sp,
+                                    fontWeight = FontWeight.Black,
+                                    letterSpacing = (-0.5).sp
+                                )
+                                Text(
+                                    text = "${filteredWatchlistItems.size} TITLES TRACKED",
+                                    color = SlabLime,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Black
+                                )
+                            }
+                        }
+
+                        Spacer(Modifier.height(14.dp))
+
+                        // Filter Pills
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            watchlistTabs.forEachIndexed { index, tabName ->
+                                val isActive = watchlistTab == index
                                 Box(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(14.dp))
-                                        .background(SlabInk)
-                                        .clickable { navController.navigate("watchlist") }
-                                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                                        .background(if (isActive) SlabLime else Color(0xFF1F1F24))
+                                        .border(
+                                            2.dp,
+                                            if (isActive) SlabInk else Color(0xFF2C2C35),
+                                            RoundedCornerShape(14.dp)
+                                        )
+                                        .clickable { watchlistTab = index }
+                                        .padding(horizontal = 14.dp, vertical = 8.dp)
                                 ) {
                                     Text(
-                                        text = "FULL TERMINAL",
-                                        color = SlabLime,
+                                        text = tabName,
+                                        color = if (isActive) SlabInk else SlabPaper,
+                                        fontWeight = FontWeight.Black,
+                                        fontSize = 12.sp
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(Modifier.height(12.dp))
+
+                        // Filter search slab
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(Color(0xFF1F1F24))
+                                .border(2.dp, Color(0xFF2C2C35), RoundedCornerShape(16.dp))
+                                .padding(horizontal = 14.dp),
+                            contentAlignment = Alignment.CenterStart
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Filled.Search,
+                                    contentDescription = null,
+                                    tint = SlabMutedInk,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                androidx.compose.foundation.text.BasicTextField(
+                                    value = watchlistQuery,
+                                    onValueChange = { watchlistQuery = it },
+                                    singleLine = true,
+                                    textStyle = androidx.compose.ui.text.TextStyle(
+                                        color = SlabPaper,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    modifier = Modifier.fillMaxWidth(),
+                                    decorationBox = { innerTextField ->
+                                        if (watchlistQuery.isEmpty()) {
+                                            Text(
+                                                "Filter tracked titles...",
+                                                color = SlabMutedInk,
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+                                        innerTextField()
+                                    }
+                                )
+                            }
+                        }
+
+                        Spacer(Modifier.height(16.dp))
+                    }
+                }
+
+                if (filteredWatchlistItems.isEmpty()) {
+                    item {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp)
+                                .clip(RoundedCornerShape(22.dp))
+                                .background(Color(0xFF1F1F24))
+                                .border(2.dp, Color(0xFF2C2C35), RoundedCornerShape(22.dp))
+                                .padding(vertical = 40.dp, horizontal = 20.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(
+                                    text = if (savedItems.isEmpty()) "Your watchlist is empty" else "No matching titles found",
+                                    color = SlabPaper,
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Black
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    text = "Add movies and TV shows from Discover to track progress",
+                                    color = SlabMutedInk,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Spacer(Modifier.height(14.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(SlabOrange)
+                                        .border(1.5.dp, SlabInk, RoundedCornerShape(14.dp))
+                                        .clickable { selectedView = "discover" }
+                                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                                ) {
+                                    Text(
+                                        text = "EXPLORE DISCOVER",
+                                        color = SlabInk,
                                         fontWeight = FontWeight.Black,
                                         fontSize = 11.sp
                                     )
                                 }
                             }
                         }
-
-                        Spacer(Modifier.height(16.dp))
-
-                        if (savedItems.isEmpty()) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(22.dp))
-                                    .background(Color(0xFF1F1F24))
-                                    .border(2.dp, Color(0xFF2C2C35), RoundedCornerShape(22.dp))
-                                    .padding(vertical = 36.dp, horizontal = 20.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text(
-                                        text = "Your watchlist is empty",
-                                        color = SlabPaper,
-                                        fontSize = 16.sp,
-                                        fontWeight = FontWeight.Black
-                                    )
-                                    Spacer(Modifier.height(6.dp))
-                                    Text(
-                                        text = "Add movies and TV shows from Discover to track progress",
-                                        color = SlabMutedInk,
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    Spacer(Modifier.height(16.dp))
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(14.dp))
-                                            .background(SlabOrange)
-                                            .border(1.5.dp, SlabInk, RoundedCornerShape(14.dp))
-                                            .clickable { selectedView = "discover" }
-                                            .padding(horizontal = 16.dp, vertical = 8.dp)
-                                    ) {
-                                        Text(
-                                            text = "EXPLORE DISCOVER",
-                                            color = SlabInk,
-                                            fontWeight = FontWeight.Black,
-                                            fontSize = 11.sp
-                                        )
-                                    }
-                                }
-                            }
-                        } else {
-                            LazyRow(
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                items(savedItems, key = { "saved_${it.id}" }) { item ->
-                                    val tmdbEquiv = TmdbMovie(
+                    }
+                } else {
+                    // Full 2-column Grid of Physical Media Ticket Cards
+                    items(filteredWatchlistItems.chunked(2), key = { pair -> "wl_row_${pair.first().id}_${pair.first().mediaType}" }) { pair ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 5.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            pair.forEach { item ->
+                                val tmdbEquiv = remember(item) {
+                                    TmdbMovie(
                                         id = item.id,
                                         title = item.title,
                                         name = item.title,
@@ -717,184 +897,220 @@ fun HomeScreen(
                                         genreIds = null,
                                         popularity = null
                                     )
-                                    val posterImg = item.imageUrl?.let {
-                                        if (it.startsWith("http")) it else TmdbUrlHelper.posterUrl(it, "w342")
-                                    }
-                                    HomePosterCard(
-                                        title = item.title,
-                                        imageUrl = posterImg,
-                                        mediaType = item.mediaType,
+                                }
+                                Box(modifier = Modifier.weight(1f)) {
+                                    LumenWatchlistCard(
+                                        item = item,
                                         onClick = { activeTrackMovie = tmdbEquiv }
                                     )
                                 }
                             }
-                        }
-
-                        Spacer(Modifier.height(20.dp))
-
-                        // Cloud Sync Tile
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(18.dp))
-                                .background(Color(0xFF1F1F24))
-                                .border(2.dp, Color(0xFF2C2C35), RoundedCornerShape(18.dp))
-                                .padding(18.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column {
-                                    Text(
-                                        text = "Loopa Cloud Account",
-                                        color = SlabOrange,
-                                        fontWeight = FontWeight.Black,
-                                        fontSize = 14.sp
-                                    )
-                                    Text(
-                                        text = "Supabase DB · Real-time sync",
-                                        color = SlabMutedInk,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 11.sp
-                                    )
-                                }
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(SlabOrange)
-                                        .border(1.5.dp, SlabInk, RoundedCornerShape(12.dp))
-                                        .clickable {
-                                            coroutineScope.launch {
-                                                viewModel.syncData()
-                                            }
-                                        }
-                                        .padding(horizontal = 14.dp, vertical = 8.dp)
-                                    ) {
-                                        Text(
-                                            text = "SYNC NOW",
-                                            color = SlabInk,
-                                            fontWeight = FontWeight.Black,
-                                            fontSize = 11.sp
-                                        )
-                                    }
+                            if (pair.size == 1) {
+                                Spacer(modifier = Modifier.weight(1f))
                             }
                         }
                     }
-                    Spacer(Modifier.height(24.dp))
                 }
             }
 
-            // ── View 5: AI RADAR ─────────────────────────────────────────────
+            // ── View 5: AI RADAR (First-Class Lumen Concierge) ───────────────
             if (selectedView == "ai") {
                 item {
                     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(22.dp))
-                                .background(SlabInk)
-                                .border(2.dp, SlabLilac, RoundedCornerShape(22.dp))
-                                .padding(20.dp)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column {
                                 Text(
                                     text = "LOOPA AI RADAR",
                                     color = SlabLilac,
-                                    fontSize = 22.sp,
-                                    fontWeight = FontWeight.Black
+                                    fontSize = 24.sp,
+                                    fontWeight = FontWeight.Black,
+                                    letterSpacing = (-0.5).sp
                                 )
-                                Spacer(Modifier.height(4.dp))
                                 Text(
-                                    text = "Deep neural engine recommendations tailored to your taste profile",
-                                    color = SlabPaper.copy(alpha = 0.8f),
-                                    fontSize = 12.sp,
+                                    text = "Deep neural engine recommendations tailored to you",
+                                    color = SlabPaper.copy(alpha = 0.75f),
+                                    fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold
                                 )
-                                Spacer(Modifier.height(16.dp))
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .clip(RoundedCornerShape(14.dp))
-                                            .background(Color(0xFF24242A))
-                                            .border(1.5.dp, Color(0xFF33333E), RoundedCornerShape(14.dp))
-                                            .clickable { navController.navigate("ai") }
-                                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text("🚀 Sci-Fi Odyssey", color = SlabPaper, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                    }
-                                    Box(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .clip(RoundedCornerShape(14.dp))
-                                            .background(Color(0xFF24242A))
-                                            .border(1.5.dp, Color(0xFF33333E), RoundedCornerShape(14.dp))
-                                            .clickable { navController.navigate("ai") }
-                                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text("⚡ 90s Cyberpunk", color = SlabPaper, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                    }
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFF1F1F24))
+                                    .border(1.5.dp, Color(0xFF2C2C35), CircleShape)
+                                    .clickable { viewModel.clearAiChat() },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Filled.Refresh, contentDescription = "New Chat", tint = SlabPaper, modifier = Modifier.size(16.dp))
+                            }
+                        }
+
+                        Spacer(Modifier.height(14.dp))
+
+                        // Mood prompt chips
+                        val prompts = listOf(
+                            "🚀 Sci-Fi Odyssey",
+                            "⚡ 90s Cyberpunk",
+                            "🕵️ Nordic Noir",
+                            "🌌 Mindbenders",
+                            "⏱️ Quick Thrillers"
+                        )
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            contentPadding = PaddingValues(horizontal = 2.dp)
+                        ) {
+                            items(prompts) { p ->
+                                val cleanPrompt = when (p) {
+                                    "🚀 Sci-Fi Odyssey" -> "Recommend mind-bending cosmic sci-fi movies like Interstellar and Arrival"
+                                    "⚡ 90s Cyberpunk" -> "Suggest gritty, acclaimed 90s anime thrillers with legendary animation"
+                                    "🕵️ Nordic Noir" -> "Gritty atmospheric Nordic noir crime shows with deep mysteries"
+                                    "🌌 Mindbenders" -> "Clever psychological thrillers with shocking third-act plot twists"
+                                    else -> "Fast-paced adrenaline action movies that clock in under 100 minutes"
                                 }
-                                Spacer(Modifier.height(10.dp))
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .clip(RoundedCornerShape(14.dp))
-                                            .background(Color(0xFF24242A))
-                                            .border(1.5.dp, Color(0xFF33333E), RoundedCornerShape(14.dp))
-                                            .clickable { navController.navigate("ai") }
-                                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text("🕵️ Nordic Noir", color = SlabPaper, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                    }
-                                    Box(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .clip(RoundedCornerShape(14.dp))
-                                            .background(Color(0xFF24242A))
-                                            .border(1.5.dp, Color(0xFF33333E), RoundedCornerShape(14.dp))
-                                            .clickable { navController.navigate("ai") }
-                                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text("🌌 Surreal Mindbenders", color = SlabPaper, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                    }
-                                }
-                                Spacer(Modifier.height(18.dp))
                                 Box(
                                     modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(16.dp))
-                                        .background(SlabLilac)
-                                        .border(2.dp, SlabInk, RoundedCornerShape(16.dp))
-                                        .clickable { navController.navigate("ai") }
-                                        .padding(vertical = 12.dp),
-                                    contentAlignment = Alignment.Center
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(Color(0xFF1F1F24))
+                                        .border(1.5.dp, Color(0xFF2C2C35), RoundedCornerShape(14.dp))
+                                        .clickable { viewModel.sendAiChatMessage(cleanPrompt) }
+                                        .padding(horizontal = 12.dp, vertical = 8.dp)
                                 ) {
-                                    Text(
-                                        text = "LAUNCH AI CONCIERGE",
-                                        color = SlabInk,
-                                        fontWeight = FontWeight.Black,
-                                        fontSize = 12.sp,
-                                        letterSpacing = 0.5.sp
-                                    )
+                                    Text(text = p, color = SlabPaper, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
+
+                        Spacer(Modifier.height(16.dp))
                     }
-                    Spacer(Modifier.height(24.dp))
+                }
+
+                // Chat Log Messages
+                if (chatHistory.isEmpty()) {
+                    item {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp)
+                                .clip(RoundedCornerShape(22.dp))
+                                .background(Color(0xFF1F1F24))
+                                .border(2.dp, Color(0xFF2C2C35), RoundedCornerShape(22.dp))
+                                .padding(20.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(24.dp)
+                                        .clip(CircleShape)
+                                        .background(SlabLilac),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(Icons.Filled.AutoFixHigh, contentDescription = null, tint = SlabInk, modifier = Modifier.size(14.dp))
+                                }
+                                Text("LOOPA AI", color = SlabLilac, fontSize = 12.sp, fontWeight = FontWeight.Black)
+                            }
+                            Spacer(Modifier.height(10.dp))
+                            Text(
+                                "Hello! Tap any prompt above or type what you're in the mood for. I'll discover the best matching movies, TV series, or anime for your taste.",
+                                color = SlabPaper,
+                                fontSize = 13.sp,
+                                lineHeight = 18.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                } else {
+                    items(chatHistory) { msg ->
+                        LumenChatMessageItem(
+                            message = msg,
+                            onMovieClick = { movie -> activeTrackMovie = movie },
+                            viewModel = viewModel
+                        )
+                    }
+                }
+
+                if (isLoadingAiRecs) {
+                    item {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 6.dp)
+                                .clip(RoundedCornerShape(18.dp))
+                                .background(Color(0xFF19191E))
+                                .border(1.5.dp, SlabLime, RoundedCornerShape(18.dp))
+                                .padding(14.dp),
+                            contentAlignment = Alignment.CenterStart
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                CircularProgressIndicator(color = SlabLime, modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                Text("Loopa neural engine is curating recommendations...", color = SlabLime, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+
+                // AI Chat Input Bar
+                item {
+                    Spacer(Modifier.height(8.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp)
+                            .height(54.dp)
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(Color(0xFF1F1F24))
+                            .border(2.dp, Color(0xFF2C2C35), RoundedCornerShape(20.dp))
+                            .padding(horizontal = 14.dp),
+                        contentAlignment = Alignment.CenterStart
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            androidx.compose.foundation.text.BasicTextField(
+                                value = aiInputText,
+                                onValueChange = { aiInputText = it },
+                                singleLine = true,
+                                textStyle = androidx.compose.ui.text.TextStyle(
+                                    color = SlabPaper,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                modifier = Modifier.weight(1f),
+                                decorationBox = { innerTextField ->
+                                    if (aiInputText.isEmpty()) {
+                                        Text(
+                                            "e.g. 'I want a scary sci-fi movie like Alien'",
+                                            color = SlabMutedInk,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                    innerTextField()
+                                }
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(SlabLilac)
+                                    .clickable {
+                                        if (aiInputText.isNotBlank()) {
+                                            viewModel.sendAiChatMessage(aiInputText.trim())
+                                            aiInputText = ""
+                                        }
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Filled.ArrowUpward, contentDescription = "Send", tint = SlabInk, modifier = Modifier.size(18.dp))
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(16.dp))
                 }
             }
         } // end LazyColumn
@@ -989,6 +1205,475 @@ fun HomeScreen(
                     hoverMovie = null
                 }
             )
+        }
+
+        // ── Tactile Account & Data Portability Sheet ────────────────────────
+        if (showAccountSheet) {
+            ModalBottomSheet(
+                onDismissRequest = { showAccountSheet = false },
+                containerColor = Color(0xFF19191E),
+                scrimColor = Color.Black.copy(alpha = 0.7f),
+                shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp),
+                dragHandle = {
+                    Box(
+                        modifier = Modifier
+                            .padding(top = 12.dp, bottom = 8.dp)
+                            .width(42.dp)
+                            .height(5.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFF33333E))
+                    )
+                }
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 22.dp, vertical = 10.dp)
+                        .padding(bottom = 36.dp)
+                ) {
+                    // User Header
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(52.dp)
+                                .clip(RoundedCornerShape(18.dp))
+                                .background(SlabOrange)
+                                .border(2.dp, SlabInk, RoundedCornerShape(18.dp)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Person,
+                                contentDescription = "Account",
+                                tint = SlabInk,
+                                modifier = Modifier.size(28.dp)
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(
+                                    text = if (isGuestMode) "GUEST" else "LOOPA USER",
+                                    color = SlabPaper,
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.Black
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(if (isGuestMode) Color(0xFF2C2C35) else SlabLime)
+                                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                                ) {
+                                    Text(
+                                        text = if (isGuestMode) "OFFLINE" else "CLOUD SYNCED",
+                                        color = if (isGuestMode) SlabPaper else SlabInk,
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.Black
+                                    )
+                                }
+                            }
+                            Text(
+                                text = if (isGuestMode) "Local Storage Mode" else "Supabase DB Real-time Sync",
+                                color = SlabMutedInk,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.height(20.dp))
+
+                    // Sync & Sign Out Actions
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(SlabOrange)
+                                .border(2.dp, SlabInk, RoundedCornerShape(16.dp))
+                                .clickable {
+                                    coroutineScope.launch {
+                                        viewModel.syncData()
+                                        viewModel.showToast("Cloud Sync Complete")
+                                    }
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Icon(Icons.Filled.Refresh, contentDescription = null, tint = SlabInk, modifier = Modifier.size(16.dp))
+                                Text("SYNC NOW", color = SlabInk, fontSize = 12.sp, fontWeight = FontWeight.Black)
+                            }
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(Color(0xFF141414))
+                                .border(2.dp, Color(0xFF2C2C35), RoundedCornerShape(16.dp))
+                                .clickable {
+                                    showAccountSheet = false
+                                    onLogout?.invoke()
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = if (isGuestMode) "SIGN IN / JOIN" else "SIGN OUT",
+                                color = if (isGuestMode) SlabLime else Color(0xFFFF5A5A),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Black
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.height(22.dp))
+
+                    // Data Portability Slab
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(22.dp))
+                            .background(Color(0xFF141414))
+                            .border(2.dp, Color(0xFF2C2C35), RoundedCornerShape(22.dp))
+                            .padding(18.dp)
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column {
+                                    Text("DATA PORTABILITY", color = SlabLime, fontSize = 13.sp, fontWeight = FontWeight.Black)
+                                    Text("Export or restore your watchlist library", color = SlabMutedInk, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                }
+                                Icon(Icons.Filled.FileDownload, contentDescription = null, tint = SlabLime, modifier = Modifier.size(20.dp))
+                            }
+
+                            Spacer(Modifier.height(14.dp))
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                // Export JSON
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(42.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(Color(0xFF1F1F24))
+                                        .border(1.5.dp, Color(0xFF2C2C35), RoundedCornerShape(12.dp))
+                                        .clickable {
+                                            coroutineScope.launch {
+                                                pendingExportData = viewModel.getWatchlistExportJSON()
+                                                createJsonFileLauncher.launch("loopa_watchlist_${System.currentTimeMillis()}.json")
+                                            }
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text("JSON", color = SlabPaper, fontSize = 11.sp, fontWeight = FontWeight.Black)
+                                }
+
+                                // Export CSV
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(42.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(Color(0xFF1F1F24))
+                                        .border(1.5.dp, Color(0xFF2C2C35), RoundedCornerShape(12.dp))
+                                        .clickable {
+                                            coroutineScope.launch {
+                                                pendingExportData = viewModel.getWatchlistExportCSV()
+                                                createCsvFileLauncher.launch("loopa_watchlist_${System.currentTimeMillis()}.csv")
+                                            }
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text("CSV", color = SlabPaper, fontSize = 11.sp, fontWeight = FontWeight.Black)
+                                }
+
+                                // Import
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(42.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(Color(0xFF1F1F24))
+                                        .border(1.5.dp, Color(0xFF2C2C35), RoundedCornerShape(12.dp))
+                                        .clickable {
+                                            importLauncher.launch("*/*")
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text("IMPORT", color = SlabLime, fontSize = 11.sp, fontWeight = FontWeight.Black)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun LumenWatchlistCard(
+    item: MediaItemEntity,
+    onClick: () -> Unit
+) {
+    val posterImg = item.imageUrl?.let {
+        if (it.startsWith("http")) it else TmdbUrlHelper.posterUrl(it, "w342")
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(Color(0xFF141414))
+            .border(2.dp, Color(0xFF2C2C35), RoundedCornerShape(20.dp))
+            .clickable { onClick() }
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(2f / 3f)
+                .background(Color(0xFF19191E))
+        ) {
+            if (posterImg != null) {
+                AsyncImage(
+                    model = posterImg,
+                    contentDescription = item.title,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+
+            // Top Badges Row
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top
+            ) {
+                if ((item.score ?: 0.0) > 0.0) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(Color.Black.copy(alpha = 0.8f))
+                            .border(1.dp, SlabOrange, RoundedCornerShape(8.dp))
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Icon(Icons.Filled.Star, contentDescription = null, tint = SlabOrange, modifier = Modifier.size(9.dp))
+                            Text(String.format(Locale.US, "%.1f", item.score ?: 0.0), color = SlabPaper, fontSize = 9.sp, fontWeight = FontWeight.Black)
+                        }
+                    }
+                } else {
+                    Spacer(Modifier.size(1.dp))
+                }
+
+                val (badgeBg, badgeText, badgeColor) = when (item.listName) {
+                    "Watched" -> Triple(SlabLime, "WATCHED", SlabInk)
+                    "Watching" -> Triple(SlabOrange, "WATCHING", SlabInk)
+                    else -> Triple(Color(0xFF2C2C35), item.listName.uppercase(), SlabPaper)
+                }
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(badgeBg)
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                ) {
+                    Text(badgeText, color = badgeColor, fontSize = 8.sp, fontWeight = FontWeight.Black)
+                }
+            }
+
+            // Bottom Type Tag
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(8.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(Color.Black.copy(alpha = 0.75f))
+                    .padding(horizontal = 6.dp, vertical = 2.dp)
+            ) {
+                Text(
+                    text = item.mediaType.uppercase(),
+                    color = SlabPaper,
+                    fontSize = 8.sp,
+                    fontWeight = FontWeight.Black
+                )
+            }
+        }
+
+        // Title text slab
+        Column(modifier = Modifier.padding(10.dp)) {
+            Text(
+                text = item.title,
+                color = SlabPaper,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Black,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            val dateStr = item.date ?: ""
+            if (dateStr.isNotEmpty()) {
+                Text(
+                    text = dateStr.take(4),
+                    color = SlabMutedInk,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun LumenChatMessageItem(
+    message: com.loopa.model.ChatMessage,
+    onMovieClick: (TmdbMovie) -> Unit,
+    viewModel: MediaViewModel
+) {
+    val isUser = message.role == "user"
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+        horizontalAlignment = if (isUser) Alignment.End else Alignment.Start
+    ) {
+        if (!isUser) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.padding(bottom = 6.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(20.dp)
+                        .clip(CircleShape)
+                        .background(SlabLilac),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Filled.AutoFixHigh, contentDescription = null, tint = SlabInk, modifier = Modifier.size(11.dp))
+                }
+                Text("LOOPA AI", color = SlabLilac, fontSize = 10.sp, fontWeight = FontWeight.Black)
+            }
+        }
+
+        Box(
+            modifier = Modifier
+                .widthIn(max = 320.dp)
+                .clip(RoundedCornerShape(18.dp))
+                .background(if (isUser) Color(0xFF141414) else Color(0xFF1F1F24))
+                .border(
+                    2.dp,
+                    if (isUser) SlabOrange else Color(0xFF2C2C35),
+                    RoundedCornerShape(18.dp)
+                )
+                .padding(14.dp)
+        ) {
+            Text(
+                text = message.text,
+                color = SlabPaper,
+                fontSize = 12.sp,
+                lineHeight = 17.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+
+        // Recommendations
+        if (message.recommendations.isNotEmpty()) {
+            Spacer(Modifier.height(10.dp))
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(horizontal = 2.dp)
+            ) {
+                items(message.recommendations) { rec ->
+                    val tmdbEquiv = TmdbMovie(
+                        id = rec.title.hashCode(),
+                        title = rec.title,
+                        name = rec.title,
+                        posterPath = rec.imageUrl,
+                        backdropPath = rec.imageUrl,
+                        releaseDate = rec.releaseYear ?: "",
+                        firstAirDate = "",
+                        voteAverage = 8.5,
+                        overview = rec.reasoning ?: "",
+                        mediaType = rec.mediaType,
+                        genreIds = null,
+                        popularity = null
+                    )
+                    Column(
+                        modifier = Modifier
+                            .width(180.dp)
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(Color(0xFF1F1F24))
+                            .border(2.dp, Color(0xFF2C2C35), RoundedCornerShape(18.dp))
+                            .padding(10.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(130.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color(0xFF141414))
+                                .clickable { onMovieClick(tmdbEquiv) }
+                        ) {
+                            if (!rec.imageUrl.isNullOrEmpty()) {
+                                AsyncImage(
+                                    model = rec.imageUrl,
+                                    contentDescription = rec.title,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = rec.title,
+                            color = SlabPaper,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Black,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "${rec.releaseYear ?: ""} · ${rec.mediaType.uppercase()}",
+                            color = SlabMutedInk,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        if (!rec.reasoning.isNullOrEmpty()) {
+                            Spacer(Modifier.height(6.dp))
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(Color(0xFF141414))
+                                    .padding(6.dp)
+                            ) {
+                                Text(
+                                    text = rec.reasoning,
+                                    color = SlabPaper.copy(alpha = 0.8f),
+                                    fontSize = 9.sp,
+                                    lineHeight = 12.sp,
+                                    maxLines = 3,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }

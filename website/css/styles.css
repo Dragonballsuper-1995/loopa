@@ -48,24 +48,28 @@ body::before {
 
 /* Modals & Sheets — Lumen Slab Transitions */
 #detailModal,
-#authModal {
+#authModal,
+#accountModal {
     transition: opacity 0.25s ease;
 }
 
 #modalContent,
-#authContent {
+#authContent,
+#accountModalContent {
     transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
     transform: scale(0.97) translateY(8px);
 }
 
 #detailModal.active,
-#authModal.active {
+#authModal.active,
+#accountModal.active {
     opacity: 1 !important;
     pointer-events: auto !important;
 }
 
 #detailModal.active #modalContent,
-#authModal.active #authContent {
+#authModal.active #authContent,
+#accountModal.active #accountModalContent {
     transform: scale(1) translateY(0);
 }
 

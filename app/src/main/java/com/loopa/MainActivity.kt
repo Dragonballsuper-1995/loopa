@@ -49,10 +49,6 @@ import com.loopa.ui.*
 import com.loopa.ui.theme.MyApplicationTheme
 import com.loopa.viewmodel.AuthViewModel
 import com.loopa.viewmodel.MediaViewModel
-import dev.chrisbanes.haze.HazeProgressive
-import dev.chrisbanes.haze.hazeEffect
-import dev.chrisbanes.haze.hazeSource
-import dev.chrisbanes.haze.rememberHazeState
 import io.github.jan.supabase.auth.status.SessionStatus
 import kotlinx.coroutines.delay
 
@@ -82,7 +78,6 @@ fun MediaTrackerApp(
     authViewModel: AuthViewModel = viewModel()
 ) {
     val navController = rememberNavController()
-    val hazeState = rememberHazeState()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route ?: "discover"
     val isRateLimited by viewModel.isRateLimited.collectAsState()
@@ -163,29 +158,35 @@ fun MediaTrackerApp(
                     }
                 }
             ) { _ ->
-                Box(modifier = Modifier.fillMaxSize().hazeSource(state = hazeState)) {
+                Box(modifier = Modifier.fillMaxSize()) {
                     NavHost(
                         navController = navController,
                         startDestination = "discover",
                         modifier = Modifier.fillMaxSize()
                     ) {
                         composable("discover") {
-                            HomeScreen(navController = navController, viewModel = viewModel)
+                            HomeScreen(navController = navController, viewModel = viewModel, initialView = "discover", isGuestMode = isGuestMode, onLogout = { isGuestMode = false })
+                        }
+                        composable("movies") {
+                            HomeScreen(navController = navController, viewModel = viewModel, initialView = "movies", isGuestMode = isGuestMode, onLogout = { isGuestMode = false })
+                        }
+                        composable("series") {
+                            HomeScreen(navController = navController, viewModel = viewModel, initialView = "series", isGuestMode = isGuestMode, onLogout = { isGuestMode = false })
+                        }
+                        composable("watchlist") {
+                            HomeScreen(navController = navController, viewModel = viewModel, initialView = "watchlist", isGuestMode = isGuestMode, onLogout = { isGuestMode = false })
+                        }
+                        composable("my_lists") {
+                            HomeScreen(navController = navController, viewModel = viewModel, initialView = "watchlist", isGuestMode = isGuestMode, onLogout = { isGuestMode = false })
+                        }
+                        composable("ai") {
+                            HomeScreen(navController = navController, viewModel = viewModel, initialView = "ai", isGuestMode = isGuestMode, onLogout = { isGuestMode = false })
+                        }
+                        composable("ai_recs") {
+                            HomeScreen(navController = navController, viewModel = viewModel, initialView = "ai", isGuestMode = isGuestMode, onLogout = { isGuestMode = false })
                         }
                         composable("search") {
                             SearchScreen(navController = navController, viewModel = viewModel)
-                        }
-                        composable("watchlist") {
-                            MyListsScreen(navController = navController, isGuestMode = isGuestMode)
-                        }
-                        composable("my_lists") {
-                            MyListsScreen(navController = navController, isGuestMode = isGuestMode)
-                        }
-                        composable("ai") {
-                            AiRecommendationsScreen(viewModel = viewModel)
-                        }
-                        composable("ai_recs") {
-                            AiRecommendationsScreen(viewModel = viewModel)
                         }
                         composable("settings") {
                             SettingsScreen(

@@ -52,10 +52,6 @@ import com.loopa.ui.theme.SlabPaper
 import com.loopa.util.TmdbUrlHelper
 import com.loopa.viewmodel.MediaUiState
 import com.loopa.viewmodel.MediaViewModel
-import dev.chrisbanes.haze.HazeProgressive
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeEffect
-import dev.chrisbanes.haze.hazeSource
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Discover & Search Screen
@@ -64,8 +60,7 @@ import dev.chrisbanes.haze.hazeSource
 @Composable
 fun SearchScreen(
     navController: NavController,
-    viewModel: MediaViewModel = viewModel(),
-    hazeState: HazeState? = null
+    viewModel: MediaViewModel = viewModel()
 ) {
     var query by remember { mutableStateOf("") }
     var hoverMovie by remember { mutableStateOf<TmdbMovie?>(null) }
@@ -506,8 +501,7 @@ fun RadarSearchBar(
 @Composable
 fun DiscoverScreen(
     navController: NavController,
-    viewModel: MediaViewModel = viewModel(),
-    hazeState: dev.chrisbanes.haze.HazeState? = null
+    viewModel: MediaViewModel = viewModel()
 ) {
     HomeScreen(navController = navController, viewModel = viewModel)
 }
