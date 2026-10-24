@@ -361,33 +361,58 @@ const App = {
             btn.addEventListener('click', () => this.navigateTo(btn.dataset.nav));
         });
 
-        // Search
+        // Discover Category Filter Pills
+        const catPills = document.querySelectorAll('#discoverCategoryFilter .category-pill');
+        catPills.forEach(pill => {
+            pill.addEventListener('click', () => {
+                catPills.forEach(p => {
+                    p.classList.remove('active', 'bg-[#FF6A2B]', 'text-[#141414]', 'border-[#141414]');
+                    p.classList.add('bg-[#1F1F24]', 'text-[#F3F0E8]', 'border-[#2C2C35]');
+                });
+                pill.classList.add('active', 'bg-[#FF6A2B]', 'text-[#141414]', 'border-[#141414]');
+                pill.classList.remove('bg-[#1F1F24]', 'text-[#F3F0E8]', 'border-[#2C2C35]');
+
+                const cat = pill.dataset.category;
+                document.querySelectorAll('#view-discover .discover-section').forEach(sec => {
+                    const secCats = (sec.dataset.cat || '').split(',');
+                    if (cat === 'all' || secCats.includes(cat)) {
+                        sec.classList.remove('hidden');
+                    } else {
+                        sec.classList.add('hidden');
+                    }
+                });
+            });
+        });
+
+        // Search in Dedicated Tab
         const searchInput = document.getElementById('searchInput');
+        const searchClearBtn = document.getElementById('searchClearBtn');
+        const searchEmptyState = document.getElementById('searchEmptyState');
+
         if (searchInput) {
             const triggerSearch = (immediate = false) => {
                 const q = searchInput.value.trim();
                 clearTimeout(this.s.searchDebounce);
 
-                if (this.s.view !== 'search' && q.length > 0) {
+                if (this.s.view !== 'search') {
                     this.navigateTo('search', true);
                 }
 
                 const grid = document.getElementById('searchResults');
-                const browseContent = document.getElementById('radar-browse-content');
-                const resultsContainer = document.getElementById('search-results-container');
                 
                 if (q.length === 0) {
                     if (this.s.searchAbortController) {
                         this.s.searchAbortController.abort();
                         this.s.searchAbortController = null;
                     }
-                    if (browseContent) browseContent.classList.remove('hidden');
-                    if (resultsContainer) resultsContainer.classList.add('hidden');
+                    if (searchClearBtn) searchClearBtn.classList.add('hidden');
+                    if (searchEmptyState) searchEmptyState.classList.remove('hidden');
+                    if (grid) grid.innerHTML = '';
                     this.s.searchResults = [];
                     return;
                 } else {
-                    if (browseContent) browseContent.classList.add('hidden');
-                    if (resultsContainer) resultsContainer.classList.remove('hidden');
+                    if (searchClearBtn) searchClearBtn.classList.remove('hidden');
+                    if (searchEmptyState) searchEmptyState.classList.add('hidden');
                 }
 
                 if (q.length < 2) {
@@ -407,7 +432,6 @@ const App = {
                 } else {
                     this.s.searchDebounce = setTimeout(() => {
                         this._doSearch(q, false);
-                        // Schedule background AI semantic/spelling check after 700ms idle
                         this.s.aiIdleDebounce = setTimeout(() => {
                             if (this.s.searchResults.length < 3 && searchInput.value.trim() === q) {
                                 this._doSearch(q, true);
@@ -424,20 +448,33 @@ const App = {
                     triggerSearch(true);
                 }
             });
+
+            if (searchClearBtn) {
+                searchClearBtn.addEventListener('click', () => {
+                    searchInput.value = '';
+                    triggerSearch(true);
+                    searchInput.focus();
+                });
+            }
+
+            // Quick search mood tags
+            document.querySelectorAll('#searchQuickTags button').forEach(tagBtn => {
+                tagBtn.addEventListener('click', () => {
+                    const tag = tagBtn.dataset.tag;
+                    if (tag) {
+                        searchInput.value = tag;
+                        triggerSearch(true);
+                    }
+                });
+            });
         }
 
-        // See All links (Phase 4C + W3 Fix)
+        // See All links (redirect to search tab with prefilled category/query)
         document.querySelectorAll('[data-see-all]').forEach(link => {
             link.addEventListener('click', (e) => {
                 e.preventDefault();
                 const cat = link.dataset.seeAll;
                 this.navigateTo('search', true);
-
-                const browseContent = document.getElementById('radar-browse-content');
-                const resultsContainer = document.getElementById('search-results-container');
-
-                if (browseContent) browseContent.classList.add('hidden');
-                if (resultsContainer) resultsContainer.classList.remove('hidden');
 
                 const sfType = cat === 'trending' ? 'all' : cat === 'anime' ? 'anime' : cat === 'movies' ? 'movie' : cat === 'tv' ? 'tv' : 'all';
                 this.s.searchFilter = sfType;
@@ -449,6 +486,13 @@ const App = {
                         b.classList.remove('active');
                     }
                 });
+
+                if (searchInput) {
+                    searchInput.value = cat === 'trending' ? '2025' : cat === 'movies' ? 'popular' : cat === 'tv' ? 'series' : cat;
+                    searchInput.dispatchEvent(new Event('input'));
+                }
+            });
+        });
 
                 const list = cat === 'anime' ? this.s.animeList
                     : cat === 'movies' ? this.s.moviesList
@@ -611,9 +655,16 @@ const App = {
         location.reload();
     },
 
-    // ── Navigation (Tactile Slab Navigation) ─────────────────────────────────
     navigateTo(view, fromSearchInput = false) {
-        if (!view || view === 'search' || view === 'watch') view = 'discover';
+        if (!view || view === 'watch') view = 'discover';
+        if (view === 'movies' || view === 'series') {
+            const targetCat = view;
+            view = 'discover';
+            setTimeout(() => {
+                const catBtn = document.querySelector(`[data-category="${targetCat}"]`);
+                if (catBtn) catBtn.click();
+            }, 60);
+        }
         sessionStorage.setItem('loopa_last_view', view);
         this.s.view = view;
 
@@ -625,15 +676,10 @@ const App = {
             this._loadTerminal();
         } else if (view === 'ai') {
             if (!this.s.aiLoaded) this._loadAI();
+        } else if (view === 'search') {
+            const sIn = document.getElementById('searchInput');
+            if (sIn && !fromSearchInput) setTimeout(() => sIn.focus(), 60);
         } else {
-            if (!fromSearchInput) {
-                const searchInput = document.getElementById('searchInput');
-                if (searchInput) searchInput.value = '';
-                const browseContent = document.getElementById('radar-browse-content');
-                const resultsContainer = document.getElementById('search-results-container');
-                if (browseContent) browseContent.classList.remove('hidden');
-                if (resultsContainer) resultsContainer.classList.add('hidden');
-            }
             this._loadDashboard();
         }
     },

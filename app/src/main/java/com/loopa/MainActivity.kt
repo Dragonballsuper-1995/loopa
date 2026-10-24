@@ -186,7 +186,7 @@ fun MediaTrackerApp(
                             HomeScreen(navController = navController, viewModel = viewModel, initialView = "ai", isGuestMode = isGuestMode, onLogout = { isGuestMode = false })
                         }
                         composable("search") {
-                            SearchScreen(navController = navController, viewModel = viewModel)
+                            HomeScreen(navController = navController, viewModel = viewModel, initialView = "search", isGuestMode = isGuestMode, onLogout = { isGuestMode = false })
                         }
                         composable("settings") {
                             SettingsScreen(

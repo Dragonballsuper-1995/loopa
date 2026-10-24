@@ -5,7 +5,7 @@
  */
 
 const SlabNavManager = {
-    views: ['discover', 'movies', 'series', 'watchlist', 'ai'],
+    views: ['discover', 'search', 'watchlist', 'ai'],
     activeView: 'discover',
 
     init() {
@@ -133,6 +133,14 @@ const SlabNavManager = {
     },
 
     switchView(viewName) {
+        if (viewName === 'movies' || viewName === 'series') {
+            const targetCat = viewName;
+            viewName = 'discover';
+            setTimeout(() => {
+                const catBtn = document.querySelector(`[data-category="${targetCat}"]`);
+                if (catBtn) catBtn.click();
+            }, 50);
+        }
         if (!this.views.includes(viewName)) viewName = 'discover';
         this.activeView = viewName;
 
@@ -166,13 +174,11 @@ const SlabNavManager = {
             }
         });
 
-        // Ensure browse content wrapper is visible when search query is empty
-        const searchInput = document.getElementById('searchInput');
-        const searchContainer = document.getElementById('search-results-container');
-        const browseContent = document.getElementById('radar-browse-content');
-        if (!searchInput || searchInput.value.trim() === '') {
-            if (searchContainer) searchContainer.classList.add('hidden');
-            if (browseContent) browseContent.classList.remove('hidden');
+        if (viewName === 'search') {
+            setTimeout(() => {
+                const sIn = document.getElementById('searchInput');
+                if (sIn) sIn.focus();
+            }, 80);
         }
     }
 };

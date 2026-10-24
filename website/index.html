@@ -71,13 +71,9 @@
                     <i class="fa-solid fa-compass text-base w-5 text-center"></i>
                     <span class="hidden lg:inline font-display tracking-wider uppercase">Discover</span>
                 </button>
-                <button class="slab-nav-btn flex items-center gap-3 px-3 py-3 rounded-[16px] text-xs font-black transition-all" data-nav="movies" title="Movies">
-                    <i class="fa-solid fa-film text-base w-5 text-center"></i>
-                    <span class="hidden lg:inline font-display tracking-wider uppercase">Movies</span>
-                </button>
-                <button class="slab-nav-btn flex items-center gap-3 px-3 py-3 rounded-[16px] text-xs font-black transition-all" data-nav="series" title="Series">
-                    <i class="fa-solid fa-tv text-base w-5 text-center"></i>
-                    <span class="hidden lg:inline font-display tracking-wider uppercase">Series</span>
+                <button class="slab-nav-btn flex items-center gap-3 px-3 py-3 rounded-[16px] text-xs font-black transition-all" data-nav="search" title="Search">
+                    <i class="fa-solid fa-magnifying-glass text-base w-5 text-center"></i>
+                    <span class="hidden lg:inline font-display tracking-wider uppercase">Search</span>
                 </button>
                 <button class="slab-nav-btn flex items-center gap-3 px-3 py-3 rounded-[16px] text-xs font-black transition-all" data-nav="watchlist" title="Watchlist">
                     <i class="fa-solid fa-bookmark text-base w-5 text-center"></i>
@@ -144,42 +140,27 @@
                 </div>
             </div>
 
-            <!-- 58px Paper Search Slab (Lumen OS Signature) -->
-            <div id="headerSearchContainer">
-                <div class="w-full h-[58px] bg-[#F3F0E8] border-2 border-[#141414] rounded-[22px] flex items-center px-4 shadow-none">
-                    <i class="fa-solid fa-magnifying-glass text-[#141414] text-base mr-3"></i>
-                    <input type="text" id="searchInput" placeholder="Search movies, TV shows, anime, directors..."
-                        class="w-full bg-transparent text-[#141414] placeholder-[#141414]/60 text-sm font-bold tracking-tight outline-none"
-                        autocomplete="off">
-                </div>
-            </div>
-        </div>
-
-        <!-- Search Results Slab View (Displayed when user types) -->
-        <div id="search-results-container" class="hidden w-full max-w-[1600px] mx-auto px-5 sm:px-8 pt-4 pb-24">
-            <!-- Filter pills -->
-            <div class="flex flex-wrap gap-2 mb-6" id="searchFilters">
-                <button class="filter-pill active" data-sf="all">All</button>
-                <button class="filter-pill" data-sf="movie">Movies</button>
-                <button class="filter-pill" data-sf="tv">TV Shows</button>
-                <button class="filter-pill" data-sf="anime">Anime</button>
-            </div>
-            <div id="searchResults"
-                class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 md:gap-5 pb-10">
-            </div>
         </div>
 
         <!-- ── Main Dedicated Views Container ───────────────────────────────── -->
         <main id="radar-browse-content" class="w-full flex-1 max-w-[1600px] mx-auto px-5 sm:px-8 pb-28 md:pb-16">
 
-            <!-- 1. VIEW: DISCOVER (Spotlight, Trending, Top 10) ──────────────── -->
+            <!-- 1. VIEW: DISCOVER (Unified Discover, Movies, Series & Anime) ──── -->
             <div id="view-discover" class="space-y-10">
+                <!-- Category Filter Pills (All / Movies / Series / Anime) -->
+                <div class="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar" id="discoverCategoryFilter">
+                    <button class="category-pill active px-4 py-2 rounded-[16px] text-xs font-black uppercase tracking-wider bg-[#FF6A2B] text-[#141414] border-2 border-[#141414] transition-all cursor-pointer" data-category="all">All</button>
+                    <button class="category-pill px-4 py-2 rounded-[16px] text-xs font-black uppercase tracking-wider bg-[#1F1F24] text-[#F3F0E8] border-2 border-[#2C2C35] hover:border-[#FF6A2B] transition-all cursor-pointer" data-category="movies">Movies</button>
+                    <button class="category-pill px-4 py-2 rounded-[16px] text-xs font-black uppercase tracking-wider bg-[#1F1F24] text-[#F3F0E8] border-2 border-[#2C2C35] hover:border-[#FF6A2B] transition-all cursor-pointer" data-category="series">Series</button>
+                    <button class="category-pill px-4 py-2 rounded-[16px] text-xs font-black uppercase tracking-wider bg-[#1F1F24] text-[#F3F0E8] border-2 border-[#2C2C35] hover:border-[#FF6A2B] transition-all cursor-pointer" data-category="anime">Anime</button>
+                </div>
+
                 <!-- Hero Section (Spotlight) -->
                 <div id="hero-section" class="relative w-full h-[56vh] min-h-[440px] max-h-[620px] rounded-[26px] overflow-hidden border-2 border-[#2C2C35] bg-[#141414]">
                 </div>
 
                 <!-- Trending Now Row -->
-                <section>
+                <section class="discover-section" data-cat="all,movies,series">
                     <div class="flex items-center justify-between mb-3 px-1 md:px-2">
                         <div class="flex items-center gap-3">
                             <span class="w-2.5 h-2.5 rounded-full bg-[#FF6A2B]"></span>
@@ -204,7 +185,7 @@
                 </section>
 
                 <!-- Top 10 Today Row (Monumental Typography) -->
-                <section id="top10-section">
+                <section id="top10-section" class="discover-section" data-cat="all">
                     <div class="flex items-center justify-between mb-3 px-1 md:px-2">
                         <div class="flex items-center gap-3">
                             <span class="w-2.5 h-2.5 rounded-full bg-[#DFFF5E]"></span>
@@ -227,33 +208,8 @@
                     </div>
                 </section>
 
-                <!-- Top Anime Preview Row -->
-                <section>
-                    <div class="flex items-center justify-between mb-3 px-1 md:px-2">
-                        <div class="flex items-center gap-3">
-                            <span class="w-2.5 h-2.5 rounded-full bg-[#7FD4FF]"></span>
-                            <h2 class="text-xl font-black text-[#F3F0E8] uppercase tracking-tight">Top Anime</h2>
-                            <a class="see-all-link ml-2 font-black text-xs text-[#7FD4FF]" href="#" data-see-all="anime">See All <i class="fa-solid fa-chevron-right text-[9px]"></i></a>
-                        </div>
-                        <div class="flex gap-2">
-                            <button class="header-nav-btn" onclick="App.scrollRow('row-anime', 'left')">
-                                <i class="fa-solid fa-chevron-left text-[10px]"></i>
-                            </button>
-                            <button class="header-nav-btn" onclick="App.scrollRow('row-anime', 'right')">
-                                <i class="fa-solid fa-chevron-right text-[10px]"></i>
-                            </button>
-                        </div>
-                    </div>
-                    <div class="scroll-fade-container">
-                        <div class="flex gap-3 md:gap-3.5 overflow-x-auto no-scrollbar py-3 px-1" id="row-anime"></div>
-                    </div>
-                </section>
-            </div>
-
-            <!-- 2. VIEW: MOVIES (Popular, Top Rated, Upcoming) ──────────────── -->
-            <div id="view-movies" class="hidden space-y-10">
-                <!-- Popular Movies -->
-                <section>
+                <!-- Popular Movies Row -->
+                <section class="discover-section" data-cat="all,movies">
                     <div class="flex items-center justify-between mb-3 px-1 md:px-2">
                         <div class="flex items-center gap-3">
                             <span class="w-2.5 h-2.5 rounded-full bg-[#FF6A2B]"></span>
@@ -274,47 +230,8 @@
                     </div>
                 </section>
 
-                <!-- Top Rated Movies -->
-                <section>
-                    <div class="flex items-center justify-between mb-3 px-1 md:px-2">
-                        <h2 class="text-xl font-black text-[#F3F0E8] uppercase tracking-tight">Top Rated Movies</h2>
-                        <div class="flex gap-2">
-                            <button class="header-nav-btn" onclick="App.scrollRow('row-top-movies', 'left')">
-                                <i class="fa-solid fa-chevron-left text-[10px]"></i>
-                            </button>
-                            <button class="header-nav-btn" onclick="App.scrollRow('row-top-movies', 'right')">
-                                <i class="fa-solid fa-chevron-right text-[10px]"></i>
-                            </button>
-                        </div>
-                    </div>
-                    <div class="scroll-fade-container">
-                        <div class="flex gap-3 md:gap-3.5 overflow-x-auto no-scrollbar py-3 px-1" id="row-top-movies"></div>
-                    </div>
-                </section>
-
-                <!-- Upcoming Movies -->
-                <section>
-                    <div class="flex items-center justify-between mb-3 px-1 md:px-2">
-                        <h2 class="text-xl font-black text-[#F3F0E8] uppercase tracking-tight">Upcoming Movies</h2>
-                        <div class="flex gap-2">
-                            <button class="header-nav-btn" onclick="App.scrollRow('row-upcoming-movies', 'left')">
-                                <i class="fa-solid fa-chevron-left text-[10px]"></i>
-                            </button>
-                            <button class="header-nav-btn" onclick="App.scrollRow('row-upcoming-movies', 'right')">
-                                <i class="fa-solid fa-chevron-right text-[10px]"></i>
-                            </button>
-                        </div>
-                    </div>
-                    <div class="scroll-fade-container">
-                        <div class="flex gap-3 md:gap-3.5 overflow-x-auto no-scrollbar py-3 px-1" id="row-upcoming-movies"></div>
-                    </div>
-                </section>
-            </div>
-
-            <!-- 3. VIEW: SERIES (Popular TV, Top Rated, Airing) ─────────────── -->
-            <div id="view-series" class="hidden space-y-10">
-                <!-- Popular TV -->
-                <section>
+                <!-- Popular TV Shows Row -->
+                <section class="discover-section" data-cat="all,series">
                     <div class="flex items-center justify-between mb-3 px-1 md:px-2">
                         <div class="flex items-center gap-4">
                             <span class="w-2.5 h-2.5 rounded-full bg-[#DFFF5E]"></span>
@@ -335,8 +252,66 @@
                     </div>
                 </section>
 
-                <!-- Top Rated TV -->
-                <section>
+                <!-- Top Rated Anime Row -->
+                <section class="discover-section" data-cat="all,anime">
+                    <div class="flex items-center justify-between mb-3 px-1 md:px-2">
+                        <div class="flex items-center gap-3">
+                            <span class="w-2.5 h-2.5 rounded-full bg-[#7FD4FF]"></span>
+                            <h2 class="text-xl font-black text-[#F3F0E8] uppercase tracking-tight">Top Anime</h2>
+                            <a class="see-all-link ml-2 font-black text-xs text-[#7FD4FF]" href="#" data-see-all="anime">See All <i class="fa-solid fa-chevron-right text-[9px]"></i></a>
+                        </div>
+                        <div class="flex gap-2">
+                            <button class="header-nav-btn" onclick="App.scrollRow('row-anime', 'left')">
+                                <i class="fa-solid fa-chevron-left text-[10px]"></i>
+                            </button>
+                            <button class="header-nav-btn" onclick="App.scrollRow('row-anime', 'right')">
+                                <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="scroll-fade-container">
+                        <div class="flex gap-3 md:gap-3.5 overflow-x-auto no-scrollbar py-3 px-1" id="row-anime"></div>
+                    </div>
+                </section>
+
+                <!-- Top Rated Movies Row -->
+                <section class="discover-section hidden" data-cat="movies">
+                    <div class="flex items-center justify-between mb-3 px-1 md:px-2">
+                        <h2 class="text-xl font-black text-[#F3F0E8] uppercase tracking-tight">Top Rated Movies</h2>
+                        <div class="flex gap-2">
+                            <button class="header-nav-btn" onclick="App.scrollRow('row-top-movies', 'left')">
+                                <i class="fa-solid fa-chevron-left text-[10px]"></i>
+                            </button>
+                            <button class="header-nav-btn" onclick="App.scrollRow('row-top-movies', 'right')">
+                                <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="scroll-fade-container">
+                        <div class="flex gap-3 md:gap-3.5 overflow-x-auto no-scrollbar py-3 px-1" id="row-top-movies"></div>
+                    </div>
+                </section>
+
+                <!-- Upcoming Movies Row -->
+                <section class="discover-section hidden" data-cat="movies">
+                    <div class="flex items-center justify-between mb-3 px-1 md:px-2">
+                        <h2 class="text-xl font-black text-[#F3F0E8] uppercase tracking-tight">Upcoming Movies</h2>
+                        <div class="flex gap-2">
+                            <button class="header-nav-btn" onclick="App.scrollRow('row-upcoming-movies', 'left')">
+                                <i class="fa-solid fa-chevron-left text-[10px]"></i>
+                            </button>
+                            <button class="header-nav-btn" onclick="App.scrollRow('row-upcoming-movies', 'right')">
+                                <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="scroll-fade-container">
+                        <div class="flex gap-3 md:gap-3.5 overflow-x-auto no-scrollbar py-3 px-1" id="row-upcoming-movies"></div>
+                    </div>
+                </section>
+
+                <!-- Top Rated TV Row -->
+                <section class="discover-section hidden" data-cat="series">
                     <div class="flex items-center justify-between mb-3 px-1 md:px-2">
                         <h2 class="text-xl font-black text-[#F3F0E8] uppercase tracking-tight">Top Rated TV</h2>
                         <div class="flex gap-2">
@@ -353,8 +328,8 @@
                     </div>
                 </section>
 
-                <!-- Airing Today TV -->
-                <section>
+                <!-- Airing Today TV Row -->
+                <section class="discover-section hidden" data-cat="series">
                     <div class="flex items-center justify-between mb-3 px-1 md:px-2">
                         <h2 class="text-xl font-black text-[#F3F0E8] uppercase tracking-tight">Airing Today</h2>
                         <div class="flex gap-2">
@@ -370,6 +345,62 @@
                         <div class="flex gap-3 md:gap-3.5 overflow-x-auto no-scrollbar py-3 px-1" id="row-airing-tv"></div>
                     </div>
                 </section>
+            </div>
+
+            <!-- 2. VIEW: SEARCH (Dedicated Tactile Search View) ────────────────── -->
+            <div id="view-search" class="hidden space-y-8">
+                <div class="flex flex-col gap-1.5">
+                    <h2 class="text-3xl font-black font-display tracking-tight text-[#F3F0E8] flex items-center gap-3">
+                        <span class="w-2.5 h-7 bg-[#4CC9F0] rounded-sm inline-block"></span>
+                        SEARCH UNIVERSE
+                    </h2>
+                    <p class="text-xs font-bold text-[#8E8A82]">Search across movies, TV series, anime, directors and cast</p>
+                </div>
+
+                <!-- 58px Paper Search Slab (Lumen OS Signature) -->
+                <div class="w-full h-[58px] bg-[#F3F0E8] border-2 border-[#141414] rounded-[22px] flex items-center px-4 shadow-none">
+                    <i class="fa-solid fa-magnifying-glass text-[#141414] text-base mr-3"></i>
+                    <input type="text" id="searchInput" placeholder="Search movies, TV shows, anime, directors..."
+                        class="w-full bg-transparent text-[#141414] placeholder-[#141414]/60 text-sm font-bold tracking-tight outline-none"
+                        autocomplete="off">
+                    <button id="searchClearBtn" class="hidden text-[#141414]/60 hover:text-[#141414] p-1.5 text-sm cursor-pointer">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+
+                <!-- Filter pills -->
+                <div class="flex flex-wrap gap-2" id="searchFilters">
+                    <button class="filter-pill active" data-sf="all">All</button>
+                    <button class="filter-pill" data-sf="movie">Movies</button>
+                    <button class="filter-pill" data-sf="tv">TV Shows</button>
+                    <button class="filter-pill" data-sf="anime">Anime</button>
+                </div>
+
+                <!-- Quick Suggestion Mood Chips -->
+                <div class="flex flex-col gap-2.5 pt-1">
+                    <span class="text-[11px] font-black text-[#8E8A82] uppercase tracking-wider">Quick Suggestions</span>
+                    <div class="flex flex-wrap gap-2" id="searchQuickTags">
+                        <button class="px-3.5 py-1.5 rounded-[12px] bg-[#1F1F24] border-2 border-[#2C2C35] hover:border-[#4CC9F0] text-xs font-bold text-[#F3F0E8] transition-colors cursor-pointer" data-tag="Sci-Fi">🚀 Sci-Fi</button>
+                        <button class="px-3.5 py-1.5 rounded-[12px] bg-[#1F1F24] border-2 border-[#2C2C35] hover:border-[#4CC9F0] text-xs font-bold text-[#F3F0E8] transition-colors cursor-pointer" data-tag="Cyberpunk">⚡ Cyberpunk</button>
+                        <button class="px-3.5 py-1.5 rounded-[12px] bg-[#1F1F24] border-2 border-[#2C2C35] hover:border-[#4CC9F0] text-xs font-bold text-[#F3F0E8] transition-colors cursor-pointer" data-tag="Anime Thriller">⚔️ Anime Thriller</button>
+                        <button class="px-3.5 py-1.5 rounded-[12px] bg-[#1F1F24] border-2 border-[#2C2C35] hover:border-[#4CC9F0] text-xs font-bold text-[#F3F0E8] transition-colors cursor-pointer" data-tag="Psychological">🧠 Psychological</button>
+                        <button class="px-3.5 py-1.5 rounded-[12px] bg-[#1F1F24] border-2 border-[#2C2C35] hover:border-[#4CC9F0] text-xs font-bold text-[#F3F0E8] transition-colors cursor-pointer" data-tag="Christopher Nolan">🎬 Christopher Nolan</button>
+                    </div>
+                </div>
+
+                <!-- Search Results Grid -->
+                <div id="searchResults"
+                    class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 md:gap-5 pb-10">
+                </div>
+
+                <!-- Empty Search State -->
+                <div id="searchEmptyState" class="py-16 text-center text-[#8E8A82]">
+                    <div class="w-16 h-16 mx-auto mb-4 rounded-2xl bg-[#1F1F24] border-2 border-[#2C2C35] flex items-center justify-center text-2xl text-[#8E8A82]">
+                        <i class="fa-solid fa-magnifying-glass"></i>
+                    </div>
+                    <p class="text-sm font-bold text-[#F3F0E8]">Type anything to begin search</p>
+                    <p class="text-xs text-[#8E8A82] mt-1">Movies, series, anime, directors, or franchise names</p>
+                </div>
             </div>
 
             <!-- 4. VIEW: WATCHLIST (User Library, Sync & Portability) ────────── -->
@@ -467,11 +498,8 @@
         <button class="slab-nav-btn active flex items-center justify-center w-11 h-11 rounded-full text-sm font-black transition-all" data-nav="discover" title="Discover">
             <i class="fa-solid fa-compass"></i>
         </button>
-        <button class="slab-nav-btn flex items-center justify-center w-11 h-11 rounded-full text-sm font-black transition-all" data-nav="movies" title="Movies">
-            <i class="fa-solid fa-film"></i>
-        </button>
-        <button class="slab-nav-btn flex items-center justify-center w-11 h-11 rounded-full text-sm font-black transition-all" data-nav="series" title="Series">
-            <i class="fa-solid fa-tv"></i>
+        <button class="slab-nav-btn flex items-center justify-center w-11 h-11 rounded-full text-sm font-black transition-all" data-nav="search" title="Search">
+            <i class="fa-solid fa-magnifying-glass"></i>
         </button>
         <button class="slab-nav-btn flex items-center justify-center w-11 h-11 rounded-full text-sm font-black transition-all" data-nav="watchlist" title="Watchlist">
             <i class="fa-solid fa-bookmark"></i>
