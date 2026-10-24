@@ -72,6 +72,14 @@ const SlabNavManager = {
         if (!this.views.includes(viewName)) viewName = 'discover';
         this.activeView = viewName;
 
+        // Dismiss modal and unlock scroll if user navigates while modal is open
+        if (typeof App !== 'undefined' && typeof App.closeDrawer === 'function') {
+            App.closeDrawer();
+        } else {
+            document.body.style.overflow = '';
+            document.getElementById('detailModal')?.classList.remove('active');
+        }
+
         // Update active class on all nav buttons (both desktop rail & mobile dock)
         document.querySelectorAll('[data-nav]').forEach(btn => {
             if (btn.dataset.nav === viewName) {

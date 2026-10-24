@@ -18,9 +18,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
+import com.loopa.ui.theme.SlabMutedInk
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -60,7 +62,7 @@ import dev.chrisbanes.haze.hazeSource
 // ─────────────────────────────────────────────────────────────────────────────
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun DiscoverScreen(
+fun SearchScreen(
     navController: NavController,
     viewModel: MediaViewModel = viewModel(),
     hazeState: HazeState? = null
@@ -70,12 +72,6 @@ fun DiscoverScreen(
     val searchState by viewModel.searchState.collectAsState()
     var selectedMediaType by remember { mutableStateOf("All") }
     var activeSeeAllCategory by remember { mutableStateOf<SeeAllCategory?>(null) }
-
-    LaunchedEffect(Unit) {
-        if (query.isBlank()) {
-            viewModel.search("")
-        }
-    }
 
     AnimatedContent(
         targetState = activeSeeAllCategory,
@@ -91,15 +87,74 @@ fun DiscoverScreen(
                 viewModel = viewModel
             )
         } else {
-            Box(modifier = Modifier.fillMaxSize()) {
+            Box(modifier = Modifier.fillMaxSize().background(SlabInk)) {
                 // 1. The Scrollable Content
                 Box(modifier = Modifier.fillMaxSize()) {
                     if (query.isBlank()) {
-                        HomeScreen(
-                            navController = navController,
-                            viewModel = viewModel,
-                            onSeeAllCategory = { activeSeeAllCategory = it }
-                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(top = 180.dp, start = 20.dp, end = 20.dp),
+                            contentAlignment = Alignment.TopCenter
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(
+                                    text = "Search Movies, Series & Anime",
+                                    color = SlabPaper,
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.Black
+                                )
+                                Spacer(Modifier.height(8.dp))
+                                Text(
+                                    text = "Type any title across TMDB & anime archives",
+                                    color = SlabMutedInk,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Spacer(Modifier.height(24.dp))
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(Color(0xFF1F1F24))
+                                            .border(1.5.dp, Color(0xFF2C2C35), RoundedCornerShape(14.dp))
+                                            .clickable { query = "Sci-Fi"; viewModel.search("Sci-Fi") }
+                                            .padding(vertical = 10.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text("🚀 Sci-Fi", color = SlabPaper, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(Color(0xFF1F1F24))
+                                            .border(1.5.dp, Color(0xFF2C2C35), RoundedCornerShape(14.dp))
+                                            .clickable { query = "Anime"; viewModel.search("Anime") }
+                                            .padding(vertical = 10.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text("⚡ Anime", color = SlabPaper, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(Color(0xFF1F1F24))
+                                            .border(1.5.dp, Color(0xFF2C2C35), RoundedCornerShape(14.dp))
+                                            .clickable { query = "Batman"; viewModel.search("Batman") }
+                                            .padding(vertical = 10.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text("🦇 Hero", color = SlabPaper, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
+                        }
                     } else {
                         when (val state = searchState) {
                             is MediaUiState.Loading -> {
@@ -180,18 +235,40 @@ fun DiscoverScreen(
                 ) {
                     Spacer(modifier = Modifier.height(10.dp))
 
-                    // Custom search bar (pinned at top)
-                    RadarSearchBar(
-                        query = query,
-                        onQueryChange = {
-                            query = it
-                            viewModel.search(it)
-                        },
-                        placeholder = "Search the universe...",
+                    // Custom search bar with back button
+                    Row(
                         modifier = Modifier
-                            .padding(horizontal = 20.dp)
                             .fillMaxWidth()
-                    )
+                            .padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(Color(0xFF1F1F24))
+                                .border(2.dp, Color(0xFF2C2C35), RoundedCornerShape(16.dp))
+                                .clickable { navController.popBackStack() },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Back",
+                                tint = SlabPaper,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        RadarSearchBar(
+                            query = query,
+                            onQueryChange = {
+                                query = it
+                                viewModel.search(it)
+                            },
+                            placeholder = "Search movies, series, anime...",
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
 
                     if (query.isNotBlank()) {
                         // Quick filter pills matching authentic Slab OS
@@ -199,7 +276,7 @@ fun DiscoverScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .horizontalScroll(rememberScrollState())
-                                .padding(horizontal = 20.dp, vertical = 8.dp),
+                                .padding(horizontal = 16.dp, vertical = 8.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -425,3 +502,13 @@ fun RadarSearchBar(
         }
     }
 }
+
+@Composable
+fun DiscoverScreen(
+    navController: NavController,
+    viewModel: MediaViewModel = viewModel(),
+    hazeState: dev.chrisbanes.haze.HazeState? = null
+) {
+    HomeScreen(navController = navController, viewModel = viewModel)
+}
+

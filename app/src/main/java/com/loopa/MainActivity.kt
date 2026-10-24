@@ -170,10 +170,19 @@ fun MediaTrackerApp(
                         modifier = Modifier.fillMaxSize()
                     ) {
                         composable("discover") {
-                            DiscoverScreen(navController = navController, viewModel = viewModel, hazeState = hazeState)
+                            HomeScreen(navController = navController, viewModel = viewModel)
+                        }
+                        composable("search") {
+                            SearchScreen(navController = navController, viewModel = viewModel)
+                        }
+                        composable("watchlist") {
+                            MyListsScreen(navController = navController, isGuestMode = isGuestMode)
                         }
                         composable("my_lists") {
                             MyListsScreen(navController = navController, isGuestMode = isGuestMode)
+                        }
+                        composable("ai") {
+                            AiRecommendationsScreen(viewModel = viewModel)
                         }
                         composable("ai_recs") {
                             AiRecommendationsScreen(viewModel = viewModel)
@@ -194,117 +203,6 @@ fun MediaTrackerApp(
                         }
                         composable("about") {
                             AboutScreen(navController = navController)
-                        }
-                    }
-                }
-            }
-
-            // Loopa Floating Frosted Glass Capsule Dock
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .align(Alignment.BottomCenter)
-                    .windowInsetsPadding(WindowInsets.navigationBars)
-                    .padding(horizontal = 24.dp, vertical = 4.dp)
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(32.dp),
-                    color = Color(0x99101016),
-                    border = BorderStroke(1.dp, Color(0x2EFFFFFF)),
-                    shadowElevation = 16.dp,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .shadow(24.dp, shape = RoundedCornerShape(32.dp), spotColor = Color.Black)
-                        .clip(RoundedCornerShape(32.dp))
-                        .hazeEffect(state = hazeState) {
-                            blurRadius = 16.dp
-                        }
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 6.dp, vertical = 6.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        val tabs = listOf(
-                            Triple("discover", "Radar", Icons.Filled.Search),
-                            Triple("my_lists", "My List", Icons.Filled.PlayArrow),
-                            Triple("ai_recs", "For You", Icons.Filled.AutoFixHigh)
-                        )
-
-                        tabs.forEach { (tabId, label, icon) ->
-                            val isSelected = currentRoute == tabId
-                            val interactionSource = remember { MutableInteractionSource() }
-                            val isPressed by interactionSource.collectIsPressedAsState()
-                            val scale by animateFloatAsState(
-                                targetValue = if (isPressed) 0.94f else 1f,
-                                label = "nav_scale_$tabId",
-                                animationSpec = spring(
-                                    dampingRatio = Spring.DampingRatioMediumBouncy,
-                                    stiffness = Spring.StiffnessMedium
-                                )
-                            )
-
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .graphicsLayer {
-                                        scaleX = scale
-                                        scaleY = scale
-                                    }
-                                    .clip(RoundedCornerShape(26.dp))
-                                    .background(
-                                        color = if (isSelected) Loopa.Amber else Color.Transparent
-                                    )
-                                    .then(
-                                        if (isSelected) Modifier.shadow(8.dp, RoundedCornerShape(26.dp), spotColor = Loopa.Amber)
-                                        else Modifier
-                                    )
-                                    .clickable(
-                                        interactionSource = interactionSource,
-                                        indication = null,
-                                        onClick = {
-                                            if (currentRoute == "settings") {
-                                                navController.popBackStack()
-                                                if (tabId != "my_lists") {
-                                                    navController.navigate(tabId) {
-                                                        popUpTo("discover") { saveState = true }
-                                                        launchSingleTop = true
-                                                        restoreState = true
-                                                    }
-                                                }
-                                            } else if (currentRoute != tabId) {
-                                                navController.navigate(tabId) {
-                                                    popUpTo("discover") { saveState = true }
-                                                    launchSingleTop = true
-                                                    restoreState = true
-                                                }
-                                            }
-                                        }
-                                    )
-                                    .padding(vertical = 11.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.Center
-                                ) {
-                                    Icon(
-                                        imageVector = icon,
-                                        contentDescription = null,
-                                        tint = if (isSelected) Loopa.Base else Loopa.TextSecondary,
-                                        modifier = Modifier.size(15.dp)
-                                    )
-                                    Spacer(Modifier.width(6.dp))
-                                    Text(
-                                        text = label,
-                                        color = if (isSelected) Loopa.Base else Loopa.TextSecondary,
-                                        fontSize = 12.sp,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold
-                                    )
-                                }
-                            }
                         }
                     }
                 }
