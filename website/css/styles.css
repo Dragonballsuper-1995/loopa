@@ -423,21 +423,20 @@ select option:hover, select option:focus, select option:active, select option:ch
     transition: all 300ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-/* Pill button base */
+/* Pill button base in Slab Style */
 .btn-primary {
-    background: linear-gradient(135deg, #FF6B4A 0%, #FF451A 100%);
-    color: #FFFFFF;
-    font-weight: 600;
-    border-radius: 9999px;
-    padding: 12px 28px;
-    border: 1px solid rgba(255, 255, 255, 0.15);
-    box-shadow: 0 4px 20px rgba(255, 90, 54, 0.35);
+    background-color: #FF6A2B;
+    color: #141414;
+    font-weight: 800;
+    border-radius: 18px;
+    padding: 10px 24px;
+    border: 2px solid #141414;
+    box-shadow: none !important;
     transition: all 150ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .btn-primary:hover {
-    background: linear-gradient(135deg, #FF7B5C 0%, #FF552E 100%);
-    box-shadow: 0 6px 28px rgba(255, 90, 54, 0.5);
+    background-color: #E05316;
     transform: translateY(-1px) scale(1.02);
 }
 
@@ -446,19 +445,21 @@ select option:hover, select option:focus, select option:active, select option:ch
 }
 
 .btn-secondary {
-    background: rgba(255, 255, 255, 0.06);
-    color: #FFFFFF;
-    font-weight: 500;
-    border-radius: 9999px;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    padding: 12px 28px;
-    backdrop-filter: blur(16px);
+    background-color: #1F1F24;
+    color: #F3F0E8;
+    font-weight: 700;
+    border-radius: 18px;
+    border: 2px solid #2C2C35;
+    padding: 10px 24px;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    box-shadow: none !important;
     transition: all 150ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .btn-secondary:hover {
-    background: rgba(255, 255, 255, 0.12);
-    border-color: rgba(255, 255, 255, 0.28);
+    background-color: #2C2C35;
+    border-color: #FF6A2B;
     transform: translateY(-1px);
 }
 
@@ -481,22 +482,58 @@ select option:hover, select option:focus, select option:active, select option:ch
 }
 
 .filter-pill.active {
-    background: #141414 !important;
-    color: #DFFF5E !important;
+    background: #FF6A2B !important;
+    color: #141414 !important;
     border-color: #141414 !important;
     box-shadow: none !important;
 }
 
-.slab-drawer .filter-pill {
-    background: #141414;
-    color: #F3F0E8;
-    border: 2px solid #141414;
+/* ── Responsive Tactile Slab Navigation ────────────────────────────────── */
+.slab-nav-btn {
+    color: #C9C5BC;
+    background-color: transparent;
+    border: 2px solid transparent;
+    cursor: pointer;
+    user-select: none;
+    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.slab-drawer .filter-pill.active {
-    background: #141414 !important;
-    color: #DFFF5E !important;
+.slab-nav-btn:hover {
+    color: #F3F0E8;
+    background-color: #1F1F24;
+    border-color: #2C2C35;
+}
+
+.slab-nav-btn.active {
+    color: #141414 !important;
+    background-color: #FF6A2B !important;
+    border-color: #141414 !important;
+    font-weight: 800;
+    transform: scale(1.02);
+}
+
+#slabNavDock .slab-nav-btn.active {
+    background-color: #FF6A2B !important;
+    color: #141414 !important;
     border: 2px solid #141414 !important;
+    transform: scale(1.08);
+}
+
+/* Tactile Media Ticket Card Physics */
+.media-card {
+    border-radius: 22px !important;
+    border: 2px solid #2C2C35 !important;
+    box-shadow: none !important;
+    transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.media-card:hover {
+    border-color: #FF6A2B !important;
+    transform: translateY(-3px) scale(1.02);
+}
+
+.media-card:active {
+    transform: scale(0.97);
 }
 
 /* Section accent line — Solid 4px bar */
@@ -612,12 +649,12 @@ select option:hover, select option:focus, select option:active, select option:ch
     );
 }
 
-/* ── Always-Frosted Glass Header ────────────────────────────────────────── */
+/* ── Solid Slab Header ─────────────────────────────────────────────────── */
 header {
-    backdrop-filter: blur(14px) !important;
-    -webkit-backdrop-filter: blur(14px) !important;
-    background-color: rgba(6, 6, 8, 0.85) !important;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background-color: #141414 !important;
+    border-bottom: 2px solid #24242A !important;
     transition: background-color 300ms ease;
     transform: translateZ(0);
 }

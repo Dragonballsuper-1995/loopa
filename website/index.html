@@ -15,7 +15,7 @@
 
     <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
     <link rel="manifest" href="manifest.json">
-    <meta name="theme-color" content="#060608">
+    <meta name="theme-color" content="#141414">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -46,80 +46,71 @@
     <!-- Supabase JS v2 -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
 
-    <link rel="stylesheet" href="css/output.css?v=24">
+    <link rel="stylesheet" href="css/output.css?v=26">
 </head>
 
-<body class="flex flex-col min-h-screen overflow-x-hidden">
+<body class="min-h-screen bg-[#141414] text-[#F3F0E8] overflow-x-hidden flex">
 
-    <!-- ── Authentic Lumen OS 2 Lock Screen Auth Experience ─────────────────── -->
-    <div id="lockScreen" class="fixed inset-0 z-[120] bg-[#141414] flex flex-col transition-transform duration-500">
-        <!-- Top Band: Orange (#FF6A2B) with Live Hour Numeral -->
-        <div class="lock-band-hour flex-1 min-h-[35%] flex flex-col justify-between p-6 relative overflow-hidden bg-[#FF6A2B] text-[#141414]">
-            <div class="flex items-center justify-between text-xs font-black tracking-wider uppercase">
-                <span class="flex items-center gap-2"><i class="fa-solid fa-circle text-[8px]"></i> loopa</span>
-                <span id="lockStatusRight">Online · Sync Active</span>
-            </div>
-            <!-- Giant Left-Bleeding Hour Numeral -->
-            <div class="lock-numeral -ml-6 -mb-4 tracking-tighter" id="lockHourDisplay">13</div>
-        </div>
-
-        <!-- Middle Band: Lilac (#C8B8FF) with Giant Minutes Numeral -->
-        <div class="lock-band-minute flex-1 min-h-[35%] flex flex-col justify-end items-end p-6 relative overflow-hidden bg-[#C8B8FF] text-[#141414]">
-            <!-- Giant Right-Bleeding Minute Numeral -->
-            <div class="lock-numeral -mr-6 -mb-4 tracking-tighter" id="lockMinuteDisplay">20</div>
-        </div>
-
-        <!-- Bottom Slab: Lime (#DFFF5E) with 30px top radii and grab bar -->
-        <div id="lockPullSlab" class="lock-slab-pull bg-[#DFFF5E] text-[#141414] border-t-2 border-[#141414] rounded-t-[30px] p-6 flex flex-col justify-between cursor-pointer transition-all">
-            <div class="w-full flex items-center justify-center -mt-2 mb-3">
-                <div class="w-14 h-1.5 bg-[#141414] rounded-full"></div>
-            </div>
-
-            <!-- Lock Info Row -->
-            <div class="flex items-center justify-between">
-                <div>
-                    <h2 class="text-xl sm:text-2xl font-black font-display tracking-tight" id="lockDateDisplay">Sat 24 Oct</h2>
-                    <p class="text-xs font-bold text-[#141414]/70 mt-0.5" id="lockWeatherDisplay">Curating your universe</p>
+    <!-- ── Desktop Left Tactile Slab Rail (Inspired by Lumen OS 2) ─────────── -->
+    <aside id="slabNavRail" class="hidden md:flex flex-col w-[84px] lg:w-[220px] shrink-0 border-r-2 border-[#24242A] bg-[#141414] min-h-screen sticky top-0 h-screen p-4 justify-between z-30 select-none">
+        <!-- Brand Logo & Emblem -->
+        <div class="flex flex-col gap-6">
+            <div class="flex items-center gap-3 px-2 py-1">
+                <div class="w-10 h-10 rounded-[14px] bg-[#FF6A2B] text-[#141414] flex items-center justify-center font-black text-lg border-2 border-[#141414] shrink-0">
+                    <i class="fa-solid fa-play"></i>
                 </div>
-                <div class="text-right">
-                    <span class="px-3 py-1 bg-[#141414] text-[#DFFF5E] font-black text-[10px] uppercase rounded-[10px]">Cloud Synced</span>
+                <div class="hidden lg:flex flex-col leading-none">
+                    <span class="text-xl font-black font-display tracking-tight text-[#F3F0E8]">LOOPA</span>
+                    <span class="text-[9px] font-bold text-[#DFFF5E] tracking-widest uppercase">Media OS</span>
                 </div>
             </div>
 
-            <!-- Auth Input Fields (Revealed on push/tap) -->
-            <div id="lockAuthForm" class="hidden mt-4 space-y-3">
-                <input type="email" id="authEmail" placeholder="Enter your email"
-                    class="w-full bg-[#141414] text-[#F3F0E8] placeholder-[#F3F0E8]/50 border-2 border-[#141414] rounded-[16px] py-3 px-4 text-xs font-bold outline-none">
-                <input type="password" id="authPassword" placeholder="Enter your password"
-                    class="w-full bg-[#141414] text-[#F3F0E8] placeholder-[#F3F0E8]/50 border-2 border-[#141414] rounded-[16px] py-3 px-4 text-xs font-bold outline-none">
-                
-                <div class="flex items-center gap-2 pt-1">
-                    <button id="btnLogin" class="flex-1 bg-[#141414] hover:bg-[#24242A] text-[#F3F0E8] font-black py-3 rounded-[16px] text-xs transition-colors">
-                        Sign In
-                    </button>
-                    <button id="btnSignup" class="flex-1 bg-transparent border-2 border-[#141414] hover:bg-[#141414] hover:text-[#DFFF5E] text-[#141414] font-black py-3 rounded-[16px] text-xs transition-colors">
-                        Create
-                    </button>
-                    <button id="btnGuest" class="px-4 py-3 bg-[#141414]/10 hover:bg-[#141414] hover:text-[#DFFF5E] text-[#141414] font-bold rounded-[16px] text-xs transition-colors">
-                        Guest
-                    </button>
+            <!-- Navigation Links -->
+            <nav class="flex flex-col gap-2">
+                <button class="slab-nav-btn active flex items-center gap-3 px-3 py-3 rounded-[16px] text-xs font-black transition-all" data-nav="discover" title="Discover">
+                    <i class="fa-solid fa-compass text-base w-5 text-center"></i>
+                    <span class="hidden lg:inline font-display tracking-wider uppercase">Discover</span>
+                </button>
+                <button class="slab-nav-btn flex items-center gap-3 px-3 py-3 rounded-[16px] text-xs font-black transition-all" data-nav="movies" title="Movies">
+                    <i class="fa-solid fa-film text-base w-5 text-center"></i>
+                    <span class="hidden lg:inline font-display tracking-wider uppercase">Movies</span>
+                </button>
+                <button class="slab-nav-btn flex items-center gap-3 px-3 py-3 rounded-[16px] text-xs font-black transition-all" data-nav="series" title="Series">
+                    <i class="fa-solid fa-tv text-base w-5 text-center"></i>
+                    <span class="hidden lg:inline font-display tracking-wider uppercase">Series</span>
+                </button>
+                <button class="slab-nav-btn flex items-center gap-3 px-3 py-3 rounded-[16px] text-xs font-black transition-all" data-nav="watchlist" title="Watchlist">
+                    <i class="fa-solid fa-bookmark text-base w-5 text-center"></i>
+                    <span class="hidden lg:inline font-display tracking-wider uppercase">Watchlist</span>
+                </button>
+                <button class="slab-nav-btn flex items-center gap-3 px-3 py-3 rounded-[16px] text-xs font-black transition-all" data-nav="ai" title="AI Radar">
+                    <i class="fa-solid fa-wand-magic-sparkles text-base w-5 text-center"></i>
+                    <span class="hidden lg:inline font-display tracking-wider uppercase">AI Radar</span>
+                </button>
+            </nav>
+        </div>
+
+        <!-- User Profile Pill / Account Slab -->
+        <div class="pt-4 border-t-2 border-[#24242A]">
+            <div id="userDropdownTrigger" class="flex items-center gap-2.5 p-2 rounded-[16px] bg-[#1F1F24] border-2 border-[#2C2C35] hover:border-[#FF6A2B] cursor-pointer transition-colors" title="Account & Settings">
+                <div class="w-8 h-8 rounded-full bg-[#FF6A2B] text-[#141414] flex items-center justify-center font-black text-xs shrink-0">
+                    <i class="fa-solid fa-user"></i>
+                </div>
+                <div class="hidden lg:flex flex-col min-w-0">
+                    <span id="userHandle" class="text-xs font-black text-[#F3F0E8] truncate">GUEST</span>
+                    <span class="text-[9px] font-bold text-[#8E8A82]">Account</span>
                 </div>
             </div>
-
-            <!-- Push indicator -->
-            <div id="lockPushPrompt" class="text-center pt-2 font-black text-xs tracking-wider flex items-center justify-center gap-2 uppercase">
-                <i class="fa-solid fa-arrow-up text-xs animate-bounce"></i> Push This Slab Up To Sign In / Enter
-            </div>
         </div>
-    </div>
+    </aside>
 
-    <!-- ── App Shell (Lumen OS 2 Slab Architecture) ─────────────────────────── -->
-    <div id="appContainer" class="flex-1 w-full flex flex-col opacity-0 transition-opacity duration-500 bg-[#141414]">
+    <!-- ── Main Content Area ────────────────────────────────────────────────── -->
+    <div id="appContainer" class="flex-1 flex flex-col min-w-0 bg-[#141414]">
 
-        <!-- Top Status Line (Lumen OS Spec) -->
-        <div class="w-full bg-[#141414] px-5 sm:px-8 pt-3 pb-2 flex items-center justify-between text-[11px] font-black tracking-wider text-[#C9C5BC] uppercase select-none border-b border-[#24242A]/60">
+        <!-- Top Status Bar (Lumen OS Spec) -->
+        <div class="w-full bg-[#141414] px-5 sm:px-8 pt-3 pb-2 flex items-center justify-between text-[11px] font-black tracking-wider text-[#C9C5BC] uppercase select-none border-b border-[#24242A]">
             <div class="flex items-center gap-2">
-                <span id="homeClockTime">13:20</span>
+                <span id="homeClockTime">14:30</span>
                 <span>·</span>
                 <span class="text-[#DFFF5E]">loopa os</span>
             </div>
@@ -133,38 +124,39 @@
             </div>
         </div>
 
-        <!-- Lumen Header: Giant Date + Weather & User Pill -->
-        <div class="w-full max-w-[1600px] mx-auto px-5 sm:px-8 py-5 flex items-center justify-between gap-4">
-            <div>
-                <h1 class="text-4xl sm:text-6xl font-black font-display tracking-tight text-[#F3F0E8]" id="homeDateDisplay">Sat 24</h1>
-                <p class="text-xs font-bold text-[#C9C5BC] mt-0.5">22° Sunny · Universe Curated</p>
+        <!-- Date Header & Search Slab -->
+        <div class="w-full max-w-[1600px] mx-auto px-5 sm:px-8 pt-5 pb-3">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
+                <div>
+                    <h1 class="text-3xl sm:text-5xl font-black font-display tracking-tight text-[#F3F0E8]" id="homeDateDisplay">Sat 24</h1>
+                    <p class="text-xs font-bold text-[#C9C5BC] mt-0.5">22° Sunny · Curated Universe</p>
+                </div>
+
+                <!-- Mobile Only: User Pill -->
+                <div class="flex md:hidden items-center gap-2">
+                    <div id="userDropdownTriggerMobile" onclick="document.getElementById('userDropdownTrigger').click()"
+                        class="flex items-center gap-2 px-3.5 py-1.5 bg-[#1F1F24] border-2 border-[#2C2C35] rounded-[16px] cursor-pointer">
+                        <div class="w-5 h-5 rounded-full bg-[#FF6A2B] text-[#141414] flex items-center justify-center font-black text-[10px]">
+                            <i class="fa-solid fa-user"></i>
+                        </div>
+                        <span class="text-xs font-black text-[#F3F0E8]">Account</span>
+                    </div>
+                </div>
             </div>
 
-            <!-- User Badge / Drawer 4 Trigger -->
-            <div class="flex items-center gap-3">
-                <div id="userDropdownTrigger"
-                    class="flex items-center gap-2 px-4 h-[44px] bg-[#1F1F24] border-2 border-[#2C2C35] rounded-[18px] cursor-pointer hover:border-[#FF6A2B] transition-colors"
-                    title="System & Account">
-                    <div class="w-6 h-6 rounded-full bg-[#FF6A2B] text-[#141414] flex items-center justify-center font-black">
-                        <i class="fa-solid fa-user text-[10px]"></i>
-                    </div>
-                    <span id="userHandle" class="text-xs font-black text-[#F3F0E8]">Guest</span>
+            <!-- 58px Paper Search Slab (Lumen OS Signature) -->
+            <div id="headerSearchContainer">
+                <div class="w-full h-[58px] bg-[#F3F0E8] border-2 border-[#141414] rounded-[22px] flex items-center px-4 shadow-none">
+                    <i class="fa-solid fa-magnifying-glass text-[#141414] text-base mr-3"></i>
+                    <input type="text" id="searchInput" placeholder="Search movies, TV shows, anime, directors..."
+                        class="w-full bg-transparent text-[#141414] placeholder-[#141414]/60 text-sm font-bold tracking-tight outline-none"
+                        autocomplete="off">
                 </div>
             </div>
         </div>
 
-        <!-- Lumen 58px / 22px-radius Paper Search Slab -->
-        <div class="w-full max-w-[1600px] mx-auto px-5 sm:px-8 pb-4" id="headerSearchContainer">
-            <div class="w-full h-[58px] bg-[#F3F0E8] border-2 border-[#141414] rounded-[22px] flex items-center px-4 shadow-none">
-                <i class="fa-solid fa-magnifying-glass text-[#141414] text-base mr-3"></i>
-                <input type="text" id="searchInput" placeholder="Search the web & media..."
-                    class="w-full bg-transparent text-[#141414] placeholder-[#141414]/60 text-sm font-bold tracking-tight outline-none"
-                    autocomplete="off">
-            </div>
-        </div>
-
         <!-- Search Results Slab View (Displayed when user types) -->
-        <div id="search-results-container" class="hidden w-full max-w-[1600px] mx-auto px-5 sm:px-8 pt-4 pb-16">
+        <div id="search-results-container" class="hidden w-full max-w-[1600px] mx-auto px-5 sm:px-8 pt-4 pb-24">
             <!-- Filter pills -->
             <div class="flex flex-wrap gap-2 mb-6" id="searchFilters">
                 <button class="filter-pill active" data-sf="all">All</button>
@@ -177,417 +169,374 @@
             </div>
         </div>
 
-        <!-- ── Authentic Lumen OS 2 Stacked Accordion Drawers ─────────────────── -->
-        <div id="radar-browse-content" class="w-full flex-1 flex flex-col">
-            <div class="slab-drawers-container max-w-[1600px] mx-auto w-full px-2 sm:px-4 pb-12">
+        <!-- ── Main Dedicated Views Container ───────────────────────────────── -->
+        <main id="radar-browse-content" class="w-full flex-1 max-w-[1600px] mx-auto px-5 sm:px-8 pb-28 md:pb-16">
 
-                <!-- 1. ORANGE DRAWER: WATCH (Movies & Spotlight) -->
-                <div class="slab-drawer slab-drawer-watch is-expanded" id="drawer-watch" data-drawer="watch">
-                    <div class="drawer-tab" data-drawer-trigger="watch">
-                        <div class="flex items-center gap-3">
-                            <span class="text-2xl font-black font-display tracking-tight uppercase">WATCH</span>
-                        </div>
-                        <span class="px-3.5 py-1 bg-[#141414] text-[#FF6A2B] text-xs font-black rounded-[12px] uppercase tracking-wider">
-                            Movies · Spotlight
-                        </span>
-                    </div>
-
-                    <div class="drawer-content space-y-10">
-                        <!-- Hero Section (Spotlight) -->
-                        <div id="hero-section" class="relative w-full h-[56vh] min-h-[460px] max-h-[640px] rounded-[22px] overflow-hidden border-2 border-[#141414] bg-[#141414]">
-                        </div>
-
-                        <!-- Trending Now Row -->
-                        <section>
-                            <div class="flex items-center justify-between mb-3 px-1 md:px-2">
-                                <div class="flex items-center gap-3">
-                                    <span class="section-accent"></span>
-                                    <h2 class="text-xl font-black text-[#141414] uppercase tracking-tight">Trending Now</h2>
-                                    <a class="see-all-link ml-2 font-black text-xs text-[#141414]" href="#" data-see-all="trending">See All <i class="fa-solid fa-chevron-right text-[9px]"></i></a>
-                                </div>
-                                <div class="flex gap-2 items-center">
-                                    <button id="btnRefreshRadar" title="Refresh content" class="header-nav-btn" onclick="App.refreshDashboard()">
-                                        <i class="fa-solid fa-rotate text-[10px]"></i>
-                                    </button>
-                                    <button class="header-nav-btn" onclick="App.scrollRow('row-trending', 'left')">
-                                        <i class="fa-solid fa-chevron-left text-[10px]"></i>
-                                    </button>
-                                    <button class="header-nav-btn" onclick="App.scrollRow('row-trending', 'right')">
-                                        <i class="fa-solid fa-chevron-right text-[10px]"></i>
-                                    </button>
-                                </div>
-                            </div>
-                            <div class="scroll-fade-container">
-                                <div class="flex gap-3 md:gap-3.5 overflow-x-auto no-scrollbar py-4 px-1" id="row-trending"></div>
-                            </div>
-                        </section>
-
-                        <!-- Top 10 Today Row -->
-                        <section id="top10-section">
-                            <div class="flex items-center justify-between mb-3 px-1 md:px-2">
-                                <div class="flex items-center gap-3">
-                                    <span class="section-accent"></span>
-                                    <h2 class="text-xl font-black text-[#141414] flex items-center gap-2 uppercase tracking-tight">
-                                        <span class="text-2xl font-black tracking-tighter">TOP 10</span>
-                                        <span class="font-bold text-xs">Today</span>
-                                    </h2>
-                                </div>
-                                <div class="flex gap-2">
-                                    <button class="header-nav-btn" onclick="App.scrollRow('row-top10', 'left')">
-                                        <i class="fa-solid fa-chevron-left text-[10px]"></i>
-                                    </button>
-                                    <button class="header-nav-btn" onclick="App.scrollRow('row-top10', 'right')">
-                                        <i class="fa-solid fa-chevron-right text-[10px]"></i>
-                                    </button>
-                                </div>
-                            </div>
-                            <div class="scroll-fade-container">
-                                <div class="flex overflow-x-auto no-scrollbar py-4 px-1 items-center" id="row-top10"></div>
-                            </div>
-                        </section>
-
-                        <!-- Popular Movies -->
-                        <section>
-                            <div class="flex items-center justify-between mb-3 px-1 md:px-2">
-                                <div class="flex items-center gap-3">
-                                    <span class="section-accent"></span>
-                                    <h2 class="text-xl font-black text-[#141414] uppercase tracking-tight">Popular Movies</h2>
-                                    <a class="see-all-link ml-2 font-black text-xs text-[#141414]" href="#" data-see-all="movies">See All <i class="fa-solid fa-chevron-right text-[9px]"></i></a>
-                                </div>
-                                <div class="flex gap-2">
-                                    <button class="header-nav-btn" onclick="App.scrollRow('row-movies', 'left')">
-                                        <i class="fa-solid fa-chevron-left text-[10px]"></i>
-                                    </button>
-                                    <button class="header-nav-btn" onclick="App.scrollRow('row-movies', 'right')">
-                                        <i class="fa-solid fa-chevron-right text-[10px]"></i>
-                                    </button>
-                                </div>
-                            </div>
-                            <div class="scroll-fade-container">
-                                <div class="flex gap-3 md:gap-3.5 overflow-x-auto no-scrollbar py-4 px-1" id="row-movies"></div>
-                            </div>
-                        </section>
-
-                        <!-- Top Rated Movies -->
-                        <section>
-                            <div class="flex items-center justify-between mb-3 px-1 md:px-2">
-                                <h2 class="text-xl font-black text-[#141414] uppercase tracking-tight">Top Rated Movies</h2>
-                                <div class="flex gap-2">
-                                    <button class="header-nav-btn" onclick="App.scrollRow('row-top-movies', 'left')">
-                                        <i class="fa-solid fa-chevron-left text-[10px]"></i>
-                                    </button>
-                                    <button class="header-nav-btn" onclick="App.scrollRow('row-top-movies', 'right')">
-                                        <i class="fa-solid fa-chevron-right text-[10px]"></i>
-                                    </button>
-                                </div>
-                            </div>
-                            <div class="scroll-fade-container">
-                                <div class="flex gap-3 md:gap-3.5 overflow-x-auto no-scrollbar py-4 px-1" id="row-top-movies"></div>
-                            </div>
-                        </section>
-
-                        <!-- Upcoming Movies -->
-                        <section>
-                            <div class="flex items-center justify-between mb-3 px-1 md:px-2">
-                                <h2 class="text-xl font-black text-[#141414] uppercase tracking-tight">Upcoming Movies</h2>
-                                <div class="flex gap-2">
-                                    <button class="header-nav-btn" onclick="App.scrollRow('row-upcoming-movies', 'left')">
-                                        <i class="fa-solid fa-chevron-left text-[10px]"></i>
-                                    </button>
-                                    <button class="header-nav-btn" onclick="App.scrollRow('row-upcoming-movies', 'right')">
-                                        <i class="fa-solid fa-chevron-right text-[10px]"></i>
-                                    </button>
-                                </div>
-                            </div>
-                            <div class="scroll-fade-container">
-                                <div class="flex gap-3 md:gap-3.5 overflow-x-auto no-scrollbar py-4 px-1" id="row-upcoming-movies"></div>
-                            </div>
-                        </section>
-                    </div>
+            <!-- 1. VIEW: DISCOVER (Spotlight, Trending, Top 10) ──────────────── -->
+            <div id="view-discover" class="space-y-10">
+                <!-- Hero Section (Spotlight) -->
+                <div id="hero-section" class="relative w-full h-[56vh] min-h-[440px] max-h-[620px] rounded-[26px] overflow-hidden border-2 border-[#2C2C35] bg-[#141414]">
                 </div>
 
-                <!-- 2. LIME DRAWER: SERIES (TV Shows) -->
-                <div class="slab-drawer slab-drawer-series is-collapsed" id="drawer-series" data-drawer="series">
-                    <div class="drawer-tab" data-drawer-trigger="series">
+                <!-- Trending Now Row -->
+                <section>
+                    <div class="flex items-center justify-between mb-3 px-1 md:px-2">
                         <div class="flex items-center gap-3">
-                            <span class="text-2xl font-black font-display tracking-tight uppercase">SERIES</span>
+                            <span class="w-2.5 h-2.5 rounded-full bg-[#FF6A2B]"></span>
+                            <h2 class="text-xl font-black text-[#F3F0E8] uppercase tracking-tight">Trending Now</h2>
+                            <a class="see-all-link ml-2 font-black text-xs text-[#FF6A2B]" href="#" data-see-all="trending">See All <i class="fa-solid fa-chevron-right text-[9px]"></i></a>
                         </div>
-                        <span class="px-3.5 py-1 bg-[#141414] text-[#DFFF5E] text-xs font-black rounded-[12px] uppercase tracking-wider">
-                            TV Shows · Airing
-                        </span>
+                        <div class="flex gap-2 items-center">
+                            <button id="btnRefreshRadar" title="Refresh content" class="header-nav-btn" onclick="App.refreshDashboard()">
+                                <i class="fa-solid fa-rotate text-[10px]"></i>
+                            </button>
+                            <button class="header-nav-btn" onclick="App.scrollRow('row-trending', 'left')">
+                                <i class="fa-solid fa-chevron-left text-[10px]"></i>
+                            </button>
+                            <button class="header-nav-btn" onclick="App.scrollRow('row-trending', 'right')">
+                                <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                            </button>
+                        </div>
                     </div>
-
-                    <div class="drawer-content space-y-10">
-                        <!-- Popular TV -->
-                        <section>
-                            <div class="flex items-center justify-between mb-3 px-1 md:px-2">
-                                <div class="flex items-center gap-4">
-                                    <h2 class="text-xl font-black text-[#141414] uppercase tracking-tight">Popular TV Shows</h2>
-                                    <a class="see-all-link font-black text-xs text-[#141414]" href="#" data-see-all="tv">See All <i class="fa-solid fa-chevron-right text-[9px]"></i></a>
-                                </div>
-                                <div class="flex gap-2">
-                                    <button class="header-nav-btn" onclick="App.scrollRow('row-tv', 'left')">
-                                        <i class="fa-solid fa-chevron-left text-[10px]"></i>
-                                    </button>
-                                    <button class="header-nav-btn" onclick="App.scrollRow('row-tv', 'right')">
-                                        <i class="fa-solid fa-chevron-right text-[10px]"></i>
-                                    </button>
-                                </div>
-                            </div>
-                            <div class="scroll-fade-container">
-                                <div class="flex gap-3 md:gap-3.5 overflow-x-auto no-scrollbar py-4 px-1" id="row-tv"></div>
-                            </div>
-                        </section>
-
-                        <!-- Top Rated TV -->
-                        <section>
-                            <div class="flex items-center justify-between mb-3 px-1 md:px-2">
-                                <h2 class="text-xl font-black text-[#141414] uppercase tracking-tight">Top Rated TV</h2>
-                                <div class="flex gap-2">
-                                    <button class="header-nav-btn" onclick="App.scrollRow('row-top-tv', 'left')">
-                                        <i class="fa-solid fa-chevron-left text-[10px]"></i>
-                                    </button>
-                                    <button class="header-nav-btn" onclick="App.scrollRow('row-top-tv', 'right')">
-                                        <i class="fa-solid fa-chevron-right text-[10px]"></i>
-                                    </button>
-                                </div>
-                            </div>
-                            <div class="scroll-fade-container">
-                                <div class="flex gap-3 md:gap-3.5 overflow-x-auto no-scrollbar py-4 px-1" id="row-top-tv"></div>
-                            </div>
-                        </section>
-
-                        <!-- Airing Today TV -->
-                        <section>
-                            <div class="flex items-center justify-between mb-3 px-1 md:px-2">
-                                <h2 class="text-xl font-black text-[#141414] uppercase tracking-tight">Airing Today</h2>
-                                <div class="flex gap-2">
-                                    <button class="header-nav-btn" onclick="App.scrollRow('row-airing-tv', 'left')">
-                                        <i class="fa-solid fa-chevron-left text-[10px]"></i>
-                                    </button>
-                                    <button class="header-nav-btn" onclick="App.scrollRow('row-airing-tv', 'right')">
-                                        <i class="fa-solid fa-chevron-right text-[10px]"></i>
-                                    </button>
-                                </div>
-                            </div>
-                            <div class="scroll-fade-container">
-                                <div class="flex gap-3 md:gap-3.5 overflow-x-auto no-scrollbar py-4 px-1" id="row-airing-tv"></div>
-                            </div>
-                        </section>
+                    <div class="scroll-fade-container">
+                        <div class="flex gap-3 md:gap-3.5 overflow-x-auto no-scrollbar py-3 px-1" id="row-trending"></div>
                     </div>
-                </div>
+                </section>
 
-                <!-- 3. SKY DRAWER: DISCOVER (Anime & AI) -->
-                <div class="slab-drawer slab-drawer-discover is-collapsed" id="drawer-discover" data-drawer="discover">
-                    <div class="drawer-tab" data-drawer-trigger="discover">
+                <!-- Top 10 Today Row (Monumental Typography) -->
+                <section id="top10-section">
+                    <div class="flex items-center justify-between mb-3 px-1 md:px-2">
                         <div class="flex items-center gap-3">
-                            <span class="text-2xl font-black font-display tracking-tight uppercase">DISCOVER</span>
+                            <span class="w-2.5 h-2.5 rounded-full bg-[#DFFF5E]"></span>
+                            <h2 class="text-xl font-black text-[#F3F0E8] flex items-center gap-2 uppercase tracking-tight">
+                                <span class="text-2xl font-black tracking-tighter text-[#DFFF5E]">TOP 10</span>
+                                <span class="font-bold text-xs text-[#C9C5BC]">Today</span>
+                            </h2>
                         </div>
-                        <span class="px-3.5 py-1 bg-[#141414] text-[#7FD4FF] text-xs font-black rounded-[12px] uppercase tracking-wider">
-                            Anime & AI Radar
-                        </span>
+                        <div class="flex gap-2">
+                            <button class="header-nav-btn" onclick="App.scrollRow('row-top10', 'left')">
+                                <i class="fa-solid fa-chevron-left text-[10px]"></i>
+                            </button>
+                            <button class="header-nav-btn" onclick="App.scrollRow('row-top10', 'right')">
+                                <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                            </button>
+                        </div>
                     </div>
-
-                    <div class="drawer-content space-y-10">
-                        <!-- Top Anime -->
-                        <section>
-                            <div class="flex items-center justify-between mb-3 px-1 md:px-2">
-                                <div class="flex items-center gap-3">
-                                    <span class="section-accent"></span>
-                                    <h2 class="text-xl font-black text-[#141414] uppercase tracking-tight">Top Anime</h2>
-                                    <a class="see-all-link ml-2 font-black text-xs text-[#141414]" href="#" data-see-all="anime">See All <i class="fa-solid fa-chevron-right text-[9px]"></i></a>
-                                </div>
-                                <div class="flex gap-2">
-                                    <button class="header-nav-btn" onclick="App.scrollRow('row-anime', 'left')">
-                                        <i class="fa-solid fa-chevron-left text-[10px]"></i>
-                                    </button>
-                                    <button class="header-nav-btn" onclick="App.scrollRow('row-anime', 'right')">
-                                        <i class="fa-solid fa-chevron-right text-[10px]"></i>
-                                    </button>
-                                </div>
-                            </div>
-                            <div class="scroll-fade-container">
-                                <div class="flex gap-3 md:gap-3.5 overflow-x-auto no-scrollbar py-4 px-1" id="row-anime"></div>
-                            </div>
-                        </section>
-
-                        <!-- Upcoming Anime -->
-                        <section>
-                            <div class="flex items-center justify-between mb-3 px-1 md:px-2">
-                                <h2 class="text-xl font-black text-[#141414] uppercase tracking-tight">Upcoming Anime</h2>
-                                <div class="flex gap-2">
-                                    <button class="header-nav-btn" onclick="App.scrollRow('row-upcoming-anime', 'left')">
-                                        <i class="fa-solid fa-chevron-left text-[10px]"></i>
-                                    </button>
-                                    <button class="header-nav-btn" onclick="App.scrollRow('row-upcoming-anime', 'right')">
-                                        <i class="fa-solid fa-chevron-right text-[10px]"></i>
-                                    </button>
-                                </div>
-                            </div>
-                            <div class="scroll-fade-container">
-                                <div class="flex gap-3 md:gap-3.5 overflow-x-auto no-scrollbar py-4 px-1" id="row-upcoming-anime"></div>
-                            </div>
-                        </section>
-
-                        <!-- Loopa AI Concierge Slab -->
-                        <section class="bg-[#141414] text-[#F3F0E8] p-6 rounded-[22px] border-2 border-[#141414]">
-                            <div class="flex justify-between items-center mb-6">
-                                <div>
-                                    <h3 class="text-2xl font-black font-display tracking-tight text-[#DFFF5E]">Loopa AI Radar</h3>
-                                    <p class="text-xs font-bold text-[#C9C5BC] mt-1">Smart concierge for movies, series & anime</p>
-                                </div>
-                                <button id="btnAiClearChat"
-                                    class="w-10 h-10 rounded-full bg-[#1F1F24] border-2 border-[#2C2C35] hover:border-[#DFFF5E] flex items-center justify-center text-[#F3F0E8] transition-colors">
-                                    <i class="fa-solid fa-arrows-rotate text-xs"></i>
-                                </button>
-                            </div>
-
-                            <!-- Chat Log -->
-                            <div id="aiChatLog" class="w-full max-h-[350px] overflow-y-auto no-scrollbar flex flex-col gap-4 pb-4">
-                                <div class="flex flex-col gap-2 w-full">
-                                    <div class="flex items-center gap-2">
-                                        <div class="w-6 h-6 rounded-full bg-[#DFFF5E] text-[#141414] flex items-center justify-center text-[10px] font-black">
-                                            <i class="fa-solid fa-wand-magic-sparkles"></i>
-                                        </div>
-                                        <span class="text-xs font-black uppercase text-[#DFFF5E]">Loopa AI</span>
-                                    </div>
-                                    <div class="bg-[#1F1F24] border-2 border-[#2C2C35] rounded-[16px] p-4 text-[#F3F0E8] text-xs font-bold leading-relaxed self-start">
-                                        Hello! What kind of movie, show, or anime are you in the mood for today?
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- Mood Chips -->
-                            <div id="aiMoodChips" class="flex items-center gap-2 overflow-x-auto no-scrollbar py-3">
-                                <button class="ai-chip px-4 py-2 rounded-[14px] bg-[#1F1F24] border-2 border-[#2C2C35] hover:border-[#DFFF5E] hover:bg-[#DFFF5E] hover:text-[#141414] text-xs font-bold whitespace-nowrap transition-all" data-prompt="Recommend mind-bending cosmic sci-fi movies like Interstellar and Arrival">
-                                    🚀 Interstellar Sci-Fi
-                                </button>
-                                <button class="ai-chip px-4 py-2 rounded-[14px] bg-[#1F1F24] border-2 border-[#2C2C35] hover:border-[#DFFF5E] hover:bg-[#DFFF5E] hover:text-[#141414] text-xs font-bold whitespace-nowrap transition-all" data-prompt="Suggest gritty, acclaimed 90s anime thrillers with legendary animation">
-                                    ⚡ 90s Anime Thrillers
-                                </button>
-                                <button class="ai-chip px-4 py-2 rounded-[14px] bg-[#1F1F24] border-2 border-[#2C2C35] hover:border-[#DFFF5E] hover:bg-[#DFFF5E] hover:text-[#141414] text-xs font-bold whitespace-nowrap transition-all" data-prompt="Fast-paced adrenaline action movies that clock in under 100 minutes">
-                                    ⏱️ Action Under 100m
-                                </button>
-                                <button class="ai-chip px-4 py-2 rounded-[14px] bg-[#1F1F24] border-2 border-[#2C2C35] hover:border-[#DFFF5E] hover:bg-[#DFFF5E] hover:text-[#141414] text-xs font-bold whitespace-nowrap transition-all" data-prompt="Clever psychological thrillers with shocking third-act plot twists">
-                                    🧠 Mind-Bending Twists
-                                </button>
-                            </div>
-
-                            <!-- Input Row -->
-                            <div class="relative mt-2">
-                                <input type="text" id="aiChatInput" placeholder="e.g. 'I want a scary sci-fi movie like Alien'"
-                                    class="w-full bg-[#1F1F24] text-[#F3F0E8] border-2 border-[#2C2C35] rounded-[18px] py-3.5 pl-4 pr-14 text-xs font-bold outline-none placeholder-[#F3F0E8]/50">
-                                <button id="btnAiSend"
-                                    class="absolute right-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-[12px] bg-[#DFFF5E] text-[#141414] flex items-center justify-center font-black hover:scale-105 transition-transform">
-                                    <i class="fa-solid fa-arrow-up text-xs"></i>
-                                </button>
-                            </div>
-                        </section>
+                    <div class="scroll-fade-container">
+                        <div class="flex overflow-x-auto no-scrollbar py-3 px-1 items-center" id="row-top10"></div>
                     </div>
-                </div>
+                </section>
 
-                <!-- 4. PAPER DRAWER: SYSTEM (Watchlist & Settings) -->
-                <div class="slab-drawer slab-drawer-system is-collapsed" id="drawer-system" data-drawer="system">
-                    <div class="drawer-tab" data-drawer-trigger="system">
+                <!-- Top Anime Preview Row -->
+                <section>
+                    <div class="flex items-center justify-between mb-3 px-1 md:px-2">
                         <div class="flex items-center gap-3">
-                            <span class="text-2xl font-black font-display tracking-tight uppercase">SYSTEM</span>
+                            <span class="w-2.5 h-2.5 rounded-full bg-[#7FD4FF]"></span>
+                            <h2 class="text-xl font-black text-[#F3F0E8] uppercase tracking-tight">Top Anime</h2>
+                            <a class="see-all-link ml-2 font-black text-xs text-[#7FD4FF]" href="#" data-see-all="anime">See All <i class="fa-solid fa-chevron-right text-[9px]"></i></a>
                         </div>
-                        <span class="px-3.5 py-1 bg-[#141414] text-[#F3F0E8] text-xs font-black rounded-[12px] uppercase tracking-wider">
-                            List & Settings
-                        </span>
-                    </div>
-
-                    <div class="drawer-content space-y-10">
-                        <!-- My Watchlist Section -->
-                        <section>
-                            <div class="flex flex-col md:flex-row md:items-end justify-between mb-6 gap-4">
-                                <div>
-                                    <h2 class="text-3xl font-black font-display tracking-tight text-[#141414] uppercase">My Watchlist</h2>
-                                    <p class="text-xs font-bold text-[#141414]/70 mt-1" id="watchlistCount">0 titles tracked</p>
-                                </div>
-                                <div class="flex flex-wrap gap-2" id="wlFilters">
-                                    <button class="filter-pill active" data-wf="all">All</button>
-                                    <button class="filter-pill" data-wf="movie">Movies</button>
-                                    <button class="filter-pill" data-wf="tv">TV Shows</button>
-                                    <button class="filter-pill" data-wf="anime">Anime</button>
-                                </div>
-                            </div>
-
-                            <div id="wlEmptyState"
-                                class="hidden py-16 text-center border-2 border-dashed border-[#141414]/30 rounded-[22px] bg-[#141414]/5">
-                                <i class="fa-regular fa-film text-4xl text-[#141414]/40 mb-3 block"></i>
-                                <p class="text-[#141414] text-base font-black uppercase">Your list is empty</p>
-                                <p class="text-[#141414]/60 text-xs font-bold mt-1">Add titles from the Watch or Series drawer</p>
-                            </div>
-
-                            <div id="watchlistGrid"
-                                class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 md:gap-5 pb-6">
-                            </div>
-                        </section>
-
-                        <!-- Data Portability & Settings Slabs -->
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                            <!-- Data Portability -->
-                            <div class="p-6 bg-[#141414] text-[#F3F0E8] rounded-[22px] border-2 border-[#141414] space-y-4">
-                                <h3 class="text-lg font-black text-[#DFFF5E] uppercase tracking-tight">Data Portability</h3>
-                                <p class="text-xs font-bold text-[#C9C5BC]">Export or restore your library anytime</p>
-                                <div class="flex flex-col sm:flex-row gap-2 pt-2">
-                                    <button id="btnExportJSON" class="flex-1 px-4 py-3 bg-[#1F1F24] hover:bg-[#DFFF5E] hover:text-[#141414] text-[#F3F0E8] font-black text-xs rounded-[14px] border-2 border-[#2C2C35] transition-colors flex items-center justify-center gap-2">
-                                        <i class="fa-solid fa-file-export text-xs"></i> Export JSON
-                                    </button>
-                                    <button id="btnExportCSV" class="flex-1 px-4 py-3 bg-[#1F1F24] hover:bg-[#DFFF5E] hover:text-[#141414] text-[#F3F0E8] font-black text-xs rounded-[14px] border-2 border-[#2C2C35] transition-colors flex items-center justify-center gap-2">
-                                        <i class="fa-solid fa-file-csv text-xs"></i> Export CSV
-                                    </button>
-                                    <button id="btnImportWatchlist" class="flex-1 px-4 py-3 bg-[#1F1F24] hover:bg-[#DFFF5E] hover:text-[#141414] text-[#F3F0E8] font-black text-xs rounded-[14px] border-2 border-[#2C2C35] transition-colors flex items-center justify-center gap-2">
-                                        <i class="fa-solid fa-file-import text-xs"></i> Import
-                                    </button>
-                                    <input type="file" id="importFileInput" accept=".json,.csv,.xml" class="hidden" />
-                                </div>
-                            </div>
-
-                            <!-- Account & Sync -->
-                            <div class="p-6 bg-[#141414] text-[#F3F0E8] rounded-[22px] border-2 border-[#141414] space-y-4">
-                                <h3 class="text-lg font-black text-[#FF6A2B] uppercase tracking-tight">Account & Sync</h3>
-                                <div class="flex items-center justify-between text-xs font-bold border-b border-[#2C2C35] pb-2">
-                                    <span class="text-[#C9C5BC]">Email</span>
-                                    <span id="dropdownEmail" class="text-[#F3F0E8]">Guest</span>
-                                </div>
-                                <div class="flex items-center justify-between text-xs font-bold border-b border-[#2C2C35] pb-2">
-                                    <span class="text-[#C9C5BC]">Last Synced</span>
-                                    <span id="dropdownSyncTime" class="text-[#F3F0E8]">Never synced</span>
-                                </div>
-                                <div class="flex gap-2 pt-1">
-                                    <button id="btnDropdownSync" class="flex-1 px-4 py-3 bg-[#FF6A2B] hover:bg-[#E05316] text-[#141414] font-black text-xs rounded-[14px] transition-colors">
-                                        Sync Now
-                                    </button>
-                                    <button id="btnSignOut" class="flex-1 px-4 py-3 bg-[#1F1F24] hover:bg-red-500 hover:text-[#141414] text-red-400 font-black text-xs rounded-[14px] border-2 border-[#2C2C35] transition-colors">
-                                        Sign Out
-                                    </button>
-                                    <button id="btnInstallApp" class="px-4 py-3 bg-[#1F1F24] hover:bg-[#DFFF5E] hover:text-[#141414] text-[#F3F0E8] font-black text-xs rounded-[14px] border-2 border-[#2C2C35] transition-colors">
-                                        PWA
-                                    </button>
-                                </div>
-                            </div>
+                        <div class="flex gap-2">
+                            <button class="header-nav-btn" onclick="App.scrollRow('row-anime', 'left')">
+                                <i class="fa-solid fa-chevron-left text-[10px]"></i>
+                            </button>
+                            <button class="header-nav-btn" onclick="App.scrollRow('row-anime', 'right')">
+                                <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                            </button>
                         </div>
                     </div>
-                </div>
-
+                    <div class="scroll-fade-container">
+                        <div class="flex gap-3 md:gap-3.5 overflow-x-auto no-scrollbar py-3 px-1" id="row-anime"></div>
+                    </div>
+                </section>
             </div>
-        </div>
+
+            <!-- 2. VIEW: MOVIES (Popular, Top Rated, Upcoming) ──────────────── -->
+            <div id="view-movies" class="hidden space-y-10">
+                <!-- Popular Movies -->
+                <section>
+                    <div class="flex items-center justify-between mb-3 px-1 md:px-2">
+                        <div class="flex items-center gap-3">
+                            <span class="w-2.5 h-2.5 rounded-full bg-[#FF6A2B]"></span>
+                            <h2 class="text-xl font-black text-[#F3F0E8] uppercase tracking-tight">Popular Movies</h2>
+                            <a class="see-all-link ml-2 font-black text-xs text-[#FF6A2B]" href="#" data-see-all="movies">See All <i class="fa-solid fa-chevron-right text-[9px]"></i></a>
+                        </div>
+                        <div class="flex gap-2">
+                            <button class="header-nav-btn" onclick="App.scrollRow('row-movies', 'left')">
+                                <i class="fa-solid fa-chevron-left text-[10px]"></i>
+                            </button>
+                            <button class="header-nav-btn" onclick="App.scrollRow('row-movies', 'right')">
+                                <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="scroll-fade-container">
+                        <div class="flex gap-3 md:gap-3.5 overflow-x-auto no-scrollbar py-3 px-1" id="row-movies"></div>
+                    </div>
+                </section>
+
+                <!-- Top Rated Movies -->
+                <section>
+                    <div class="flex items-center justify-between mb-3 px-1 md:px-2">
+                        <h2 class="text-xl font-black text-[#F3F0E8] uppercase tracking-tight">Top Rated Movies</h2>
+                        <div class="flex gap-2">
+                            <button class="header-nav-btn" onclick="App.scrollRow('row-top-movies', 'left')">
+                                <i class="fa-solid fa-chevron-left text-[10px]"></i>
+                            </button>
+                            <button class="header-nav-btn" onclick="App.scrollRow('row-top-movies', 'right')">
+                                <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="scroll-fade-container">
+                        <div class="flex gap-3 md:gap-3.5 overflow-x-auto no-scrollbar py-3 px-1" id="row-top-movies"></div>
+                    </div>
+                </section>
+
+                <!-- Upcoming Movies -->
+                <section>
+                    <div class="flex items-center justify-between mb-3 px-1 md:px-2">
+                        <h2 class="text-xl font-black text-[#F3F0E8] uppercase tracking-tight">Upcoming Movies</h2>
+                        <div class="flex gap-2">
+                            <button class="header-nav-btn" onclick="App.scrollRow('row-upcoming-movies', 'left')">
+                                <i class="fa-solid fa-chevron-left text-[10px]"></i>
+                            </button>
+                            <button class="header-nav-btn" onclick="App.scrollRow('row-upcoming-movies', 'right')">
+                                <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="scroll-fade-container">
+                        <div class="flex gap-3 md:gap-3.5 overflow-x-auto no-scrollbar py-3 px-1" id="row-upcoming-movies"></div>
+                    </div>
+                </section>
+            </div>
+
+            <!-- 3. VIEW: SERIES (Popular TV, Top Rated, Airing) ─────────────── -->
+            <div id="view-series" class="hidden space-y-10">
+                <!-- Popular TV -->
+                <section>
+                    <div class="flex items-center justify-between mb-3 px-1 md:px-2">
+                        <div class="flex items-center gap-4">
+                            <span class="w-2.5 h-2.5 rounded-full bg-[#DFFF5E]"></span>
+                            <h2 class="text-xl font-black text-[#F3F0E8] uppercase tracking-tight">Popular TV Shows</h2>
+                            <a class="see-all-link font-black text-xs text-[#DFFF5E]" href="#" data-see-all="tv">See All <i class="fa-solid fa-chevron-right text-[9px]"></i></a>
+                        </div>
+                        <div class="flex gap-2">
+                            <button class="header-nav-btn" onclick="App.scrollRow('row-tv', 'left')">
+                                <i class="fa-solid fa-chevron-left text-[10px]"></i>
+                            </button>
+                            <button class="header-nav-btn" onclick="App.scrollRow('row-tv', 'right')">
+                                <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="scroll-fade-container">
+                        <div class="flex gap-3 md:gap-3.5 overflow-x-auto no-scrollbar py-3 px-1" id="row-tv"></div>
+                    </div>
+                </section>
+
+                <!-- Top Rated TV -->
+                <section>
+                    <div class="flex items-center justify-between mb-3 px-1 md:px-2">
+                        <h2 class="text-xl font-black text-[#F3F0E8] uppercase tracking-tight">Top Rated TV</h2>
+                        <div class="flex gap-2">
+                            <button class="header-nav-btn" onclick="App.scrollRow('row-top-tv', 'left')">
+                                <i class="fa-solid fa-chevron-left text-[10px]"></i>
+                            </button>
+                            <button class="header-nav-btn" onclick="App.scrollRow('row-top-tv', 'right')">
+                                <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="scroll-fade-container">
+                        <div class="flex gap-3 md:gap-3.5 overflow-x-auto no-scrollbar py-3 px-1" id="row-top-tv"></div>
+                    </div>
+                </section>
+
+                <!-- Airing Today TV -->
+                <section>
+                    <div class="flex items-center justify-between mb-3 px-1 md:px-2">
+                        <h2 class="text-xl font-black text-[#F3F0E8] uppercase tracking-tight">Airing Today</h2>
+                        <div class="flex gap-2">
+                            <button class="header-nav-btn" onclick="App.scrollRow('row-airing-tv', 'left')">
+                                <i class="fa-solid fa-chevron-left text-[10px]"></i>
+                            </button>
+                            <button class="header-nav-btn" onclick="App.scrollRow('row-airing-tv', 'right')">
+                                <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="scroll-fade-container">
+                        <div class="flex gap-3 md:gap-3.5 overflow-x-auto no-scrollbar py-3 px-1" id="row-airing-tv"></div>
+                    </div>
+                </section>
+            </div>
+
+            <!-- 4. VIEW: WATCHLIST (User Library, Sync & Portability) ────────── -->
+            <div id="view-watchlist" class="hidden space-y-10">
+                <section>
+                    <div class="flex flex-col md:flex-row md:items-end justify-between mb-6 gap-4">
+                        <div>
+                            <h2 class="text-3xl font-black font-display tracking-tight text-[#F3F0E8] uppercase">My Watchlist</h2>
+                            <p class="text-xs font-bold text-[#C9C5BC] mt-1" id="watchlistCount">0 titles tracked</p>
+                        </div>
+                        <div class="flex flex-wrap gap-2" id="wlFilters">
+                            <button class="filter-pill active" data-wf="all">All</button>
+                            <button class="filter-pill" data-wf="movie">Movies</button>
+                            <button class="filter-pill" data-wf="tv">TV Shows</button>
+                            <button class="filter-pill" data-wf="anime">Anime</button>
+                        </div>
+                    </div>
+
+                    <div id="wlEmptyState"
+                        class="hidden py-16 text-center border-2 border-dashed border-[#2C2C35] rounded-[22px] bg-[#1F1F24]">
+                        <i class="fa-regular fa-film text-4xl text-[#8E8A82] mb-3 block"></i>
+                        <p class="text-[#F3F0E8] text-base font-black uppercase">Your watchlist is empty</p>
+                        <p class="text-[#8E8A82] text-xs font-bold mt-1">Add titles from Discover, Movies, or Series</p>
+                    </div>
+
+                    <div id="watchlistGrid"
+                        class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 md:gap-5 pb-6">
+                    </div>
+                </section>
+
+                <!-- Data Portability & Settings Slabs -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <!-- Data Portability -->
+                    <div class="p-6 bg-[#1F1F24] text-[#F3F0E8] rounded-[22px] border-2 border-[#2C2C35] space-y-4">
+                        <h3 class="text-lg font-black text-[#DFFF5E] uppercase tracking-tight">Data Portability</h3>
+                        <p class="text-xs font-bold text-[#C9C5BC]">Export or restore your library anytime</p>
+                        <div class="flex flex-col sm:flex-row gap-2 pt-2">
+                            <button id="btnExportJSON" class="flex-1 px-4 py-3 bg-[#141414] hover:bg-[#DFFF5E] hover:text-[#141414] text-[#F3F0E8] font-black text-xs rounded-[14px] border-2 border-[#2C2C35] transition-colors flex items-center justify-center gap-2">
+                                <i class="fa-solid fa-file-export text-xs"></i> Export JSON
+                            </button>
+                            <button id="btnExportCSV" class="flex-1 px-4 py-3 bg-[#141414] hover:bg-[#DFFF5E] hover:text-[#141414] text-[#F3F0E8] font-black text-xs rounded-[14px] border-2 border-[#2C2C35] transition-colors flex items-center justify-center gap-2">
+                                <i class="fa-solid fa-file-csv text-xs"></i> Export CSV
+                            </button>
+                            <button id="btnImportWatchlist" class="flex-1 px-4 py-3 bg-[#141414] hover:bg-[#DFFF5E] hover:text-[#141414] text-[#F3F0E8] font-black text-xs rounded-[14px] border-2 border-[#2C2C35] transition-colors flex items-center justify-center gap-2">
+                                <i class="fa-solid fa-file-import text-xs"></i> Import
+                            </button>
+                            <input type="file" id="importFileInput" accept=".json,.csv,.xml" class="hidden" />
+                        </div>
+                    </div>
+
+                    <!-- Account & Sync -->
+                    <div class="p-6 bg-[#1F1F24] text-[#F3F0E8] rounded-[22px] border-2 border-[#2C2C35] space-y-4">
+                        <h3 class="text-lg font-black text-[#FF6A2B] uppercase tracking-tight">Account & Sync</h3>
+                        <div class="flex items-center justify-between text-xs font-bold border-b border-[#2C2C35] pb-2">
+                            <span class="text-[#C9C5BC]">Account</span>
+                            <span id="dropdownEmail" class="text-[#F3F0E8]">GUEST</span>
+                        </div>
+                        <div class="flex items-center justify-between text-xs font-bold border-b border-[#2C2C35] pb-2">
+                            <span class="text-[#C9C5BC]">Last Synced</span>
+                            <span id="dropdownSyncTime" class="text-[#F3F0E8]">Never synced</span>
+                        </div>
+                        <div class="flex gap-2 pt-1">
+                            <button id="btnDropdownSync" class="flex-1 px-4 py-3 bg-[#FF6A2B] hover:bg-[#E05316] text-[#141414] font-black text-xs rounded-[14px] transition-colors">
+                                Sync Now
+                            </button>
+                            <button id="btnSignOut" class="flex-1 px-4 py-3 bg-[#141414] hover:bg-red-500 hover:text-[#141414] text-red-400 font-black text-xs rounded-[14px] border-2 border-[#2C2C35] transition-colors">
+                                Sign Out
+                            </button>
+                            <button id="btnInstallApp" class="px-4 py-3 bg-[#141414] hover:bg-[#DFFF5E] hover:text-[#141414] text-[#F3F0E8] font-black text-xs rounded-[14px] border-2 border-[#2C2C35] transition-colors">
+                                PWA
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 5. VIEW: AI RADAR (Interactive Concierge) ───────────────────── -->
+            <div id="view-ai" class="hidden space-y-6">
+                <section class="bg-[#1F1F24] text-[#F3F0E8] p-6 rounded-[26px] border-2 border-[#2C2C35]">
+                    <div class="flex justify-between items-center mb-6">
+                        <div>
+                            <h3 class="text-3xl font-black font-display tracking-tight text-[#DFFF5E]">Loopa AI Radar</h3>
+                            <p class="text-xs font-bold text-[#C9C5BC] mt-1">Smart concierge for movies, series & anime</p>
+                        </div>
+                        <button id="btnAiClearChat"
+                            class="w-10 h-10 rounded-full bg-[#141414] border-2 border-[#2C2C35] hover:border-[#DFFF5E] flex items-center justify-center text-[#F3F0E8] transition-colors">
+                            <i class="fa-solid fa-arrows-rotate text-xs"></i>
+                        </button>
+                    </div>
+
+                    <!-- Chat Log -->
+                    <div id="aiChatLog" class="w-full max-h-[420px] overflow-y-auto no-scrollbar flex flex-col gap-4 pb-4">
+                        <div class="flex flex-col gap-2 w-full">
+                            <div class="flex items-center gap-2">
+                                <div class="w-6 h-6 rounded-full bg-[#DFFF5E] text-[#141414] flex items-center justify-center text-[10px] font-black">
+                                    <i class="fa-solid fa-wand-magic-sparkles"></i>
+                                </div>
+                                <span class="text-xs font-black uppercase text-[#DFFF5E]">Loopa AI</span>
+                            </div>
+                            <div class="bg-[#141414] border-2 border-[#2C2C35] rounded-[18px] p-4 text-[#F3F0E8] text-xs font-bold leading-relaxed self-start max-w-2xl">
+                                Hello! What kind of movie, show, or anime are you in the mood for today?
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Mood Chips -->
+                    <div id="aiMoodChips" class="flex items-center gap-2 overflow-x-auto no-scrollbar py-3">
+                        <button class="ai-chip px-4 py-2.5 rounded-[14px] bg-[#141414] border-2 border-[#2C2C35] hover:border-[#DFFF5E] hover:bg-[#DFFF5E] hover:text-[#141414] text-xs font-bold whitespace-nowrap transition-all" data-prompt="Recommend mind-bending cosmic sci-fi movies like Interstellar and Arrival">
+                            🚀 Interstellar Sci-Fi
+                        </button>
+                        <button class="ai-chip px-4 py-2.5 rounded-[14px] bg-[#141414] border-2 border-[#2C2C35] hover:border-[#DFFF5E] hover:bg-[#DFFF5E] hover:text-[#141414] text-xs font-bold whitespace-nowrap transition-all" data-prompt="Suggest gritty, acclaimed 90s anime thrillers with legendary animation">
+                            ⚡ 90s Anime Thrillers
+                        </button>
+                        <button class="ai-chip px-4 py-2.5 rounded-[14px] bg-[#141414] border-2 border-[#2C2C35] hover:border-[#DFFF5E] hover:bg-[#DFFF5E] hover:text-[#141414] text-xs font-bold whitespace-nowrap transition-all" data-prompt="Fast-paced adrenaline action movies that clock in under 100 minutes">
+                            ⏱️ Action Under 100m
+                        </button>
+                        <button class="ai-chip px-4 py-2.5 rounded-[14px] bg-[#141414] border-2 border-[#2C2C35] hover:border-[#DFFF5E] hover:bg-[#DFFF5E] hover:text-[#141414] text-xs font-bold whitespace-nowrap transition-all" data-prompt="Clever psychological thrillers with shocking third-act plot twists">
+                            🧠 Mind-Bending Twists
+                        </button>
+                    </div>
+
+                    <!-- Input Row -->
+                    <div class="relative mt-2">
+                        <input type="text" id="aiChatInput" placeholder="e.g. 'I want a scary sci-fi movie like Alien'"
+                            class="w-full bg-[#141414] text-[#F3F0E8] border-2 border-[#2C2C35] rounded-[18px] py-3.5 pl-4 pr-14 text-xs font-bold outline-none placeholder-[#F3F0E8]/50">
+                        <button id="btnAiSend"
+                            class="absolute right-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-[12px] bg-[#DFFF5E] text-[#141414] flex items-center justify-center font-black hover:scale-105 transition-transform">
+                            <i class="fa-solid fa-arrow-up text-xs"></i>
+                        </button>
+                    </div>
+                </section>
+            </div>
+
+        </main>
     </div>
 
-    <!-- ── Detail Modal (Lumen Slab Drawer Style) ───────────────────────────── -->
+    <!-- ── Mobile Floating Tactile Slab Dock (Lumen OS Inspired) ────────────── -->
+    <nav id="slabNavDock" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 bg-[#1F1F24] border-2 border-[#141414] rounded-full px-3 py-1.5 flex items-center gap-1.5 md:hidden shadow-none select-none">
+        <button class="slab-nav-btn active flex items-center justify-center w-11 h-11 rounded-full text-sm font-black transition-all" data-nav="discover" title="Discover">
+            <i class="fa-solid fa-compass"></i>
+        </button>
+        <button class="slab-nav-btn flex items-center justify-center w-11 h-11 rounded-full text-sm font-black transition-all" data-nav="movies" title="Movies">
+            <i class="fa-solid fa-film"></i>
+        </button>
+        <button class="slab-nav-btn flex items-center justify-center w-11 h-11 rounded-full text-sm font-black transition-all" data-nav="series" title="Series">
+            <i class="fa-solid fa-tv"></i>
+        </button>
+        <button class="slab-nav-btn flex items-center justify-center w-11 h-11 rounded-full text-sm font-black transition-all" data-nav="watchlist" title="Watchlist">
+            <i class="fa-solid fa-bookmark"></i>
+        </button>
+        <button class="slab-nav-btn flex items-center justify-center w-11 h-11 rounded-full text-sm font-black transition-all" data-nav="ai" title="AI Radar">
+            <i class="fa-solid fa-wand-magic-sparkles"></i>
+        </button>
+    </nav>
+
+    <!-- ── Detail Modal (Lumen Slab Style) ─────────────────────────────────── -->
     <div id="detailModal"
-        class="fixed inset-0 z-50 opacity-0 pointer-events-none flex justify-center items-end sm:items-center px-0 sm:px-4 bg-[#141414]/80 transition-opacity duration-300">
+        class="fixed inset-0 z-50 opacity-0 pointer-events-none flex justify-center items-end sm:items-center px-0 sm:px-4 bg-[#141414]/85 transition-opacity duration-300">
         <div id="modalContent"
             class="relative w-full max-w-4xl max-h-[92vh] bg-[#141414] rounded-t-[30px] sm:rounded-[30px] flex flex-col overflow-hidden border-2 border-[#2C2C35] shadow-none">
 
-            <!-- Lumen Grab Bar (Mirrors the Lime slab pull bar) -->
+            <!-- Grab Bar -->
             <div class="w-full flex items-center justify-center pt-3 pb-1 sm:hidden">
                 <div class="w-12 h-1.5 bg-[#F3F0E8]/40 rounded-full"></div>
             </div>
 
-            <!-- Close button in Slab Style -->
+            <!-- Close button -->
             <button id="btnModalClose"
                 class="absolute top-4 right-4 w-9 h-9 bg-[#1F1F24] hover:bg-[#FF6A2B] hover:text-[#141414] border-2 border-[#2C2C35] rounded-full text-[#F3F0E8] flex items-center justify-center z-30 transition-all font-bold">
                 <i class="fa-solid fa-xmark text-sm"></i>
@@ -597,115 +546,106 @@
             <div id="modalBackdrop" class="relative w-full h-[260px] md:h-[300px] overflow-hidden flex-shrink-0">
                 <img id="modalBackdropImg" src="" alt=""
                      class="w-full h-full object-cover object-[center_20%] transition-opacity duration-500">
-                <!-- Multi-zone cinematic gradients -->
-                <div class="absolute inset-0 bg-gradient-to-t from-loopBase via-loopBase/60 to-transparent"></div>
-                <div class="absolute inset-0 bg-gradient-to-r from-loopBase/85 via-transparent to-transparent"></div>
+                <!-- Solid vignette layers -->
+                <div class="absolute inset-0 bg-gradient-to-t from-[#141414] via-[#141414]/70 to-transparent"></div>
+                <div class="absolute inset-0 bg-gradient-to-r from-[#141414]/90 via-transparent to-transparent"></div>
                 
                 <!-- Title & Tech Badges & Quick Action Header -->
                 <div id="modalBackdropTitle" class="absolute bottom-0 left-0 right-0 p-6 z-10 flex flex-col md:flex-row md:items-end md:justify-between gap-4">
                     <div class="flex-1 min-w-0">
-                        <div class="flex flex-wrap items-center gap-2 mb-2" id="modalTagsRow">
-                            <!-- Tags injected by JS -->
-                        </div>
-                        <h2 class="text-2xl md:text-3xl font-extrabold text-textPrimary leading-tight tracking-tight font-display" id="modalTitle">Loading…</h2>
+                        <div class="flex flex-wrap items-center gap-2 mb-2" id="modalTagsRow"></div>
+                        <h2 class="text-2xl md:text-3xl font-extrabold text-[#F3F0E8] leading-tight tracking-tight font-display" id="modalTitle">Loading…</h2>
                     </div>
 
-                    <!-- Quick Header Action Row (Directly Accessible) -->
+                    <!-- Quick Header Action Row -->
                     <div id="modalHeaderActions" class="flex items-center gap-2.5 shrink-0 flex-wrap">
                         <button id="watchlistBtn"
-                            class="btn-primary text-xs md:text-sm font-semibold px-4 py-2.5 rounded-full flex items-center justify-center gap-2 shadow-lg hover:shadow-glowCoral transition-all">
+                            class="bg-[#FF6A2B] text-[#141414] border-2 border-[#141414] text-xs md:text-sm font-black px-5 py-2.5 rounded-[18px] flex items-center justify-center gap-2 hover:bg-[#E05316] transition-all">
                             <i class="fa-solid fa-plus" id="watchlistBtnIcon"></i>
                             <span id="watchlistBtnText">Add to List</span>
                         </button>
-                        <div id="statusSelector" class="hidden flex items-center gap-1.5 bg-loopSurface/80 p-1 rounded-full border border-white/10 backdrop-blur-md">
-                            <button class="status-btn px-3 py-1.5 text-xs rounded-full font-medium transition-all" data-status="Watching">Watching</button>
-                            <button class="status-btn px-3 py-1.5 text-xs rounded-full font-medium transition-all" data-status="Watched">Watched</button>
+                        <div id="statusSelector" class="hidden flex items-center gap-1.5 bg-[#1F1F24] p-1 rounded-[16px] border-2 border-[#2C2C35]">
+                            <button class="status-btn px-3 py-1.5 text-xs rounded-[12px] font-bold transition-all" data-status="Watching">Watching</button>
+                            <button class="status-btn px-3 py-1.5 text-xs rounded-[12px] font-bold transition-all" data-status="Watched">Watched</button>
                         </div>
-                        <button id="btnDeleteWatchlist" class="hidden text-textMuted hover:text-red-400 transition-colors bg-white/5 hover:bg-red-500/15 border border-white/10 hover:border-red-500/30 rounded-full w-9 h-9 flex items-center justify-center text-xs" title="Remove from list">
+                        <button id="btnDeleteWatchlist" class="hidden text-[#8E8A82] hover:text-red-400 bg-[#1F1F24] border-2 border-[#2C2C35] rounded-[16px] w-9 h-9 flex items-center justify-center text-xs" title="Remove from list">
                             <i class="fa-solid fa-trash-can"></i>
                         </button>
                     </div>
                 </div>
             </div>
 
-            <!-- Scrollable Bento Body -->
+            <!-- Scrollable Body -->
             <div class="flex-1 overflow-y-auto no-scrollbar p-5 md:p-6 flex flex-col gap-5">
-
-                <!-- Repositioned Responsive Bento Grid -->
+                <!-- Bento Grid -->
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    
-                    <!-- Bento Box 1: Synopsis & Genre Tags (Span 2 cols) -->
-                    <div class="md:col-span-2 p-4 md:p-5 rounded-xl bg-loopSurface/60 border border-white/[0.06] backdrop-blur-md flex flex-col gap-3">
+                    <!-- Synopsis & Genre Tags -->
+                    <div class="md:col-span-2 p-5 rounded-[22px] bg-[#1F1F24] border-2 border-[#2C2C35] flex flex-col gap-3">
                         <div class="flex items-center justify-between">
                             <div class="flex items-center gap-2">
-                                <span class="section-accent"></span>
-                                <span class="text-[11px] font-bold tracking-wider uppercase text-loopAmber">Synopsis</span>
+                                <span class="w-2 h-2 rounded-full bg-[#FF6A2B]"></span>
+                                <span class="text-[11px] font-black tracking-wider uppercase text-[#FF6A2B]">Synopsis</span>
                             </div>
                             <div id="modalGenrePills" class="flex flex-wrap gap-1.5"></div>
                         </div>
-                        <p class="text-xs md:text-sm text-textSecondary leading-relaxed font-normal" id="modalSummary"></p>
+                        <p class="text-xs md:text-sm text-[#C9C5BC] leading-relaxed font-medium" id="modalSummary"></p>
                     </div>
 
-                    <!-- Bento Box 2: Experience Specs (Span 1 col) -->
-                    <div class="p-4 md:p-5 rounded-xl bg-loopSurface/60 border border-white/[0.06] backdrop-blur-md flex flex-col justify-between gap-3">
+                    <!-- Specs -->
+                    <div class="p-5 rounded-[22px] bg-[#1F1F24] border-2 border-[#2C2C35] flex flex-col justify-between gap-3">
                         <div class="flex items-center gap-2">
-                            <span class="section-accent"></span>
-                            <span class="text-[11px] font-bold tracking-wider uppercase text-textSecondary">Experience Specs</span>
+                            <span class="w-2 h-2 rounded-full bg-[#DFFF5E]"></span>
+                            <span class="text-[11px] font-black tracking-wider uppercase text-[#DFFF5E]">Specs</span>
                         </div>
                         <div class="grid grid-cols-3 gap-2 text-center pt-1">
-                            <div class="p-2.5 rounded-lg bg-loopBase/60 border border-white/5">
-                                <div class="text-[9px] text-textMuted font-medium uppercase tracking-wider">Video</div>
-                                <div class="text-xs font-bold text-textPrimary mt-1">4K UHD</div>
+                            <div class="p-2.5 rounded-[14px] bg-[#141414] border-2 border-[#2C2C35]">
+                                <div class="text-[9px] text-[#8E8A82] font-black uppercase tracking-wider">Video</div>
+                                <div class="text-xs font-black text-[#F3F0E8] mt-1">4K UHD</div>
                             </div>
-                            <div class="p-2.5 rounded-lg bg-loopBase/60 border border-white/5">
-                                <div class="text-[9px] text-textMuted font-medium uppercase tracking-wider">Audio</div>
-                                <div class="text-xs font-bold text-accentCyan mt-1">Atmos 5.1</div>
+                            <div class="p-2.5 rounded-[14px] bg-[#141414] border-2 border-[#2C2C35]">
+                                <div class="text-[9px] text-[#8E8A82] font-black uppercase tracking-wider">Audio</div>
+                                <div class="text-xs font-black text-[#7FD4FF] mt-1">DOLBY</div>
                             </div>
-                            <div class="p-2.5 rounded-lg bg-loopBase/60 border border-white/5">
-                                <div class="text-[9px] text-textMuted font-medium uppercase tracking-wider">Aspect</div>
-                                <div class="text-xs font-bold text-textPrimary mt-1">2.39:1</div>
+                            <div class="p-2.5 rounded-[14px] bg-[#141414] border-2 border-[#2C2C35]">
+                                <div class="text-[9px] text-[#8E8A82] font-black uppercase tracking-wider">Aspect</div>
+                                <div class="text-xs font-black text-[#F3F0E8] mt-1">2.39:1</div>
                             </div>
                         </div>
                     </div>
 
-                    <!-- Bento Box 3: Cast & Key Roles (Span 2 cols) -->
-                    <div id="modalCastTile" class="md:col-span-2 p-4 md:p-5 rounded-xl bg-loopSurface/60 border border-white/[0.06] backdrop-blur-md flex flex-col gap-3">
+                    <!-- Cast & Key Roles -->
+                    <div id="modalCastTile" class="md:col-span-2 p-5 rounded-[22px] bg-[#1F1F24] border-2 border-[#2C2C35] flex flex-col gap-3">
                         <div class="flex items-center justify-between">
                             <div class="flex items-center gap-2">
-                                <span class="section-accent"></span>
-                                <span class="text-[11px] font-bold tracking-wider uppercase text-textSecondary">Cast & Key Roles</span>
+                                <span class="w-2 h-2 rounded-full bg-[#C8B8FF]"></span>
+                                <span class="text-[11px] font-black tracking-wider uppercase text-[#C8B8FF]">Cast & Roles</span>
                             </div>
-                            <span class="text-[10px] text-textMuted font-medium" id="castCountLabel">Featured</span>
+                            <span class="text-[10px] text-[#8E8A82] font-bold" id="castCountLabel">Featured</span>
                         </div>
-                        <div id="modalCastRow" class="flex gap-3 overflow-x-auto no-scrollbar py-1">
-                            <!-- Cast avatars injected by JS -->
-                        </div>
+                        <div id="modalCastRow" class="flex gap-3 overflow-x-auto no-scrollbar py-1"></div>
                     </div>
 
-                    <!-- Bento Box 4: Your Rating & Personal Notes (Span 1 col, shown when item in list) -->
-                    <div id="progressSection" class="hidden p-4 md:p-5 rounded-xl bg-loopSurface/80 border border-white/[0.08] backdrop-blur-md flex flex-col gap-3.5 shadow-lg">
-                        <!-- Rating -->
+                    <!-- Rating & Personal Notes -->
+                    <div id="progressSection" class="hidden p-5 rounded-[22px] bg-[#1F1F24] border-2 border-[#2C2C35] flex flex-col gap-3.5">
                         <div class="flex items-center justify-between">
                             <div class="flex items-center gap-2">
-                                <i class="fa-solid fa-star text-loopAmber text-xs"></i>
-                                <span class="text-xs font-bold text-textPrimary">Your Rating</span>
+                                <i class="fa-solid fa-star text-[#FF6A2B] text-xs"></i>
+                                <span class="text-xs font-black text-[#F3F0E8]">Your Rating</span>
                             </div>
                             <div id="starRating"></div>
                         </div>
 
-                        <!-- Personal Notes -->
-                        <div class="flex flex-col gap-2 pt-2 border-t border-white/[0.06]" id="notesSection">
+                        <div class="flex flex-col gap-2 pt-2 border-t-2 border-[#2C2C35]" id="notesSection">
                             <div class="flex items-center justify-between">
-                                <span class="text-[10px] font-bold uppercase tracking-wider text-textMuted flex items-center gap-1.5">
-                                    <i class="fa-solid fa-pen-nib text-[10px] text-textSecondary"></i>
+                                <span class="text-[10px] font-bold uppercase tracking-wider text-[#8E8A82] flex items-center gap-1.5">
+                                    <i class="fa-solid fa-pen-nib text-[10px] text-[#C9C5BC]"></i>
                                     <span>Notes</span>
                                 </span>
-                                <button id="btnSaveNotes" type="button" class="btn-primary py-1 px-2.5 text-[10px] font-semibold flex items-center gap-1 rounded-md shadow-sm">
-                                    <i class="fa-solid fa-floppy-disk text-[9px]"></i>
-                                    <span>Save</span>
+                                <button id="btnSaveNotes" type="button" class="bg-[#FF6A2B] text-[#141414] font-black py-1 px-3 text-[10px] rounded-[10px]">
+                                    Save
                                 </button>
                             </div>
-                            <textarea id="personalNotesInput" class="w-full bg-loopBase/90 border border-white/10 rounded-lg p-2.5 text-xs text-textPrimary placeholder-textMuted focus:outline-none focus:border-loopAmber/50 transition-all resize-none font-medium leading-relaxed" placeholder="Add personal notes..." rows="2"></textarea>
+                            <textarea id="personalNotesInput" class="w-full bg-[#141414] border-2 border-[#2C2C35] rounded-[14px] p-2.5 text-xs text-[#F3F0E8] placeholder-[#8E8A82] outline-none font-bold" placeholder="Add personal notes..." rows="2"></textarea>
                         </div>
                     </div>
                 </div>
@@ -713,76 +653,95 @@
                 <!-- More Like This Recommendations -->
                 <section id="moreLikeThisSection" class="hidden pt-1">
                     <div class="flex items-center gap-2 mb-3">
-                        <span class="section-accent"></span>
-                        <h3 class="text-sm font-bold text-textPrimary">More Like This</h3>
+                        <span class="w-2 h-2 rounded-full bg-[#FF6A2B]"></span>
+                        <h3 class="text-sm font-black text-[#F3F0E8] uppercase tracking-tight">More Like This</h3>
                     </div>
-                    <div id="moreLikeThisRow" class="flex gap-3 overflow-x-auto no-scrollbar py-2">
-                        <!-- Injected by JS -->
-                    </div>
+                    <div id="moreLikeThisRow" class="flex gap-3 overflow-x-auto no-scrollbar py-2"></div>
                 </section>
-
             </div>
         </div>
     </div>
 
-    <!-- ── Toast ──────────────────────────────────────────────────────────────── -->
+    <!-- ── Tactile Auth Modal (Opened from Account Trigger) ─────────────────── -->
+    <div id="authModal" class="fixed inset-0 z-50 opacity-0 pointer-events-none flex items-center justify-center p-4 bg-[#141414]/90 transition-opacity duration-300">
+        <div class="relative w-full max-w-md bg-[#1F1F24] border-2 border-[#141414] rounded-[30px] p-7 shadow-none space-y-5">
+            <button id="btnAuthModalClose" class="absolute top-5 right-5 w-8 h-8 rounded-full bg-[#141414] border-2 border-[#2C2C35] text-[#F3F0E8] flex items-center justify-center font-bold hover:bg-[#FF6A2B] hover:text-[#141414] transition-colors">
+                <i class="fa-solid fa-xmark text-xs"></i>
+            </button>
+
+            <div>
+                <span class="px-3 py-1 bg-[#DFFF5E] text-[#141414] text-[10px] font-black rounded-[10px] uppercase">Loopa Cloud</span>
+                <h3 class="text-2xl font-black font-display tracking-tight text-[#F3F0E8] mt-2">Sign In or Create Account</h3>
+                <p class="text-xs font-bold text-[#C9C5BC] mt-0.5">Real-time sync between your web browser and Android app</p>
+            </div>
+
+            <div class="space-y-3 pt-2">
+                <div>
+                    <label class="block text-[10px] font-black uppercase tracking-wider text-[#C9C5BC] mb-1">Email</label>
+                    <input type="email" id="authEmail" placeholder="your@email.com"
+                        class="w-full bg-[#141414] text-[#F3F0E8] placeholder-[#8E8A82] border-2 border-[#2C2C35] rounded-[16px] py-3 px-4 text-xs font-bold outline-none focus:border-[#FF6A2B]">
+                </div>
+                <div>
+                    <label class="block text-[10px] font-black uppercase tracking-wider text-[#C9C5BC] mb-1">Password</label>
+                    <input type="password" id="authPassword" placeholder="••••••••"
+                        class="w-full bg-[#141414] text-[#F3F0E8] placeholder-[#8E8A82] border-2 border-[#2C2C35] rounded-[16px] py-3 px-4 text-xs font-bold outline-none focus:border-[#FF6A2B]">
+                </div>
+
+                <div class="flex items-center gap-2 pt-2">
+                    <button id="btnLogin" class="flex-1 bg-[#FF6A2B] hover:bg-[#E05316] text-[#141414] font-black py-3 rounded-[16px] text-xs transition-colors">
+                        Sign In
+                    </button>
+                    <button id="btnSignup" class="flex-1 bg-[#141414] hover:bg-[#DFFF5E] hover:text-[#141414] text-[#F3F0E8] border-2 border-[#2C2C35] font-black py-3 rounded-[16px] text-xs transition-colors">
+                        Create Account
+                    </button>
+                    <button id="btnGuest" class="px-4 py-3 bg-[#141414] text-[#C9C5BC] hover:text-[#F3F0E8] font-bold rounded-[16px] text-xs border-2 border-[#2C2C35] transition-colors">
+                        Guest
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── Toast ──────────────────────────────────────────────────────────── -->
     <div id="toast"
-        class="fixed top-20 left-1/2 -translate-x-1/2 px-5 py-3 rounded-full text-sm font-semibold transform -translate-y-10 opacity-0 z-[200] flex items-center gap-2 pointer-events-none shadow-lg border">
+        class="fixed top-20 left-1/2 -translate-x-1/2 px-5 py-3 rounded-[18px] text-xs font-black uppercase tracking-wider bg-[#F3F0E8] text-[#141414] border-2 border-[#141414] transform -translate-y-10 opacity-0 z-[200] flex items-center gap-2 pointer-events-none shadow-none transition-all">
         <span id="toastMsg"></span>
     </div>
 
-
-    <!-- ── iOS Safari Install Instructions Modal ─────────────────────────────── -->
-    <div id="iosInstallModal" class="fixed inset-0 z-[130] opacity-0 pointer-events-none flex justify-center items-end sm:items-center px-4 pb-6 sm:pb-0 bg-loopBase/85 backdrop-blur-md transition-opacity duration-300">
-        <div class="relative w-full max-w-sm frosted-glass rounded-2xl p-6 border border-white/15 shadow-2xl text-center space-y-4">
-            <div class="w-12 h-12 mx-auto rounded-xl bg-loopBase border border-loopAmber/30 flex items-center justify-center shadow-lg">
+    <!-- ── iOS Safari Install Instructions Modal ─────────────────────────── -->
+    <div id="iosInstallModal" class="fixed inset-0 z-[130] opacity-0 pointer-events-none flex justify-center items-end sm:items-center px-4 pb-6 sm:pb-0 bg-[#141414]/90 transition-opacity duration-300">
+        <div class="relative w-full max-w-sm bg-[#1F1F24] rounded-[26px] p-6 border-2 border-[#2C2C35] text-center space-y-4">
+            <div class="w-12 h-12 mx-auto rounded-[16px] bg-[#141414] border-2 border-[#FF6A2B] flex items-center justify-center">
                 <img src="assets/favicon.svg" alt="Loopa" class="w-7 h-7">
             </div>
             <div>
-                <h3 class="text-base font-bold text-textPrimary">Install Loopa on iOS</h3>
-                <p class="text-xs text-textSecondary mt-1">Install to your home screen for the full app experience</p>
+                <h3 class="text-base font-black text-[#F3F0E8]">Install Loopa on iOS</h3>
+                <p class="text-xs text-[#C9C5BC] mt-1">Add to your home screen for full app experience</p>
             </div>
-            <div class="bg-loopRaised/60 rounded-xl p-4 text-left space-y-3 text-xs border border-white/5">
-                <div class="flex items-start gap-3">
-                    <span class="w-5 h-5 rounded-full bg-loopAmber/20 text-loopAmber font-bold flex items-center justify-center shrink-0 text-[11px]">1</span>
-                    <span class="text-textPrimary">Tap the <strong>Share</strong> icon <i class="fa-solid fa-arrow-up-from-bracket text-loopAmber mx-1"></i> in Safari's bottom toolbar</span>
-                </div>
-                <div class="flex items-start gap-3">
-                    <span class="w-5 h-5 rounded-full bg-loopAmber/20 text-loopAmber font-bold flex items-center justify-center shrink-0 text-[11px]">2</span>
-                    <span class="text-textPrimary">Scroll down and tap <strong>Add to Home Screen</strong> <i class="fa-regular fa-square-plus text-loopAmber mx-1"></i></span>
-                </div>
-                <div class="flex items-start gap-3">
-                    <span class="w-5 h-5 rounded-full bg-loopAmber/20 text-loopAmber font-bold flex items-center justify-center shrink-0 text-[11px]">3</span>
-                    <span class="text-textPrimary">Tap <strong>Add</strong> in the top-right corner</span>
-                </div>
-            </div>
-            <button id="btnCloseIosInstall" class="btn-primary w-full py-2.5 text-xs font-bold rounded-full">
+            <button id="btnCloseIosInstall" class="bg-[#FF6A2B] text-[#141414] font-black w-full py-2.5 text-xs rounded-[16px]">
                 Got it
             </button>
         </div>
     </div>
 
     <!-- PJAX Overlay Container -->
-    <div id="staticPageOverlay" class="fixed inset-0 z-[200] bg-loopBase overflow-y-auto hidden opacity-0 transition-opacity duration-300"></div>
+    <div id="staticPageOverlay" class="fixed inset-0 z-[200] bg-[#141414] overflow-y-auto hidden opacity-0 transition-opacity duration-300"></div>
 
-    <script src="js/config.js?v=25" defer></script>
-    <script src="js/storage.js?v=25" defer></script>
-    <script src="js/api.js?v=25" defer></script>
-    <script src="js/supabase.js?v=25" defer></script>
-    <script src="js/portability.js?v=25" defer></script>
-    <script src="js/search-engine.js?v=25" defer></script>
-    <script src="js/drawers.js?v=25" defer></script>
-    <script src="js/ui.js?v=25" defer></script>
-    <script src="js/app.js?v=25" defer></script>
-
+    <script src="js/config.js?v=26" defer></script>
+    <script src="js/storage.js?v=26" defer></script>
+    <script src="js/api.js?v=26" defer></script>
+    <script src="js/supabase.js?v=26" defer></script>
+    <script src="js/portability.js?v=26" defer></script>
+    <script src="js/search-engine.js?v=26" defer></script>
+    <script src="js/drawers.js?v=26" defer></script>
+    <script src="js/ui.js?v=26" defer></script>
+    <script src="js/app.js?v=26" defer></script>
 
     <!-- Service Worker Registration -->
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
-                navigator.serviceWorker.register('sw.js?v=24').then(registration => {
-                    console.log('ServiceWorker registration successful with scope: ', registration.scope);
-                }, err => {
+                navigator.serviceWorker.register('sw.js?v=24').catch(err => {
                     console.log('ServiceWorker registration failed: ', err);
                 });
             });

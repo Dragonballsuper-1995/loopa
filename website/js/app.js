@@ -37,52 +37,33 @@ const App = {
     async init() {
         // Start live clock and date tickers
         this._startClockTicker();
-        this._bindLockScreen();
 
         const session = await SBAuth.getSession();
         if (session?.user) {
             this.s.user = session.user;
-            this._boot();
+            this.s.isGuest = false;
         } else {
-            const lock = document.getElementById('lockScreen');
-            if (lock) lock.classList.remove('unlocked');
+            this.s.isGuest = true;
+            this.s.user = { id: 'guest', email: 'guest@loopa' };
         }
+        await this._boot();
 
         SBAuth.onAuthStateChange((event, session) => {
             if (event === 'SIGNED_IN' && session?.user && !this.s.user) {
                 this.s.user = session.user;
+                this.s.isGuest = false;
                 this._boot();
             }
             if (event === 'SIGNED_OUT') {
-                this.s.user = null;
-                const appContainer = document.getElementById('appContainer');
-                if (appContainer) appContainer.classList.add('opacity-0');
-                const lock = document.getElementById('lockScreen');
-                if (lock) lock.classList.remove('unlocked');
+                this.s.user = { id: 'guest', email: 'guest@loopa' };
+                this.s.isGuest = true;
+                const uH = document.getElementById('userHandle');
+                if (uH) uH.textContent = 'GUEST';
             }
         });
 
         this._bindAll();
         PWAInstaller.init();
-    },
-
-    _bindLockScreen() {
-        const pullSlab = document.getElementById('lockPullSlab');
-        const authForm = document.getElementById('lockAuthForm');
-        const pushPrompt = document.getElementById('lockPushPrompt');
-        if (pullSlab && authForm) {
-            pullSlab.addEventListener('click', (e) => {
-                if (e.target.closest('input') || e.target.closest('button')) return;
-                authForm.classList.toggle('hidden');
-                if (!authForm.classList.contains('hidden')) {
-                    if (pushPrompt) pushPrompt.classList.add('hidden');
-                    const emailInput = document.getElementById('authEmail');
-                    if (emailInput) emailInput.focus();
-                } else {
-                    if (pushPrompt) pushPrompt.classList.remove('hidden');
-                }
-            });
-        }
     },
 
     _startClockTicker() {
@@ -113,13 +94,8 @@ const App = {
     },
 
     async _boot() {
-        const lock = document.getElementById('lockScreen');
-        if (lock) lock.classList.add('unlocked');
-        const appContainer = document.getElementById('appContainer');
-        if (appContainer) appContainer.classList.remove('opacity-0');
-
-        if (window.DrawersManager) {
-            window.DrawersManager.init();
+        if (window.SlabNavManager) {
+            window.SlabNavManager.init();
         }
         
         const email = this.s.user?.email || 'GUEST';
@@ -127,7 +103,7 @@ const App = {
         const uH = document.getElementById('userHandle');
         if(uH) uH.textContent = handle;
         const dropdownEmail = document.getElementById('dropdownEmail');
-        if(dropdownEmail) dropdownEmail.textContent = this.s.user?.email || 'GUEST PROTOCOL';
+        if(dropdownEmail) dropdownEmail.textContent = this.s.user?.email || 'GUEST';
         this._updateSyncTime();
         
         if (!this.s.isGuest && this.s.user?.id) {
@@ -159,7 +135,7 @@ const App = {
             );
         }
         
-        const savedView = sessionStorage.getItem('loopa_last_view') || 'search';
+        const savedView = sessionStorage.getItem('loopa_last_view') || 'discover';
         this.navigateTo(savedView);
     },
 
@@ -584,11 +560,12 @@ const App = {
 
     // ── Auth ──────────────────────────────────────────────────────────────────
     async _login() {
-        const email = document.getElementById('authEmail').value.trim();
-        const password = document.getElementById('authPassword').value;
+        const email = document.getElementById('authEmail')?.value.trim();
+        const password = document.getElementById('authPassword')?.value;
         if (!email || !password) return UI.toast('MISSING CREDENTIALS', 'error');
         try {
             this.s.user = await SBAuth.signIn(email, password);
+            if (window.SlabNavManager) window.SlabNavManager.closeAuthModal();
             this._boot();
             UI.toast('ACCESS GRANTED');
         } catch (err) {
@@ -597,11 +574,12 @@ const App = {
     },
 
     async _signup() {
-        const email = document.getElementById('authEmail').value.trim();
-        const password = document.getElementById('authPassword').value;
+        const email = document.getElementById('authEmail')?.value.trim();
+        const password = document.getElementById('authPassword')?.value;
         if (!email || password.length < 6) return UI.toast('INVALID CREDENTIALS', 'error');
         try {
             await SBAuth.signUp(email, password);
+            if (window.SlabNavManager) window.SlabNavManager.closeAuthModal();
             UI.toast('VERIFY EMAIL TO ACTIVATE');
         } catch (err) {
             UI.toast(err.message, 'error');
@@ -611,6 +589,7 @@ const App = {
     _enterGuest() {
         this.s.isGuest = true;
         this.s.user = { id: 'guest', email: 'guest@loopa' };
+        if (window.SlabNavManager) window.SlabNavManager.closeAuthModal();
         this._boot();
         UI.toast('GUEST PROTOCOL ACTIVE');
     },
@@ -620,37 +599,30 @@ const App = {
         location.reload();
     },
 
-    // ── Navigation (Lumen Drawer Mapping) ────────────────────────────────────
+    // ── Navigation (Tactile Slab Navigation) ─────────────────────────────────
     navigateTo(view, fromSearchInput = false) {
+        if (!view || view === 'search' || view === 'watch') view = 'discover';
         sessionStorage.setItem('loopa_last_view', view);
         this.s.view = view;
 
-        if (window.DrawersManager) {
-            if (view === 'watchlist') {
-                window.DrawersManager.openDrawer('system');
-                this._loadTerminal();
-            } else if (view === 'ai') {
-                window.DrawersManager.openDrawer('discover');
-                if (!this.s.aiLoaded) this._loadAI();
-            } else if (view === 'series') {
-                window.DrawersManager.openDrawer('series');
-            } else {
-                window.DrawersManager.openDrawer('watch');
-            }
+        if (window.SlabNavManager) {
+            window.SlabNavManager.switchView(view);
         }
 
-        if (view === 'search' || view === 'watch') {
+        if (view === 'watchlist') {
+            this._loadTerminal();
+        } else if (view === 'ai') {
+            if (!this.s.aiLoaded) this._loadAI();
+        } else {
             if (!fromSearchInput) {
                 const searchInput = document.getElementById('searchInput');
-                if (searchInput) {
-                    searchInput.value = '';
-                }
+                if (searchInput) searchInput.value = '';
                 const browseContent = document.getElementById('radar-browse-content');
                 const resultsContainer = document.getElementById('search-results-container');
                 if (browseContent) browseContent.classList.remove('hidden');
                 if (resultsContainer) resultsContainer.classList.add('hidden');
-                this._loadDashboard();
             }
+            this._loadDashboard();
         }
     },
 

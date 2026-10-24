@@ -1,92 +1,122 @@
 /**
- * Lumen OS 2 — Accordion Drawers Engine for Loopa
- * Manages the 4 physical stacked colored drawers (Watch, Series, Discover, System)
- * with spring physics and zero fake shadows/blur.
+ * Lumen OS 2 Inspired — Responsive Slab Navigation Manager
+ * Handles view transitions between Discover, Movies, Series, Watchlist, and AI Radar
+ * across the desktop Left Slab Rail and mobile Bottom Slab Capsule Dock.
  */
 
-const DrawersManager = {
-    drawers: ['watch', 'series', 'discover', 'system'],
-    activeDrawer: 'watch',
-    isTransitioning: false,
+const SlabNavManager = {
+    views: ['discover', 'movies', 'series', 'watchlist', 'ai'],
+    activeView: 'discover',
 
     init() {
-        this._bindDrawerTabs();
-        this._updateDrawerHeights();
-        window.addEventListener('resize', () => this._updateDrawerHeights());
+        this._bindNavButtons();
+        this._bindAuthModal();
 
-        // Connect user dropdown trigger directly to the System drawer
+        // Connect user dropdown trigger to watchlist or auth modal
         const userTrigger = document.getElementById('userDropdownTrigger');
         if (userTrigger) {
             userTrigger.addEventListener('click', (e) => {
                 e.preventDefault();
                 e.stopPropagation();
-                this.openDrawer('system');
+                if (typeof App !== 'undefined' && App.s.user) {
+                    this.switchView('watchlist');
+                } else {
+                    this.openAuthModal();
+                }
             });
         }
     },
 
-    _bindDrawerTabs() {
-        document.querySelectorAll('[data-drawer-trigger]').forEach(tab => {
-            tab.addEventListener('click', (e) => {
-                e.stopPropagation();
-                const drawerName = tab.dataset.drawerTrigger;
-                if (drawerName && drawerName !== this.activeDrawer) {
-                    this.openDrawer(drawerName);
+    _bindNavButtons() {
+        document.querySelectorAll('[data-nav]').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                e.preventDefault();
+                const view = btn.dataset.nav;
+                if (view && typeof App !== 'undefined') {
+                    App.navigateTo(view);
                 }
             });
         });
     },
 
-    openDrawer(name) {
-        if (!this.drawers.includes(name) || this.activeDrawer === name) return;
-        this.activeDrawer = name;
-        this._updateDrawerHeights();
-
-        // Update live expanded/collapsed classes
-        document.querySelectorAll('.slab-drawer').forEach(el => {
-            const dName = el.dataset.drawer;
-            if (dName === name) {
-                el.classList.add('is-expanded');
-                el.classList.remove('is-collapsed');
-                // Smooth scroll into visible range
-                setTimeout(() => {
-                    const top = el.getBoundingClientRect().top + window.pageYOffset - 80;
-                    window.scrollTo({ top, behavior: 'smooth' });
-                }, 100);
-            } else {
-                el.classList.remove('is-expanded');
-                el.classList.add('is-collapsed');
-            }
-        });
+    _bindAuthModal() {
+        const modal = document.getElementById('authModal');
+        const closeBtn = document.getElementById('btnAuthModalClose');
+        if (closeBtn && modal) {
+            closeBtn.addEventListener('click', () => this.closeAuthModal());
+        }
+        if (modal) {
+            modal.addEventListener('click', (e) => {
+                if (e.target === modal) this.closeAuthModal();
+            });
+        }
     },
 
-    _updateDrawerHeights() {
-        const collapsedHeight = 64; // Tab height in px
-        
-        document.querySelectorAll('.slab-drawer').forEach(el => {
-            const name = el.dataset.drawer;
-            const content = el.querySelector('.drawer-content');
-            if (name === this.activeDrawer) {
-                el.style.maxHeight = '12000px';
-                if (content) {
-                    content.style.opacity = '1';
-                    content.style.pointerEvents = 'auto';
-                    content.style.display = 'block';
-                }
+    openAuthModal() {
+        const modal = document.getElementById('authModal');
+        if (modal) {
+            modal.classList.remove('opacity-0', 'pointer-events-none');
+            const emailInput = document.getElementById('authEmail');
+            if (emailInput) emailInput.focus();
+        }
+    },
+
+    closeAuthModal() {
+        const modal = document.getElementById('authModal');
+        if (modal) {
+            modal.classList.add('opacity-0', 'pointer-events-none');
+        }
+    },
+
+    switchView(viewName) {
+        if (!this.views.includes(viewName)) viewName = 'discover';
+        this.activeView = viewName;
+
+        // Update active class on all nav buttons (both desktop rail & mobile dock)
+        document.querySelectorAll('[data-nav]').forEach(btn => {
+            if (btn.dataset.nav === viewName) {
+                btn.classList.add('active');
             } else {
-                el.style.maxHeight = `${collapsedHeight}px`;
-                if (content) {
-                    content.style.opacity = '0';
-                    content.style.pointerEvents = 'none';
-                    setTimeout(() => {
-                        if (name !== this.activeDrawer) {
-                            content.style.display = 'none';
-                        }
-                    }, 250);
+                btn.classList.remove('active');
+            }
+        });
+
+        // Toggle view containers
+        this.views.forEach(v => {
+            const el = document.getElementById(`view-${v}`);
+            if (el) {
+                if (v === viewName) {
+                    el.classList.remove('hidden');
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                } else {
+                    el.classList.add('hidden');
                 }
             }
         });
+
+        // Ensure browse content wrapper is visible when search query is empty
+        const searchInput = document.getElementById('searchInput');
+        const searchContainer = document.getElementById('search-results-container');
+        const browseContent = document.getElementById('radar-browse-content');
+        if (!searchInput || searchInput.value.trim() === '') {
+            if (searchContainer) searchContainer.classList.add('hidden');
+            if (browseContent) browseContent.classList.remove('hidden');
+        }
     }
 };
 
-window.DrawersManager = DrawersManager;
+window.SlabNavManager = SlabNavManager;
+
+// Backward compatibility alias for any existing references
+window.DrawersManager = {
+    openDrawer(name) {
+        if (name === 'watch') SlabNavManager.switchView('discover');
+        else if (name === 'series') SlabNavManager.switchView('series');
+        else if (name === 'discover') SlabNavManager.switchView('ai');
+        else if (name === 'system') SlabNavManager.switchView('watchlist');
+        else SlabNavManager.switchView('discover');
+    },
+    init() {
+        SlabNavManager.init();
+    }
+};
