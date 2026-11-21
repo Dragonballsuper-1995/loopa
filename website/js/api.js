@@ -157,86 +157,86 @@ const API = {
 
         const mediaType = forceType === 'movie' ? 'movie'
             : forceType === 'anime' ? 'anime'
-            : isAnime ? 'anime'
-            : forceType === 'tv' ? 'tv'
-            : (item.media_type === 'movie' ? 'movie'
-            :  item.media_type === 'tv'    ? 'tv'
-            :  item.first_air_date         ? 'tv'
-            :  item.release_date           ? 'movie'
-            :  item.name                   ? 'tv' : 'movie');
+                : isAnime ? 'anime'
+                    : forceType === 'tv' ? 'tv'
+                        : (item.media_type === 'movie' ? 'movie'
+                            : item.media_type === 'tv' ? 'tv'
+                                : item.first_air_date ? 'tv'
+                                    : item.release_date ? 'movie'
+                                        : item.name ? 'tv' : 'movie');
 
         return {
-            id:           item.id,
-            provider:     'tmdb',
+            id: item.id,
+            provider: 'tmdb',
             mediaType,
-            title:        item.title || item.name || 'Unknown',
-            posterUrl:    item.poster_path   ? `${CONFIG.TMDB_IMG_500}${item.poster_path}`   : null,
-            backdropUrl:  item.backdrop_path ? `${CONFIG.TMDB_IMG_ORIG}${item.backdrop_path}` : null,
-            year:         (item.release_date || item.first_air_date || '').substring(0, 4),
-            score:        item.vote_average  ? +item.vote_average.toFixed(1) : null,
-            synopsis:     item.overview || 'No synopsis available.',
-            genres:       (item.genres || []).map(g => g.name),
+            title: item.title || item.name || 'Unknown',
+            posterUrl: item.poster_path ? `${CONFIG.TMDB_IMG_500}${item.poster_path}` : null,
+            backdropUrl: item.backdrop_path ? `${CONFIG.TMDB_IMG_ORIG}${item.backdrop_path}` : null,
+            year: (item.release_date || item.first_air_date || '').substring(0, 4),
+            score: item.vote_average ? +item.vote_average.toFixed(1) : null,
+            synopsis: item.overview || 'No synopsis available.',
+            genres: (item.genres || []).map(g => g.name),
             totalEpisodes: item.number_of_episodes || 0,
-            totalSeasons:  item.number_of_seasons  || 0,
-            status:        item.status || (mediaType === 'movie' ? 'Released' : 'Airing'),
-            tagline:       item.tagline || null,
-            runtime:       item.runtime ? `${item.runtime} min` : null,
+            totalSeasons: item.number_of_seasons || 0,
+            status: item.status || (mediaType === 'movie' ? 'Released' : 'Airing'),
+            tagline: item.tagline || null,
+            runtime: item.runtime ? `${item.runtime} min` : null,
         };
     },
 
     _normKitsu(item) {
         const attr = item.attributes || {};
         return {
-            id:           item.id,
-            provider:     'kitsu',
-            mediaType:    'anime',
-            title:        attr.canonicalTitle || attr.titles?.en || attr.titles?.en_jp || 'Unknown',
-            posterUrl:    attr.posterImage?.large || attr.posterImage?.original || attr.posterImage?.small || null,
-            backdropUrl:  attr.coverImage?.large || attr.coverImage?.original || null,
-            year:         attr.startDate ? attr.startDate.substring(0, 4) : '',
-            score:        attr.averageRating ? +(parseFloat(attr.averageRating) / 10).toFixed(1) : null,
-            synopsis:     attr.synopsis || 'No synopsis available.',
-            genres:       ['Anime'],
+            id: item.id,
+            provider: 'kitsu',
+            mediaType: 'anime',
+            title: attr.canonicalTitle || attr.titles?.en || attr.titles?.en_jp || 'Unknown',
+            posterUrl: attr.posterImage?.large || attr.posterImage?.original || attr.posterImage?.small || null,
+            backdropUrl: attr.coverImage?.large || attr.coverImage?.original || null,
+            year: attr.startDate ? attr.startDate.substring(0, 4) : '',
+            score: attr.averageRating ? +(parseFloat(attr.averageRating) / 10).toFixed(1) : null,
+            synopsis: attr.synopsis || 'No synopsis available.',
+            genres: ['Anime'],
             totalEpisodes: attr.episodeCount || 0,
-            totalSeasons:  1,
-            status:        attr.status === 'current' ? 'Airing' : attr.status === 'finished' ? 'Finished' : 'Unknown',
+            totalSeasons: 1,
+            status: attr.status === 'current' ? 'Airing' : attr.status === 'finished' ? 'Finished' : 'Unknown',
         };
     },
 
     _normJikan(anime) {
         return {
-            id:           anime.mal_id,
-            provider:     'jikan',
-            mediaType:    'anime',
-            title:        anime.title_english || anime.title || 'Unknown',
-            posterUrl:    anime.images?.jpg?.large_image_url || anime.images?.jpg?.image_url || null,
-            backdropUrl:  null,
-            year:         anime.year ? String(anime.year) : (anime.aired?.from || '').substring(0, 4),
-            score:        anime.score ? +anime.score.toFixed(1) : null,
-            synopsis:     anime.synopsis || 'No synopsis available.',
-            genres:       (anime.genres || []).map(g => g.name),
+            id: anime.mal_id,
+            provider: 'jikan',
+            mediaType: 'anime',
+            title: anime.title_english || anime.title || 'Unknown',
+            posterUrl: anime.images?.jpg?.large_image_url || anime.images?.jpg?.image_url || null,
+            backdropUrl: null,
+            year: anime.year ? String(anime.year) : (anime.aired?.from || '').substring(0, 4),
+            score: anime.score ? +anime.score.toFixed(1) : null,
+            synopsis: anime.synopsis || 'No synopsis available.',
+            genres: (anime.genres || []).map(g => g.name),
             totalEpisodes: anime.episodes || 0,
-            totalSeasons:  1,
-            status:        anime.status || 'Unknown',
+            totalSeasons: 1,
+            status: anime.status || 'Unknown',
         };
     },
 
     _normAniList(anime) {
         const currentEps = anime.episodes || (anime.nextAiringEpisode ? anime.nextAiringEpisode.episode - 1 : 0);
         return {
-            id:           anime.id,
-            provider:     'anilist',
-            mediaType:    'anime',
-            title:        anime.title?.english || anime.title?.romaji || anime.title?.userPreferred || 'Unknown',
-            posterUrl:    anime.coverImage?.extraLarge || anime.coverImage?.large || null,
-            backdropUrl:  anime.bannerImage || null,
-            year:         anime.startDate?.year ? String(anime.startDate.year) : '',
-            score:        anime.meanScore ? +(anime.meanScore / 10).toFixed(1) : null,
-            synopsis:     (anime.description || 'No synopsis available.').replace(/<[^>]*>?/gm, ''),
-            genres:       anime.genres || [],
+            id: anime.id,
+            provider: 'anilist',
+            mediaType: 'anime',
+            title: anime.title?.english || anime.title?.romaji || anime.title?.userPreferred || 'Unknown',
+            posterUrl: anime.coverImage?.extraLarge || anime.coverImage?.large || null,
+            backdropUrl: anime.bannerImage || null,
+            year: anime.startDate?.year ? String(anime.startDate.year) : '',
+            score: anime.meanScore ? +(anime.meanScore / 10).toFixed(1) : null,
+            synopsis: (anime.description || 'No synopsis available.').replace(/<[^>]*>?/gm, ''),
+            genres: anime.genres || [],
             totalEpisodes: currentEps,
-            totalSeasons:  1,
-            status:        anime.status === 'RELEASING' ? 'Airing' : (anime.status || 'Finished'),
+            totalSeasons: 1,
+            status: anime.status === 'RELEASING' ? 'Airing' : (anime.status || 'Finished'),
         };
     },
 
@@ -255,16 +255,6 @@ const API = {
     async fetchTrendingByRegion(region = 'IN') {
         const d = await this._tmdb('/movie/popular', { region });
         return (d.results || []).filter(i => i.poster_path).slice(0, 20).map(i => this._normTMDB(i, 'movie'));
-    },
-
-    async fetchTrendingMovies() {
-        const d = await this._tmdb('/trending/movie/week');
-        return (d.results || []).filter(i => i.poster_path).slice(0, 20).map(i => this._normTMDB(i, 'movie'));
-    },
-
-    async fetchTrendingTV() {
-        const d = await this._tmdb('/trending/tv/week');
-        return (d.results || []).filter(i => i.poster_path).slice(0, 20).map(i => this._normTMDB(i, 'tv'));
     },
 
     async fetchPopularMovies() {
@@ -303,6 +293,31 @@ const API = {
             .map(i => this._normTMDB(i, 'tv'));
     },
 
+    async fetchTopAnime() {
+        try {
+            const gql = `
+            query {
+              Page(page: 1, perPage: 20) {
+                media(type: ANIME, sort: SCORE_DESC, isAdult: false) {
+                  id title { english romaji userPreferred } coverImage { extraLarge large } bannerImage startDate { year } meanScore description genres episodes status
+                }
+              }
+            }
+            `;
+            const data = await this._anilist(gql);
+            const list = data?.Page?.media || [];
+            if (list.length > 0) return list.map(a => this._normAniList(a));
+        } catch (e) {
+            console.warn('[Top Anime] AniList failed:', e.message);
+        }
+
+        try {
+            const d = await this._jikan('/top/anime', { limit: 20 });
+            return (d.data || []).filter(a => a.images?.jpg?.large_image_url).slice(0, 20)
+                .map(a => this._normJikan(a));
+        } catch { return []; }
+    },
+
     async fetchTrendingAnime() {
         try {
             const gql = `
@@ -322,7 +337,7 @@ const API = {
         }
 
         try {
-            const d = await this._jikan('/top/anime', { filter: 'airing', limit: 20 });
+            const d = await this._jikan('/seasons/now', { limit: 20 });
             return (d.data || []).filter(a => a.images?.jpg?.large_image_url).slice(0, 20)
                 .map(a => this._normJikan(a));
         } catch { return []; }
@@ -348,31 +363,6 @@ const API = {
 
         try {
             const d = await this._jikan('/top/anime', { filter: 'bypopularity', limit: 20 });
-            return (d.data || []).filter(a => a.images?.jpg?.large_image_url).slice(0, 20)
-                .map(a => this._normJikan(a));
-        } catch { return []; }
-    },
-
-    async fetchTopAnime() {
-        try {
-            const gql = `
-            query {
-              Page(page: 1, perPage: 20) {
-                media(type: ANIME, sort: SCORE_DESC, isAdult: false) {
-                  id title { english romaji userPreferred } coverImage { extraLarge large } bannerImage startDate { year } meanScore description genres episodes status
-                }
-              }
-            }
-            `;
-            const data = await this._anilist(gql);
-            const list = data?.Page?.media || [];
-            if (list.length > 0) return list.map(a => this._normAniList(a));
-        } catch (e) {
-            console.warn('[Top Anime] AniList failed:', e.message);
-        }
-
-        try {
-            const d = await this._jikan('/top/anime', { limit: 20 });
             return (d.data || []).filter(a => a.images?.jpg?.large_image_url).slice(0, 20)
                 .map(a => this._normJikan(a));
         } catch { return []; }
@@ -471,8 +461,8 @@ const API = {
             const d = await this._tmdb('/search/tv', { query });
             return (d.results || [])
                 .filter(i => i.poster_path && (
-                    (i.genre_ids && i.genre_ids.includes(16)) || 
-                    (i.origin_country && i.origin_country.includes('JP')) || 
+                    (i.genre_ids && i.genre_ids.includes(16)) ||
+                    (i.origin_country && i.origin_country.includes('JP')) ||
                     i.original_language === 'ja'
                 ))
                 .slice(0, 12)
@@ -543,7 +533,7 @@ const API = {
                 try {
                     const obj = JSON.parse(text);
                     parsed = Array.isArray(obj) ? obj : (obj.recommendations || []);
-                } catch {}
+                } catch { }
 
                 if (parsed.length > 0) {
                     const enriched = await Promise.all(
@@ -593,7 +583,7 @@ const API = {
                                     const norm = this._normTMDB(tmdbRes.results[0], tmdbRes.results[0].media_type || 'movie');
                                     return { ...norm, isAiMatch: true, aiReason: item.reason || `Matches "${cleanQ}"` };
                                 }
-                            } catch {}
+                            } catch { }
                             return null;
                         })
                     );
@@ -617,7 +607,7 @@ const API = {
         ]);
         return [
             ...(movies.status === 'fulfilled' ? movies.value : []),
-            ...(tv.status    === 'fulfilled' ? tv.value    : []),
+            ...(tv.status === 'fulfilled' ? tv.value : []),
             ...(anime.status === 'fulfilled' ? anime.value : []),
         ];
     },
@@ -661,15 +651,15 @@ const API = {
                             norm.totalSeasons = tvDetails.totalSeasons || 1;
                         }
                     }
-                } catch {}
+                } catch { }
                 return norm;
             }
-        } catch {}
+        } catch { }
 
         try {
             const d = await this._jikan(`/anime/${id}/full`);
             return this._normJikan(d.data || {});
-        } catch {}
+        } catch { }
 
         return null;
     },
@@ -765,18 +755,18 @@ const API = {
             const targetUrl = CONFIG.RECOMMENDATIONS_URL || CONFIG.AI_PROXY_URL;
             const res = await fetch(targetUrl, {
                 method: 'POST',
-                headers: { 
+                headers: {
                     'Content-Type': 'application/json',
                     'X-Loopa-Client-Key': CONFIG.CLIENT_KEY
                 },
                 body: JSON.stringify({ prompt }),
             });
-            
+
             if (!res.ok) throw new Error(`Proxy Error: ${res.status}`);
-            
+
             let text = await res.text();
             text = text.replace(/```json?/g, '').replace(/```/g, '').trim();
-            
+
             try {
                 const parsed = JSON.parse(text);
                 return Array.isArray(parsed) ? parsed : (parsed.recommendations || parsed.titles || Object.values(parsed)[0] || []);
@@ -793,7 +783,7 @@ const API = {
     // ── Phase 3C & W4: Similar Content (Movies, TV & Anime) ───────────────────
     async fetchSimilar(id, mediaType) {
         if (!id) return [];
-        
+
         if (mediaType === 'anime') {
             // 1. Try AniList GraphQL recommendations using AniList ID
             try {

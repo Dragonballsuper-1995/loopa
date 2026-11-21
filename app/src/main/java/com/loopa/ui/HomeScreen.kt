@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -192,6 +194,7 @@ fun HomeScreen(
 
     var activeTrackMovie by remember { mutableStateOf<TmdbMovie?>(null) }
     var hoverMovie by remember { mutableStateOf<TmdbMovie?>(null) }
+    var contextMenuMovie by remember { mutableStateOf<TmdbMovie?>(null) }
     var internalSeeAllCategory by remember { mutableStateOf<SeeAllCategory?>(null) }
 
     val handleSeeAll = { category: SeeAllCategory ->
@@ -584,8 +587,8 @@ fun HomeScreen(
                                         imageUrl = imageUrl,
                                         mediaType = movie.mediaType ?: "movie",
                                         onClick = { activeTrackMovie = movie },
-                                        onLongPress = { hoverMovie = movie },
-                                        onRelease = { hoverMovie = null }
+                                        onLongPress = { contextMenuMovie = movie },
+                                        onRelease = null
                                     )
                                 }
                             }
@@ -596,10 +599,10 @@ fun HomeScreen(
 
                 // ── ROW 1: TRENDING ─────────────────────────────────────────
                 item {
-                    val (trendingTitle, trendingItems) = when (discoverCategory) {
-                        1 -> "Trending Movies" to trendingMovies.ifEmpty { popularMovies }
-                        2 -> "Trending Series" to trendingTv.ifEmpty { popularTv }
-                        3 -> "Trending Anime" to trendingAnimeMapped.ifEmpty { topAnimeMapped }
+                    val (trendingTitle, trendingItems: List<TmdbMovie>) = when (discoverCategory) {
+                        1 -> "Trending Movies" to (if (trendingMovies.isEmpty()) popularMovies else trendingMovies)
+                        2 -> "Trending Series" to (if (trendingTv.isEmpty()) popularTv else trendingTv)
+                        3 -> "Trending Anime" to (if (trendingAnimeMapped.isEmpty()) topAnimeMapped else trendingAnimeMapped)
                         else -> "Trending Now" to when (val s = uiState) {
                             is MediaUiState.Success -> s.trending
                             else -> emptyList()
@@ -631,8 +634,8 @@ fun HomeScreen(
                                     imageUrl = imageUrl,
                                     mediaType = movie.mediaType ?: "movie",
                                     onClick = { activeTrackMovie = movie },
-                                    onLongPress = { hoverMovie = movie },
-                                    onRelease = { hoverMovie = null }
+                                    onLongPress = { contextMenuMovie = movie },
+                                    onRelease = null
                                 )
                             }
                         }
@@ -642,9 +645,9 @@ fun HomeScreen(
 
                 // ── ROW 2: POPULAR ──────────────────────────────────────────
                 item {
-                    val (popularTitle, popularItems, prefix) = when (discoverCategory) {
+                    val (popularTitle, popularItems: List<TmdbMovie>, prefix) = when (discoverCategory) {
                         2 -> Triple("Popular TV Shows", popularTv, "Popular")
-                        3 -> Triple("Popular Anime", popularAnimeMapped.ifEmpty { topAnimeMapped }, "Popular")
+                        3 -> Triple("Popular Anime", if (popularAnimeMapped.isEmpty()) topAnimeMapped else popularAnimeMapped, "Popular")
                         else -> Triple("Popular Movies", popularMovies, "Popular")
                     }
 
@@ -673,8 +676,8 @@ fun HomeScreen(
                                     imageUrl = imageUrl,
                                     mediaType = if (discoverCategory == 3) "anime" else if (discoverCategory == 2) "tv" else "movie",
                                     onClick = { activeTrackMovie = movie },
-                                    onLongPress = { hoverMovie = movie },
-                                    onRelease = { hoverMovie = null }
+                                    onLongPress = { contextMenuMovie = movie },
+                                    onRelease = null
                                 )
                             }
                         }
@@ -715,8 +718,8 @@ fun HomeScreen(
                                     imageUrl = imageUrl,
                                     mediaType = if (discoverCategory == 3) "anime" else if (discoverCategory == 2) "tv" else "movie",
                                     onClick = { activeTrackMovie = movie },
-                                    onLongPress = { hoverMovie = movie },
-                                    onRelease = { hoverMovie = null }
+                                    onLongPress = { contextMenuMovie = movie },
+                                    onRelease = null
                                 )
                             }
                         }
@@ -757,8 +760,8 @@ fun HomeScreen(
                                     imageUrl = imageUrl,
                                     mediaType = if (discoverCategory == 3) "anime" else if (discoverCategory == 2) "tv" else "movie",
                                     onClick = { activeTrackMovie = movie },
-                                    onLongPress = { hoverMovie = movie },
-                                    onRelease = { hoverMovie = null }
+                                    onLongPress = { contextMenuMovie = movie },
+                                    onRelease = null
                                 )
                             }
                         }
@@ -1014,8 +1017,8 @@ fun HomeScreen(
                                                     imageUrl = imageUrl,
                                                     mediaType = movie.mediaType ?: "movie",
                                                     onClick = { activeTrackMovie = movie },
-                                                    onLongPress = { hoverMovie = movie },
-                                                    onRelease = { hoverMovie = null }
+                                                    onLongPress = { contextMenuMovie = movie },
+                                                    onRelease = null
                                                 )
                                             }
                                         }
@@ -1213,7 +1216,8 @@ fun HomeScreen(
                                 Box(modifier = Modifier.weight(1f)) {
                                     LumenWatchlistCard(
                                         item = item,
-                                        onClick = { activeTrackMovie = tmdbEquiv }
+                                        onClick = { activeTrackMovie = tmdbEquiv },
+                                        onLongPress = { contextMenuMovie = tmdbEquiv }
                                     )
                                 }
                             }
@@ -1517,6 +1521,27 @@ fun HomeScreen(
             )
         }
 
+        // ── Media Context Menu Bottom Sheet (Long Press) ────────────────────
+        contextMenuMovie?.let { movie ->
+            MediaContextMenuSheet(
+                movie = movie,
+                viewModel = viewModel,
+                onInspectDetails = {
+                    contextMenuMovie = null
+                    activeTrackMovie = movie
+                },
+                onSearchSimilar = { query ->
+                    contextMenuMovie = null
+                    selectedView = "search"
+                    searchQuery = query
+                    viewModel.search(query)
+                },
+                onDismiss = {
+                    contextMenuMovie = null
+                }
+            )
+        }
+
         // ── Tactile Account & Data Portability Sheet ────────────────────────
         if (showAccountSheet) {
             ModalBottomSheet(
@@ -1738,7 +1763,8 @@ fun HomeScreen(
 @Composable
 fun LumenWatchlistCard(
     item: MediaItemEntity,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onLongPress: (() -> Unit)? = null
 ) {
     val posterImg = item.imageUrl?.let {
         if (it.startsWith("http")) it else TmdbUrlHelper.posterUrl(it, "w342")
@@ -1749,7 +1775,12 @@ fun LumenWatchlistCard(
             .clip(RoundedCornerShape(20.dp))
             .background(Color(0xFF141414))
             .border(2.dp, Color(0xFF2C2C35), RoundedCornerShape(20.dp))
-            .clickable { onClick() }
+            .pointerInput(item.id) {
+                detectTapGestures(
+                    onTap = { onClick() },
+                    onLongPress = { onLongPress?.invoke() }
+                )
+            }
     ) {
         Box(
             modifier = Modifier

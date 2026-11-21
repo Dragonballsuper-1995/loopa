@@ -1,7 +1,10 @@
 package com.loopa.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -19,7 +22,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -29,15 +32,17 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
-import com.loopa.db.MediaItemEntity
 import com.loopa.model.TmdbMovie
 import com.loopa.util.TmdbUrlHelper
 import com.loopa.viewmodel.MediaViewModel
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -46,6 +51,7 @@ fun MediaDetailSheet(
     viewModel: MediaViewModel,
     onDismiss: () -> Unit
 ) {
+    val context = LocalContext.current
     // ── History Stack Navigation for Smooth Back Transition ─────────────────
     val history = remember { mutableStateListOf<TmdbMovie>() }
 
@@ -84,20 +90,18 @@ fun MediaDetailSheet(
     }
 
     ModalBottomSheet(
-        onDismissRequest = {
-            onDismiss()
-        },
+        onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = Loopa.Surface,
-        shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp),
+        containerColor = Color(0xFF121318),
+        shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
         dragHandle = {
             Box(
                 Modifier
-                    .padding(top = 12.dp, bottom = 8.dp)
+                    .padding(top = 10.dp, bottom = 6.dp)
                     .width(42.dp)
                     .height(4.dp)
                     .clip(CircleShape)
-                    .background(Loopa.BorderMd)
+                    .background(Color(0xFF2C2C35))
             )
         }
     ) {
@@ -112,343 +116,439 @@ fun MediaDetailSheet(
             val backdropUrl = (movie.backdropPath ?: movie.posterPath)?.let {
                 TmdbUrlHelper.backdropUrl(it, "w780")
             }
-            val posterUrl = movie.posterPath?.let {
+            val posterUrl = if (movie.mediaType == "anime") movie.posterPath else movie.posterPath?.let {
                 TmdbUrlHelper.posterUrl(it, "w500")
+            }
+
+            val categoryColor = when (mediaTypeVal) {
+                "tv" -> Color(0xFFDFFF5E)
+                "anime" -> Color(0xFF7FD4FF)
+                else -> Color(0xFFFF6A2B)
+            }
+            val categoryLabel = when (mediaTypeVal) {
+                "tv" -> "SERIES"
+                "anime" -> "ANIME"
+                else -> "MOVIE"
             }
 
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .fillMaxHeight(0.92f)
+                    .fillMaxHeight(0.93f)
             ) {
-                // ── 1. Cinematic Backdrop Header ────────────────────────────
+                // ── 1. Tactical OS Top Bar ──────────────────────────────────
                 item {
-                    Box(
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(255.dp)
+                            .background(Color(0xFF181920))
+                            .border(width = 1.dp, color = Color(0xFF2C2C35))
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        if (backdropUrl != null) {
-                            AsyncImage(
-                                model = backdropUrl,
-                                contentDescription = title,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize()
-                            )
-                        } else {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .background(Loopa.Raised)
-                            )
-                        }
-
-                        // 4-zone cinematic gradient overlay
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(
-                                    Brush.verticalGradient(
-                                        colorStops = arrayOf(
-                                            0.00f to Loopa.Base.copy(alpha = 0.45f),
-                                            0.22f to Color.Transparent,
-                                            0.60f to Loopa.Surface.copy(alpha = 0.75f),
-                                            1.00f to Loopa.Surface
-                                        )
-                                    )
-                                )
-                        )
-
-                        // Top Action Buttons (Back and Close)
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             if (history.size > 1) {
                                 Box(
                                     modifier = Modifier
-                                        .size(36.dp)
-                                        .clip(CircleShape)
-                                        .background(Loopa.Base.copy(alpha = 0.75f))
-                                        .border(1.dp, Loopa.Border, CircleShape)
-                                        .clickable {
-                                            history.removeAt(history.lastIndex)
-                                        },
+                                        .size(30.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(Color(0xFF121318))
+                                        .border(1.5.dp, Color(0xFF2C2C35), RoundedCornerShape(8.dp))
+                                        .clickable { history.removeAt(history.lastIndex) },
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                                         contentDescription = "Back",
-                                        tint = Loopa.TextPrimary,
-                                        modifier = Modifier.size(18.dp)
+                                        tint = Color(0xFFF3F0E8),
+                                        modifier = Modifier.size(14.dp)
                                     )
                                 }
-                            } else {
-                                Spacer(Modifier.size(36.dp))
                             }
 
                             Box(
                                 modifier = Modifier
-                                    .size(36.dp)
+                                    .size(8.dp)
                                     .clip(CircleShape)
-                                    .background(Loopa.Base.copy(alpha = 0.75f))
-                                    .border(1.dp, Loopa.Border, CircleShape)
+                                    .background(Color(0xFFFF6A2B))
+                            )
+
+                            Text(
+                                text = "LOOPA // INTEL",
+                                color = Color(0xFFF3F0E8),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Black,
+                                fontFamily = FontFamily.Monospace,
+                                letterSpacing = 0.5.sp
+                            )
+
+                            Text(
+                                text = "#${movie.id}",
+                                color = Color(0xFF8E8A82),
+                                fontSize = 10.sp,
+                                fontFamily = FontFamily.Monospace
+                            )
+                        }
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(Color(0xFFDFFF5E).copy(alpha = 0.12f))
+                                    .border(1.dp, Color(0xFFDFFF5E).copy(alpha = 0.35f), RoundedCornerShape(6.dp))
+                                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                            ) {
+                                Text(
+                                    text = "● LIVE SIGNAL",
+                                    color = Color(0xFFDFFF5E),
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Black,
+                                    fontFamily = FontFamily.Monospace
+                                )
+                            }
+
+                            Box(
+                                modifier = Modifier
+                                    .size(30.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(Color(0xFF1F1F24))
+                                    .border(1.5.dp, Color(0xFF2C2C35), RoundedCornerShape(8.dp))
                                     .clickable { onDismiss() },
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.Filled.Close,
                                     contentDescription = "Close",
-                                    tint = Loopa.TextPrimary,
-                                    modifier = Modifier.size(18.dp)
+                                    tint = Color(0xFFF3F0E8),
+                                    modifier = Modifier.size(15.dp)
                                 )
                             }
                         }
+                    }
+                }
 
-                        // Title & Tags Overlay at bottom of Backdrop
-                        Column(
-                            modifier = Modifier
-                                .align(Alignment.BottomStart)
-                                .fillMaxWidth()
-                                .padding(horizontal = 20.dp, vertical = 12.dp)
-                        ) {
-                            // Metadata Badges Row (★ Rating · Year · Type · 4K UHD · DOLBY)
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                // ── 2. Tactical Hero Banner with Backdrop & Poster Inset ─────
+                item {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 10.dp)
+                            .clip(RoundedCornerShape(22.dp))
+                            .background(Color(0xFF181920))
+                            .border(2.dp, Color(0xFF2C2C35), RoundedCornerShape(22.dp))
+                    ) {
+                        Column {
+                            // Backdrop Image
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(160.dp)
                             ) {
-                                if (movie.voteAverage != null && movie.voteAverage > 0) {
+                                if (backdropUrl != null) {
+                                    AsyncImage(
+                                        model = backdropUrl,
+                                        contentDescription = title,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize(),
+                                        alpha = 0.45f
+                                    )
+                                } else {
+                                    Box(Modifier.fillMaxSize().background(Color(0xFF121318)))
+                                }
+
+                                // Dark bottom fade to blend with card body
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(
+                                            Brush.verticalGradient(
+                                                colorStops = arrayOf(
+                                                    0.0f to Color.Transparent,
+                                                    0.5f to Color(0xFF181920).copy(alpha = 0.6f),
+                                                    1.0f to Color(0xFF181920)
+                                                )
+                                            )
+                                        )
+                                )
+                            }
+
+                            // Poster Inset + Info + Actions
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .offset(y = (-60).dp)
+                                    .padding(horizontal = 14.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                    verticalAlignment = Alignment.Bottom
+                                ) {
+                                    // High-Contrast Poster Card
                                     Box(
                                         modifier = Modifier
-                                            .clip(Loopa.PillShape)
-                                            .background(Color.Black.copy(alpha = 0.65f))
-                                            .border(1.dp, Loopa.Gold.copy(alpha = 0.4f), Loopa.PillShape)
-                                            .padding(horizontal = 7.dp, vertical = 2.dp)
+                                            .size(width = 86.dp, height = 126.dp)
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(Color(0xFF121318))
+                                            .border(2.dp, Color(0xFF2C2C35), RoundedCornerShape(14.dp))
                                     ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(3.dp)
-                                        ) {
-                                            Icon(
-                                                Icons.Filled.Star,
-                                                null,
-                                                tint = Loopa.Gold,
-                                                modifier = Modifier.size(11.dp)
+                                        if (posterUrl != null) {
+                                            AsyncImage(
+                                                model = posterUrl,
+                                                contentDescription = title,
+                                                contentScale = ContentScale.Crop,
+                                                modifier = Modifier.fillMaxSize()
                                             )
+                                        }
+
+                                        // Category Beacon Badge on Poster
+                                        Box(
+                                            modifier = Modifier
+                                                .padding(5.dp)
+                                                .clip(RoundedCornerShape(6.dp))
+                                                .background(Color(0xFF121318).copy(alpha = 0.92f))
+                                                .border(1.dp, Color(0xFF2C2C35), RoundedCornerShape(6.dp))
+                                                .padding(horizontal = 5.dp, vertical = 2.dp)
+                                        ) {
                                             Text(
-                                                text = String.format("%.1f", movie.voteAverage),
-                                                color = Loopa.Gold,
-                                                fontSize = 11.sp,
-                                                fontWeight = FontWeight.Bold
+                                                text = categoryLabel,
+                                                color = categoryColor,
+                                                fontSize = 8.sp,
+                                                fontWeight = FontWeight.Black,
+                                                fontFamily = FontFamily.Monospace
                                             )
                                         }
                                     }
-                                }
 
-                                if (year.isNotBlank()) {
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(4.dp))
-                                            .background(Color.White.copy(alpha = 0.10f))
-                                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                                    // Right Header Info: Metadata Tags
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
+                                        // Badges row
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            if (movie.voteAverage != null && movie.voteAverage > 0) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(6.dp))
+                                                        .background(Color(0xFF121318))
+                                                        .border(1.dp, Color(0xFFDFFF5E).copy(alpha = 0.4f), RoundedCornerShape(6.dp))
+                                                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                                                ) {
+                                                    Row(
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                                    ) {
+                                                        Icon(
+                                                            Icons.Filled.Star,
+                                                            null,
+                                                            tint = Color(0xFFDFFF5E),
+                                                            modifier = Modifier.size(10.dp)
+                                                        )
+                                                        Text(
+                                                            text = String.format(Locale.US, "%.1f", movie.voteAverage),
+                                                            color = Color(0xFFDFFF5E),
+                                                            fontSize = 10.sp,
+                                                            fontWeight = FontWeight.Black
+                                                        )
+                                                    }
+                                                }
+                                            }
+
+                                            if (year.isNotBlank()) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(6.dp))
+                                                        .background(Color(0xFF121318))
+                                                        .border(1.dp, Color(0xFF2C2C35), RoundedCornerShape(6.dp))
+                                                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                                                ) {
+                                                    Text(
+                                                        text = year,
+                                                        color = Color(0xFFC9C5BC),
+                                                        fontSize = 10.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        fontFamily = FontFamily.Monospace
+                                                    )
+                                                }
+                                            }
+
+                                            Box(
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(6.dp))
+                                                    .background(Color(0xFF121318))
+                                                    .border(1.dp, Color(0xFF2C2C35), RoundedCornerShape(6.dp))
+                                                    .padding(horizontal = 5.dp, vertical = 2.dp)
+                                            ) {
+                                                Text("4K UHD", color = Color(0xFFF3F0E8), fontSize = 9.sp, fontWeight = FontWeight.Black)
+                                            }
+                                        }
+
+                                        // Title
                                         Text(
-                                            text = year,
-                                            color = Loopa.TextSecondary,
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Medium
+                                            text = title,
+                                            fontWeight = FontWeight.Black,
+                                            fontSize = 20.sp,
+                                            color = Color(0xFFF3F0E8),
+                                            lineHeight = 24.sp,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
                                 }
 
-                                val typeLabel = when (mediaTypeVal) {
-                                    "tv" -> "TV"
-                                    "anime" -> "ANIME"
-                                    else -> "MOVIE"
-                                }
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(4.dp))
-                                        .background(Color.White.copy(alpha = 0.10f))
-                                        .padding(horizontal = 6.dp, vertical = 2.dp)
-                                ) {
-                                    Text(
-                                        text = typeLabel,
-                                        color = Loopa.TextPrimary,
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
+                                Spacer(Modifier.height(14.dp))
 
-                                // High-tech 4K UHD badge
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(4.dp))
-                                        .background(Color.White.copy(alpha = 0.08f))
-                                        .border(1.dp, Color.White.copy(alpha = 0.15f), RoundedCornerShape(4.dp))
-                                        .padding(horizontal = 5.dp, vertical = 2.dp)
-                                ) {
-                                    Text("4K UHD", color = Color.White.copy(alpha = 0.9f), fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
-                                }
-
-                                // High-tech DOLBY badge
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(4.dp))
-                                        .background(Color.White.copy(alpha = 0.08f))
-                                        .border(1.dp, Loopa.Cyan.copy(alpha = 0.3f), RoundedCornerShape(4.dp))
-                                        .padding(horizontal = 5.dp, vertical = 2.dp)
-                                ) {
-                                    Text("DOLBY", color = Loopa.Cyan, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
-                                }
-
-                                // In-List Tracking Badge
-                                if (dbEntry != null) {
-                                    val isWatching = dbEntry.listName.equals("Watching", ignoreCase = true)
-                                    val pillBg = if (isWatching) Loopa.AmberSubtle else Loopa.Surface
-                                    val pillBorder = if (isWatching) Loopa.Amber.copy(alpha = 0.4f) else Loopa.Border
-                                    val pillText = if (isWatching) Loopa.Amber else Loopa.TextSecondary
-
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(Loopa.BadgeShape)
-                                            .background(pillBg)
-                                            .border(1.dp, pillBorder, Loopa.BadgeShape)
-                                            .padding(horizontal = 7.dp, vertical = 2.dp)
-                                    ) {
-                                        Text(
-                                            text = "● ${dbEntry.listName}",
-                                            color = pillText,
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                    }
-                                }
-                            }
-
-                            Spacer(Modifier.height(6.dp))
-
-                            // Large Title
-                            Text(
-                                text = title,
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 25.sp,
-                                color = Loopa.TextPrimary,
-                                lineHeight = 29.sp,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
-                            )
-
-                            Spacer(Modifier.height(12.dp))
-
-                            // Quick Header Action (Add to List / Status Pills / Delete)
-                            if (dbEntry == null) {
-                                LoopButton(
-                                    text = "Add to List",
-                                    onClick = {
-                                        viewModel.addMediaItem(
-                                            id = movie.id,
-                                            title = title,
-                                            imageUrl = posterUrl ?: backdropUrl,
-                                            date = date,
-                                            score = movie.voteAverage,
-                                            listName = "Watching",
-                                            mediaType = mediaTypeVal
-                                        )
-                                    },
-                                    leadingIcon = {
-                                        Icon(
-                                            Icons.Filled.Add,
-                                            contentDescription = null,
-                                            tint = Color.White,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    },
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                            } else {
+                                // Tactical Action Buttons Row
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    val isWatching = dbEntry.listName.equals("Watching", ignoreCase = true)
-                                    val isWatched = dbEntry.listName.equals("Watched", ignoreCase = true)
-
-                                    // Watching Button
-                                    Box(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .clip(Loopa.PillShape)
-                                            .background(if (isWatching) Loopa.AmberSubtle else Loopa.Raised)
-                                            .border(
-                                                1.dp,
-                                                if (isWatching) Loopa.Amber.copy(alpha = 0.5f) else Loopa.Border,
-                                                Loopa.PillShape
-                                            )
-                                            .clickable {
-                                                if (!isWatching) {
-                                                    viewModel.updateMediaItem(dbEntry.copy(listName = "Watching"), oldItem = dbEntry)
+                                    if (dbEntry == null) {
+                                        // + Add to Watchlist (Primary Tactical Button)
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .clip(RoundedCornerShape(14.dp))
+                                                .background(Color(0xFFFF6A2B))
+                                                .border(2.dp, Color(0xFF121318), RoundedCornerShape(14.dp))
+                                                .clickable {
+                                                    viewModel.addMediaItem(
+                                                        id = movie.id,
+                                                        title = title,
+                                                        imageUrl = posterUrl ?: backdropUrl,
+                                                        date = date,
+                                                        score = movie.voteAverage,
+                                                        listName = "Watching",
+                                                        mediaType = mediaTypeVal
+                                                    )
+                                                    Toast.makeText(context, "Added to Watchlist (Watching)", Toast.LENGTH_SHORT).show()
                                                 }
+                                                .padding(vertical = 12.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                Icon(
+                                                    Icons.Filled.Add,
+                                                    contentDescription = null,
+                                                    tint = Color(0xFF121318),
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                                Text(
+                                                    text = "ADD TO WATCHLIST",
+                                                    color = Color(0xFF121318),
+                                                    fontSize = 12.sp,
+                                                    fontWeight = FontWeight.Black,
+                                                    letterSpacing = 0.5.sp
+                                                )
                                             }
-                                            .padding(vertical = 8.dp),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            text = "Watching",
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = if (isWatching) Loopa.Amber else Loopa.TextSecondary
-                                        )
+                                        }
+                                    } else {
+                                        val isWatching = dbEntry.listName.equals("Watching", ignoreCase = true)
+                                        val isWatched = dbEntry.listName.equals("Watched", ignoreCase = true)
+
+                                        // Watching Toggle
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(if (isWatching) Color(0xFFFF6A2B) else Color(0xFF121318))
+                                                .border(2.dp, if (isWatching) Color(0xFFFF6A2B) else Color(0xFF2C2C35), RoundedCornerShape(12.dp))
+                                                .clickable {
+                                                    if (!isWatching) {
+                                                        viewModel.updateMediaItem(dbEntry.copy(listName = "Watching"), oldItem = dbEntry)
+                                                    }
+                                                }
+                                                .padding(vertical = 10.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = "WATCHING",
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Black,
+                                                color = if (isWatching) Color(0xFF121318) else Color(0xFF8E8A82)
+                                            )
+                                        }
+
+                                        // Watched Toggle
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(if (isWatched) Color(0xFFDFFF5E) else Color(0xFF121318))
+                                                .border(2.dp, if (isWatched) Color(0xFFDFFF5E) else Color(0xFF2C2C35), RoundedCornerShape(12.dp))
+                                                .clickable {
+                                                    if (!isWatched) {
+                                                        viewModel.updateMediaItem(dbEntry.copy(listName = "Watched"), oldItem = dbEntry)
+                                                    }
+                                                }
+                                                .padding(vertical = 10.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = "WATCHED",
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Black,
+                                                color = if (isWatched) Color(0xFF121318) else Color(0xFF8E8A82)
+                                            )
+                                        }
+
+                                        // Delete from Watchlist
+                                        Box(
+                                            modifier = Modifier
+                                                .size(42.dp)
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(Color(0xFF121318))
+                                                .border(2.dp, Color(0xFF2C2C35), RoundedCornerShape(12.dp))
+                                                .clickable {
+                                                    viewModel.removeMediaItem(dbEntry.id, dbEntry.mediaType)
+                                                    Toast.makeText(context, "Removed from Watchlist", Toast.LENGTH_SHORT).show()
+                                                },
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                Icons.Filled.Delete,
+                                                contentDescription = "Remove",
+                                                tint = Color(0xFFFF5252),
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
                                     }
 
-                                    // Watched Button
+                                    // Share Button
                                     Box(
                                         modifier = Modifier
-                                            .weight(1f)
-                                            .clip(Loopa.PillShape)
-                                            .background(if (isWatched) Loopa.Raised else Loopa.Surface)
-                                            .border(
-                                                1.dp,
-                                                if (isWatched) Loopa.BorderMd else Loopa.Border,
-                                                Loopa.PillShape
-                                            )
+                                            .size(42.dp)
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(Color(0xFF121318))
+                                            .border(2.dp, Color(0xFF2C2C35), RoundedCornerShape(12.dp))
                                             .clickable {
-                                                if (!isWatched) {
-                                                    viewModel.updateMediaItem(dbEntry.copy(listName = "Watched"), oldItem = dbEntry)
-                                                }
-                                            }
-                                            .padding(vertical = 8.dp),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            text = "Watched",
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = if (isWatched) Loopa.TextPrimary else Loopa.TextSecondary
-                                        )
-                                    }
-
-                                    // Delete from List Icon Button
-                                    Box(
-                                        modifier = Modifier
-                                            .size(36.dp)
-                                            .clip(CircleShape)
-                                            .background(Loopa.Error.copy(alpha = 0.12f))
-                                            .border(1.dp, Loopa.Error.copy(alpha = 0.30f), CircleShape)
-                                            .clickable {
-                                                viewModel.removeMediaItem(dbEntry.id, dbEntry.mediaType)
+                                                val shareText = "$title${if (year.isNotBlank()) " ($year)" else ""} - Watch on Loopa OS"
+                                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                                clipboard.setPrimaryClip(ClipData.newPlainText("Loopa Media", shareText))
+                                                Toast.makeText(context, "Copied title to clipboard", Toast.LENGTH_SHORT).show()
                                             },
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
-                                            Icons.Filled.Delete,
-                                            contentDescription = "Remove",
-                                            tint = Loopa.Error,
+                                            Icons.Filled.Share,
+                                            contentDescription = "Share",
+                                            tint = Color(0xFF7FD4FF),
                                             modifier = Modifier.size(16.dp)
                                         )
                                     }
@@ -458,156 +558,232 @@ fun MediaDetailSheet(
                     }
                 }
 
-                // ── 2. Scrollable Bento Body Content ────────────────────────
+                // ── 3. Bento Grid: Synopsis + Specs + Cast ───────────────────
                 item {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 18.dp, vertical = 14.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                            .padding(horizontal = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        // Genre Pills
-                        if (genres.isNotEmpty()) {
+                        // Bento Card 1: Synopsis & Genres
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(20.dp))
+                                .background(Color(0xFF181920))
+                                .border(2.dp, Color(0xFF2C2C35), RoundedCornerShape(20.dp))
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Box(Modifier.size(7.dp).clip(CircleShape).background(Color(0xFFFF6A2B)))
+                                    Text(
+                                        text = "SYNOPSIS // OVERVIEW",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Black,
+                                        color = Color(0xFFFF6A2B),
+                                        fontFamily = FontFamily.Monospace,
+                                        letterSpacing = 0.5.sp
+                                    )
+                                }
+
+                                if (genres.isNotEmpty()) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        genres.take(2).forEach { genre ->
+                                            Box(
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(8.dp))
+                                                    .background(Color(0xFF121318))
+                                                    .border(1.dp, Color(0xFF2C2C35), RoundedCornerShape(8.dp))
+                                                    .padding(horizontal = 7.dp, vertical = 2.dp)
+                                            ) {
+                                                Text(
+                                                    text = genre,
+                                                    fontSize = 9.sp,
+                                                    color = Color(0xFFC9C5BC),
+                                                    fontWeight = FontWeight.Bold
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            Text(
+                                text = if (!movie.overview.isNullOrBlank()) movie.overview else "No synopsis overview logged for this signal feed.",
+                                color = Color(0xFFC9C5BC),
+                                lineHeight = 20.sp,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+
+                        // Bento Card 2: 4-Cell Hardware Specs HUD Matrix
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(20.dp))
+                                .background(Color(0xFF181920))
+                                .border(2.dp, Color(0xFF2C2C35), RoundedCornerShape(20.dp))
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Box(Modifier.size(7.dp).clip(CircleShape).background(Color(0xFFDFFF5E)))
+                                Text(
+                                    text = "SPECS // HARDWARE HUD",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Black,
+                                    color = Color(0xFFDFFF5E),
+                                    fontFamily = FontFamily.Monospace,
+                                    letterSpacing = 0.5.sp
+                                )
+                            }
+
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                genres.take(4).forEach { genre ->
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(Loopa.PillShape)
-                                            .background(Loopa.Base)
-                                            .border(1.dp, Loopa.Border, Loopa.PillShape)
-                                            .padding(horizontal = 10.dp, vertical = 4.dp)
-                                    ) {
-                                        Text(
-                                            text = genre,
-                                            fontSize = 11.sp,
-                                            color = Loopa.TextSecondary,
-                                            fontWeight = FontWeight.Medium
-                                        )
+                                // Cell 1: Video
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(Color(0xFF121318))
+                                        .border(1.5.dp, Color(0xFF2C2C35), RoundedCornerShape(12.dp))
+                                        .padding(horizontal = 10.dp, vertical = 8.dp)
+                                ) {
+                                    Column {
+                                        Text("VIDEO SPEC", fontSize = 8.sp, fontWeight = FontWeight.Black, color = Color(0xFF8E8A82), fontFamily = FontFamily.Monospace)
+                                        Spacer(Modifier.height(3.dp))
+                                        Text("4K UHD HDR", fontSize = 11.sp, fontWeight = FontWeight.Black, color = Color(0xFFF3F0E8))
+                                    }
+                                }
+
+                                // Cell 2: Audio
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(Color(0xFF121318))
+                                        .border(1.5.dp, Color(0xFF2C2C35), RoundedCornerShape(12.dp))
+                                        .padding(horizontal = 10.dp, vertical = 8.dp)
+                                ) {
+                                    Column {
+                                        Text("AUDIO SPEC", fontSize = 8.sp, fontWeight = FontWeight.Black, color = Color(0xFF8E8A82), fontFamily = FontFamily.Monospace)
+                                        Spacer(Modifier.height(3.dp))
+                                        Text("DOLBY ATMOS", fontSize = 11.sp, fontWeight = FontWeight.Black, color = Color(0xFF7FD4FF))
+                                    }
+                                }
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                // Cell 3: Aspect
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(Color(0xFF121318))
+                                        .border(1.5.dp, Color(0xFF2C2C35), RoundedCornerShape(12.dp))
+                                        .padding(horizontal = 10.dp, vertical = 8.dp)
+                                ) {
+                                    Column {
+                                        Text("ASPECT RATIO", fontSize = 8.sp, fontWeight = FontWeight.Black, color = Color(0xFF8E8A82), fontFamily = FontFamily.Monospace)
+                                        Spacer(Modifier.height(3.dp))
+                                        Text("2.39:1 SCOPE", fontSize = 11.sp, fontWeight = FontWeight.Black, color = Color(0xFFF3F0E8))
+                                    }
+                                }
+
+                                // Cell 4: Feed
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(Color(0xFF121318))
+                                        .border(1.5.dp, Color(0xFF2C2C35), RoundedCornerShape(12.dp))
+                                        .padding(horizontal = 10.dp, vertical = 8.dp)
+                                ) {
+                                    Column {
+                                        Text("SIGNAL FEED", fontSize = 8.sp, fontWeight = FontWeight.Black, color = Color(0xFF8E8A82), fontFamily = FontFamily.Monospace)
+                                        Spacer(Modifier.height(3.dp))
+                                        Text("DIRECT TMDB", fontSize = 11.sp, fontWeight = FontWeight.Black, color = Color(0xFFDFFF5E))
                                     }
                                 }
                             }
                         }
 
-                        // Bento Card 1: Synopsis
-                        if (!movie.overview.isNullOrBlank()) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(Loopa.CardShape)
-                                    .background(Loopa.Raised.copy(alpha = 0.4f))
-                                    .border(1.dp, Loopa.Border, Loopa.CardShape)
-                                    .padding(14.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    Box(
-                                        Modifier
-                                            .width(3.dp)
-                                            .height(13.dp)
-                                            .clip(CircleShape)
-                                            .background(Loopa.Amber)
-                                    )
-                                    Text(
-                                        text = "SYNOPSIS",
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Loopa.Amber,
-                                        letterSpacing = 1.sp
-                                    )
-                                }
-                                Text(
-                                    text = movie.overview,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = Loopa.TextSecondary,
-                                    lineHeight = 20.sp,
-                                    fontSize = 13.sp
-                                )
-                            }
-                        }
-
-                        // Bento Card 2: Experience Specs (3 Columns)
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(Loopa.CardShape)
-                                .background(Loopa.Raised.copy(alpha = 0.4f))
-                                .border(1.dp, Loopa.Border, Loopa.CardShape)
-                                .padding(12.dp),
-                            horizontalArrangement = Arrangement.SpaceEvenly
-                        ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("VIDEO", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Loopa.TextMuted)
-                                Spacer(Modifier.height(3.dp))
-                                Text("4K UHD", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Loopa.TextPrimary)
-                            }
-                            Box(Modifier.width(1.dp).height(28.dp).background(Loopa.Border))
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("AUDIO", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Loopa.TextMuted)
-                                Spacer(Modifier.height(3.dp))
-                                Text("Atmos 5.1", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Loopa.Cyan)
-                            }
-                            Box(Modifier.width(1.dp).height(28.dp).background(Loopa.Border))
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("ASPECT", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Loopa.TextMuted)
-                                Spacer(Modifier.height(3.dp))
-                                Text("2.39:1", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Loopa.TextPrimary)
-                            }
-                        }
-
-                        // Bento Card 3: Cast & Key Roles (Apple TV Circular Avatars)
+                        // Bento Card 3: Ensemble Cast & Key Roles (Squircle Slabs)
                         if (castMembers.isNotEmpty()) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(Loopa.CardShape)
-                                    .background(Loopa.Raised.copy(alpha = 0.4f))
-                                    .border(1.dp, Loopa.Border, Loopa.CardShape)
-                                    .padding(14.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                                    .clip(RoundedCornerShape(20.dp))
+                                    .background(Color(0xFF181920))
+                                    .border(2.dp, Color(0xFF2C2C35), RoundedCornerShape(20.dp))
+                                    .padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
                                 Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Box(
-                                        Modifier
-                                            .width(3.dp)
-                                            .height(13.dp)
-                                            .clip(CircleShape)
-                                            .background(Loopa.Amber)
-                                    )
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Box(Modifier.size(7.dp).clip(CircleShape).background(Color(0xFFC8B8FF)))
+                                        Text(
+                                            text = "ENSEMBLE // KEY ROLES",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Black,
+                                            color = Color(0xFFC8B8FF),
+                                            fontFamily = FontFamily.Monospace,
+                                            letterSpacing = 0.5.sp
+                                        )
+                                    }
                                     Text(
-                                        text = "CAST & KEY ROLES",
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Loopa.TextSecondary,
-                                        letterSpacing = 1.sp
+                                        text = "VERIFIED CREDITS",
+                                        color = Color(0xFF8E8A82),
+                                        fontSize = 9.sp,
+                                        fontFamily = FontFamily.Monospace,
+                                        fontWeight = FontWeight.Bold
                                     )
                                 }
 
                                 LazyRow(
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
-                                    items(castMembers.take(10)) { cast ->
+                                    items(castMembers.take(12)) { cast ->
                                         Column(
                                             horizontalAlignment = Alignment.CenterHorizontally,
-                                            modifier = Modifier.width(68.dp)
+                                            modifier = Modifier.width(64.dp)
                                         ) {
                                             val profileUrl = cast.profilePath?.let {
                                                 TmdbUrlHelper.posterUrl(it, "w185")
                                             }
+                                            // Squircle Actor Slab (Lumen-OS signature)
                                             Box(
                                                 modifier = Modifier
-                                                    .size(46.dp)
-                                                    .clip(CircleShape)
-                                                    .background(Loopa.Base)
-                                                    .border(1.dp, Loopa.Border, CircleShape),
+                                                    .size(50.dp)
+                                                    .clip(RoundedCornerShape(12.dp))
+                                                    .background(Color(0xFF121318))
+                                                    .border(2.dp, Color(0xFF2C2C35), RoundedCornerShape(12.dp)),
                                                 contentAlignment = Alignment.Center
                                             ) {
                                                 if (profileUrl != null) {
@@ -620,18 +796,18 @@ fun MediaDetailSheet(
                                                 } else {
                                                     Text(
                                                         text = cast.name.take(1),
-                                                        color = Loopa.TextSecondary,
-                                                        fontSize = 14.sp,
-                                                        fontWeight = FontWeight.Bold
+                                                        color = Color(0xFF8E8A82),
+                                                        fontSize = 16.sp,
+                                                        fontWeight = FontWeight.Black
                                                     )
                                                 }
                                             }
-                                            Spacer(Modifier.height(4.dp))
+                                            Spacer(Modifier.height(5.dp))
                                             Text(
                                                 text = cast.name,
                                                 fontSize = 10.sp,
                                                 fontWeight = FontWeight.Bold,
-                                                color = Loopa.TextPrimary,
+                                                color = Color(0xFFF3F0E8),
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
@@ -639,7 +815,7 @@ fun MediaDetailSheet(
                                                 Text(
                                                     text = cast.character,
                                                     fontSize = 8.sp,
-                                                    color = Loopa.TextMuted,
+                                                    color = Color(0xFF8E8A82),
                                                     maxLines = 1,
                                                     overflow = TextOverflow.Ellipsis
                                                 )
@@ -650,18 +826,17 @@ fun MediaDetailSheet(
                             }
                         }
 
-                        // ── Bento Card 4: Rating & Personal Notes (When in list) ─────
+                        // Bento Card 4: Personal Intel & Rating Terminal (When In Watchlist)
                         if (dbEntry != null) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(Loopa.CardShape)
-                                    .background(Loopa.Surface)
-                                    .border(1.dp, Loopa.Border, Loopa.CardShape)
-                                    .padding(14.dp),
-                                verticalArrangement = Arrangement.spacedBy(14.dp)
+                                    .clip(RoundedCornerShape(20.dp))
+                                    .background(Color(0xFF181920))
+                                    .border(2.dp, Color(0xFF2C2C35), RoundedCornerShape(20.dp))
+                                    .padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                // Your Rating Section
                                 var currentRating by remember(dbEntry.userRating) {
                                     mutableIntStateOf(dbEntry.userRating ?: 0)
                                 }
@@ -673,101 +848,78 @@ fun MediaDetailSheet(
                                 ) {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
-                                        Icon(
-                                            Icons.Filled.Star,
-                                            contentDescription = null,
-                                            tint = Loopa.Amber,
-                                            modifier = Modifier.size(13.dp)
-                                        )
+                                        Box(Modifier.size(7.dp).clip(CircleShape).background(Color(0xFFDFFF5E)))
                                         Text(
-                                            text = "Your Rating",
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 12.sp,
-                                            color = Loopa.TextPrimary
+                                            text = "PERSONAL INTEL // RATING",
+                                            fontWeight = FontWeight.Black,
+                                            fontSize = 11.sp,
+                                            color = Color(0xFFDFFF5E),
+                                            fontFamily = FontFamily.Monospace,
+                                            letterSpacing = 0.5.sp
                                         )
                                     }
 
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        if (currentRating > 0) {
-                                            Box(
+                                    // 5 Interactive Stars
+                                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        for (i in 1..5) {
+                                            val starScore = i * 2
+                                            val isActive = currentRating >= starScore - 1
+                                            Icon(
+                                                imageVector = Icons.Filled.Star,
+                                                contentDescription = "Rating $starScore",
+                                                tint = if (isActive) Color(0xFFDFFF5E) else Color(0xFF2C2C35),
                                                 modifier = Modifier
-                                                    .clip(Loopa.BadgeShape)
-                                                    .background(Loopa.AmberSubtle)
-                                                    .border(1.dp, Loopa.Amber.copy(alpha = 0.3f), Loopa.BadgeShape)
-                                                    .padding(horizontal = 6.dp, vertical = 2.dp)
-                                            ) {
-                                                Text(
-                                                    text = "$currentRating/10",
-                                                    fontSize = 10.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = Loopa.Amber
-                                                )
-                                            }
-                                        }
-
-                                        // 5 Interactive Stars
-                                        Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                                            for (i in 1..5) {
-                                                val starScore = i * 2
-                                                val isActive = currentRating >= starScore - 1
-                                                Icon(
-                                                    imageVector = Icons.Filled.Star,
-                                                    contentDescription = "Rating $starScore",
-                                                    tint = if (isActive) Loopa.Amber else Loopa.Raised,
-                                                    modifier = Modifier
-                                                        .size(17.dp)
-                                                        .clickable {
-                                                            val newRating = if (currentRating == starScore) 0 else starScore
-                                                            currentRating = newRating
-                                                            viewModel.updateMediaItem(dbEntry.copy(userRating = if (newRating > 0) newRating else null))
-                                                        }
-                                                )
-                                            }
+                                                    .size(18.dp)
+                                                    .clickable {
+                                                        val newRating = if (currentRating == starScore) 0 else starScore
+                                                        currentRating = newRating
+                                                        viewModel.updateMediaItem(dbEntry.copy(userRating = if (newRating > 0) newRating else null))
+                                                    }
+                                            )
                                         }
                                     }
                                 }
 
-                                HorizontalDivider(color = Loopa.Border)
+                                HorizontalDivider(thickness = 1.dp, color = Color(0xFF2C2C35))
 
-                                // Personal Notes Section
+                                // Personal Notes
                                 var notesText by remember(dbEntry.personalNotes) {
                                     mutableStateOf(dbEntry.personalNotes ?: "")
                                 }
 
-                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text(
-                                            text = "PERSONAL NOTES",
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Loopa.TextMuted,
-                                            letterSpacing = 0.5.sp
+                                            text = "TERMINAL NOTES",
+                                            fontSize = 9.sp,
+                                            fontWeight = FontWeight.Black,
+                                            color = Color(0xFF8E8A82),
+                                            fontFamily = FontFamily.Monospace
                                         )
 
                                         if (notesText != (dbEntry.personalNotes ?: "")) {
                                             Box(
                                                 modifier = Modifier
-                                                    .clip(Loopa.BadgeShape)
-                                                    .background(Loopa.Amber)
+                                                    .clip(RoundedCornerShape(8.dp))
+                                                    .background(Color(0xFFFF6A2B))
                                                     .clickable {
                                                         viewModel.updateMediaItem(dbEntry.copy(personalNotes = notesText.trim()))
+                                                        Toast.makeText(context, "Saved Notes", Toast.LENGTH_SHORT).show()
                                                     }
                                                     .padding(horizontal = 8.dp, vertical = 3.dp)
                                             ) {
                                                 Text(
-                                                    text = "Save",
-                                                    fontSize = 10.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = Loopa.Base
+                                                    text = "COMMIT",
+                                                    fontSize = 9.sp,
+                                                    fontWeight = FontWeight.Black,
+                                                    color = Color(0xFF121318),
+                                                    fontFamily = FontFamily.Monospace
                                                 )
                                             }
                                         }
@@ -778,17 +930,21 @@ fun MediaDetailSheet(
                                         onValueChange = { notesText = it },
                                         modifier = Modifier.fillMaxWidth(),
                                         placeholder = {
-                                            Text("Add personal notes, thoughts...", color = Loopa.TextMuted, fontSize = 12.sp)
+                                            Text(
+                                                "Write tactical notes, review thoughts, timestamp markers...",
+                                                color = Color(0xFF8E8A82),
+                                                fontSize = 11.sp
+                                            )
                                         },
-                                        shape = Loopa.InputShape,
+                                        shape = RoundedCornerShape(12.dp),
                                         colors = OutlinedTextFieldDefaults.colors(
-                                            focusedContainerColor = Loopa.Base,
-                                            unfocusedContainerColor = Loopa.Base,
-                                            focusedBorderColor = Loopa.Amber.copy(alpha = 0.4f),
-                                            unfocusedBorderColor = Loopa.Border,
-                                            focusedTextColor = Loopa.TextPrimary,
-                                            unfocusedTextColor = Loopa.TextPrimary,
-                                            cursorColor = Loopa.Amber
+                                            focusedContainerColor = Color(0xFF121318),
+                                            unfocusedContainerColor = Color(0xFF121318),
+                                            focusedBorderColor = Color(0xFFFF6A2B),
+                                            unfocusedBorderColor = Color(0xFF2C2C35),
+                                            focusedTextColor = Color(0xFFF3F0E8),
+                                            unfocusedTextColor = Color(0xFFF3F0E8),
+                                            cursorColor = Color(0xFFFF6A2B)
                                         ),
                                         minLines = 2,
                                         maxLines = 4
@@ -797,48 +953,66 @@ fun MediaDetailSheet(
                             }
                         }
 
-                        // ── Bento Card 6: More Like This Row ────────────────
+                        // Bento Card 5: More Like This (Related Signals)
                         if (similarItems.isNotEmpty()) {
-                            Spacer(Modifier.height(4.dp))
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(20.dp))
+                                    .background(Color(0xFF181920))
+                                    .border(2.dp, Color(0xFF2C2C35), RoundedCornerShape(20.dp))
+                                    .padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                Box(
-                                    Modifier
-                                        .width(3.dp)
-                                        .height(14.dp)
-                                        .clip(CircleShape)
-                                        .background(Loopa.Amber)
-                                )
-                                Text(
-                                    text = "More Like This",
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 15.sp,
-                                    color = Loopa.TextPrimary
-                                )
-                            }
-
-                            LazyRow(
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                items(similarItems.take(8)) { simMovie ->
-                                    val simImg = simMovie.posterPath?.let {
-                                        TmdbUrlHelper.posterUrl(it, "w342")
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Box(Modifier.size(7.dp).clip(CircleShape).background(Color(0xFFFF6A2B)))
+                                        Text(
+                                            text = "RELATED SIGNALS // MORE LIKE THIS",
+                                            fontWeight = FontWeight.Black,
+                                            fontSize = 11.sp,
+                                            color = Color(0xFFFF6A2B),
+                                            fontFamily = FontFamily.Monospace,
+                                            letterSpacing = 0.5.sp
+                                        )
                                     }
-                                    HomePosterCard(
-                                        title = simMovie.title ?: simMovie.name ?: "Unknown",
-                                        imageUrl = simImg,
-                                        mediaType = simMovie.mediaType ?: "movie",
-                                        onClick = {
-                                            history.add(simMovie)
-                                        }
+                                    Text(
+                                        text = "${similarItems.size} SIGNALS",
+                                        color = Color(0xFF8E8A82),
+                                        fontSize = 9.sp,
+                                        fontFamily = FontFamily.Monospace,
+                                        fontWeight = FontWeight.Bold
                                     )
+                                }
+
+                                LazyRow(
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    items(similarItems.take(8)) { simMovie ->
+                                        val simImg = simMovie.posterPath?.let {
+                                            TmdbUrlHelper.posterUrl(it, "w342")
+                                        }
+                                        HomePosterCard(
+                                            title = simMovie.title ?: simMovie.name ?: "Unknown",
+                                            imageUrl = simImg,
+                                            mediaType = simMovie.mediaType ?: "movie",
+                                            onClick = {
+                                                history.add(simMovie)
+                                            }
+                                        )
+                                    }
                                 }
                             }
                         }
 
-                        Spacer(Modifier.height(32.dp))
+                        Spacer(Modifier.height(30.dp))
                     }
                 }
             }

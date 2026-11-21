@@ -546,7 +546,7 @@ const UI = {
         const type = item.mediaType || item.media_type;
         const inList = !!dbEntry;
 
-        // Phase 3C: Cinematic backdrop
+        // Phase 3C: Cinematic backdrop & Poster Inset
         const backdropSrc = item.backdropUrl || item.posterUrl || '';
         const backdropImg = document.getElementById('modalBackdropImg');
         if (backdropImg) {
@@ -556,38 +556,65 @@ const UI = {
             backdropImg.alt = this._escapeHTML(item.title);
         }
 
+        const posterSrc = item.posterUrl || item.image_url || backdropSrc;
+        const posterImg = document.getElementById('modalPosterImg');
+        if (posterImg) {
+            posterImg.decoding = 'async';
+            posterImg.onerror = () => this._handleImgError(posterImg, item.title);
+            posterImg.src = this._escapeHTML(posterSrc);
+            posterImg.alt = this._escapeHTML(item.title);
+        }
+
+        const posterBadge = document.getElementById('modalPosterBadge');
+        if (posterBadge) {
+            const catStr = (type === 'tv' ? 'SERIES' : (type === 'anime' ? 'ANIME' : 'MOVIE'));
+            posterBadge.textContent = catStr;
+            if (type === 'tv') {
+                posterBadge.className = 'absolute top-2 left-2 px-2 py-0.5 rounded-[8px] bg-[#121318]/90 border border-[#DFFF5E] text-[9px] font-black uppercase text-[#DFFF5E] font-mono';
+            } else if (type === 'anime') {
+                posterBadge.className = 'absolute top-2 left-2 px-2 py-0.5 rounded-[8px] bg-[#121318]/90 border border-[#7FD4FF] text-[9px] font-black uppercase text-[#7FD4FF] font-mono';
+            } else {
+                posterBadge.className = 'absolute top-2 left-2 px-2 py-0.5 rounded-[8px] bg-[#121318]/90 border border-[#FF6A2B] text-[9px] font-black uppercase text-[#FF6A2B] font-mono';
+            }
+        }
+
+        const intelId = document.getElementById('modalIntelId');
+        if (intelId) {
+            intelId.textContent = 'SYS // ID #' + (item.id || 'N/A');
+        }
+
         // Title overlay
         document.getElementById('modalTitle').textContent = item.title;
 
         // Tags row (rating · year · type · 4K UHD · DOLBY · tracking badge)
         const typeLabel = (type || 'Unknown').charAt(0).toUpperCase() + (type || 'unknown').slice(1);
         const trackingBadge = inList
-            ? `<span class="text-[10px] font-bold tracking-wider px-2.5 py-1 rounded-md bg-loopAmberSubtle text-loopAmber border border-loopAmber/30 flex items-center gap-1.5 shadow-[0_0_10px_rgba(255,90,54,0.2)]"><span class="w-1.5 h-1.5 rounded-full bg-loopAmber animate-pulse"></span> Tracking</span>`
+            ? `<span class="text-[10px] font-black font-mono tracking-wider px-2.5 py-1 rounded-[10px] bg-[#FF6A2B]/15 text-[#FF6A2B] border border-[#FF6A2B]/40 flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-[#FF6A2B] animate-pulse"></span> IN WATCHLIST</span>`
             : '';
         const tagsRow = document.getElementById('modalTagsRow');
         if (tagsRow) {
             let metadataBadges = [];
             if (item.score) {
-                metadataBadges.push(`<span class="text-[10px] font-bold px-2.5 py-1 rounded-md bg-black/60 text-accentGold border border-accentGold/30 flex items-center gap-1 shadow-sm"><i class="fa-solid fa-star text-[9px]"></i> ${item.score}</span>`);
+                metadataBadges.push(`<span class="text-[10px] font-black px-2.5 py-1 rounded-[10px] bg-[#181920] text-[#DFFF5E] border border-[#DFFF5E]/40 flex items-center gap-1 font-mono"><i class="fa-solid fa-star text-[9px] text-[#DFFF5E]"></i> ${Number(item.score).toFixed(1)}</span>`);
             }
             if (item.year) {
-                metadataBadges.push(`<span class="text-[10px] font-semibold px-2.5 py-1 rounded-md bg-white/10 text-textPrimary border border-white/10">${this._escapeHTML(String(item.year))}</span>`);
+                metadataBadges.push(`<span class="text-[10px] font-mono font-bold px-2.5 py-1 rounded-[10px] bg-[#181920] text-[#F3F0E8] border border-[#2C2C35]">${this._escapeHTML(String(item.year))}</span>`);
             }
             if (typeLabel) {
-                metadataBadges.push(`<span class="text-[10px] font-bold tracking-wider px-2.5 py-1 rounded-md bg-white/10 text-textSecondary uppercase border border-white/10">${this._escapeHTML(typeLabel)}</span>`);
+                metadataBadges.push(`<span class="text-[10px] font-mono font-bold tracking-wider px-2.5 py-1 rounded-[10px] bg-[#181920] text-[#C8B8FF] uppercase border border-[#2C2C35]">${this._escapeHTML(typeLabel)}</span>`);
             }
             
             // High-tech badges
-            metadataBadges.push(`<span class="text-[9px] font-extrabold tracking-wider px-2 py-1 rounded-md bg-white/10 text-white/90 border border-white/15">4K UHD</span>`);
-            metadataBadges.push(`<span class="text-[9px] font-extrabold tracking-wider px-2 py-1 rounded-md bg-white/10 text-accentCyan border border-accentCyan/30">DOLBY ATMOS</span>`);
+            metadataBadges.push(`<span class="text-[9px] font-mono font-black tracking-wider px-2 py-1 rounded-[10px] bg-[#181920] text-[#F3F0E8] border border-[#2C2C35]">4K UHD</span>`);
+            metadataBadges.push(`<span class="text-[9px] font-mono font-black tracking-wider px-2 py-1 rounded-[10px] bg-[#181920] text-[#7FD4FF] border border-[#7FD4FF]/40">DOLBY ATMOS</span>`);
 
             // Runtime or Episode Counts
             if (type === 'movie' && item.runtime) {
                 const rtVal = String(item.runtime).replace(/\s*min\s*/gi, '').trim();
-                metadataBadges.push(`<span class="text-[10px] font-semibold px-2.5 py-1 rounded-md bg-white/10 text-textSecondary border border-white/10"><i class="fa-regular fa-clock mr-1 text-loopAmber/80"></i>${rtVal} min</span>`);
+                metadataBadges.push(`<span class="text-[10px] font-mono font-bold px-2.5 py-1 rounded-[10px] bg-[#181920] text-[#8E8A82] border border-[#2C2C35]"><i class="fa-regular fa-clock mr-1 text-[#FF6A2B]"></i>${rtVal} MIN</span>`);
             } else if ((type === 'tv' || type === 'anime') && item.totalEpisodes > 0) {
-                const seasonsText = item.totalSeasons ? `${item.totalSeasons} Season${item.totalSeasons > 1 ? 's' : ''} · ` : '';
-                metadataBadges.push(`<span class="text-[10px] font-semibold px-2.5 py-1 rounded-md bg-white/10 text-textSecondary border border-white/10"><i class="fa-solid fa-list-ol mr-1 text-loopAmber/80"></i>${seasonsText}${item.totalEpisodes} Eps</span>`);
+                const seasonsText = item.totalSeasons ? `${item.totalSeasons}S · ` : '';
+                metadataBadges.push(`<span class="text-[10px] font-mono font-bold px-2.5 py-1 rounded-[10px] bg-[#181920] text-[#8E8A82] border border-[#2C2C35]"><i class="fa-solid fa-list-ol mr-1 text-[#FF6A2B]"></i>${seasonsText}${item.totalEpisodes} EPS</span>`);
             }
 
             if (trackingBadge) metadataBadges.push(trackingBadge);
@@ -599,33 +626,33 @@ const UI = {
         const genrePills = document.getElementById('modalGenrePills');
         if (genrePills) {
             genrePills.innerHTML = (item.genres || []).map(g =>
-                `<span class="genre-pill">${this._escapeHTML(g)}</span>`
+                `<span class="px-2.5 py-0.5 rounded-[8px] bg-[#121318] border border-[#2C2C35] text-[10px] font-black uppercase text-[#F3F0E8] font-mono">${this._escapeHTML(g)}</span>`
             ).join('');
             genrePills.classList.toggle('hidden', !item.genres?.length);
         }
 
-        // Cast & Crew Bento Card Fetch & Render
+        // Cast & Crew Bento Card Fetch & Render with Squircle Avatars
         const castRow = document.getElementById('modalCastRow');
         const castTile = document.getElementById('modalCastTile');
         if (castRow && castTile) {
             castRow.innerHTML = `
-                <div class="flex items-center gap-2 text-xs text-textMuted py-2">
-                    <i class="fa-solid fa-circle-notch fa-spin text-loopAmber text-xs"></i>
-                    <span>Loading cast…</span>
+                <div class="flex items-center gap-2 text-xs text-[#8E8A82] py-2 font-mono">
+                    <i class="fa-solid fa-circle-notch fa-spin text-[#FF6A2B] text-xs"></i>
+                    <span>DECRYPTING CAST INTEL…</span>
                 </div>
             `;
             if (item.id) {
                 API.fetchCredits(item.id, type).then(cast => {
                     if (cast && cast.length > 0) {
                         castRow.innerHTML = cast.map(c => `
-                            <div class="flex flex-col items-center text-center w-[72px] shrink-0 group">
-                                <div class="w-12 h-12 rounded-full overflow-hidden border border-white/15 bg-loopBase group-hover:border-loopAmber/50 transition-all duration-200 shadow-md">
+                            <div class="flex flex-col items-center text-center w-[78px] shrink-0 group">
+                                <div class="w-14 h-14 rounded-[14px] overflow-hidden border-2 border-[#2C2C35] bg-[#121318] group-hover:border-[#FF6A2B] transition-all duration-200">
                                     ${c.profileUrl 
                                         ? `<img src="${c.profileUrl}" alt="${this._escapeHTML(c.name)}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">`
-                                        : `<div class="w-full h-full flex items-center justify-center text-xs font-bold text-textSecondary bg-loopRaised">${this._escapeHTML(c.name.charAt(0))}</div>`}
+                                        : `<div class="w-full h-full flex items-center justify-center text-xs font-black text-[#8E8A82] bg-[#181920]">${this._escapeHTML(c.name.charAt(0))}</div>`}
                                 </div>
-                                <span class="text-[11px] font-bold text-textPrimary truncate w-full mt-1.5 group-hover:text-loopAmber transition-colors">${this._escapeHTML(c.name)}</span>
-                                <span class="text-[9px] text-textMuted truncate w-full">${this._escapeHTML(c.character || '')}</span>
+                                <span class="text-[11px] font-black text-[#F3F0E8] truncate w-full mt-1.5 group-hover:text-[#FF6A2B] transition-colors font-display">${this._escapeHTML(c.name)}</span>
+                                <span class="text-[9px] font-mono text-[#8E8A82] truncate w-full uppercase">${this._escapeHTML(c.character || '')}</span>
                             </div>
                         `).join('');
                         castTile.classList.remove('hidden');
@@ -638,6 +665,24 @@ const UI = {
             } else {
                 castTile.classList.add('hidden');
             }
+        }
+
+        // Share button listener
+        const btnCopyShare = document.getElementById('btnCopyShare');
+        if (btnCopyShare) {
+            btnCopyShare.onclick = (e) => {
+                e.stopPropagation();
+                const shareText = `${item.title} (${item.year || ''}) - Watch on Loopa OS`;
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(shareText).then(() => {
+                        UI.toast('Copied title to clipboard');
+                    }).catch(() => {
+                        UI.toast('Shared: ' + item.title);
+                    });
+                } else {
+                    UI.toast('Shared: ' + item.title);
+                }
+            };
         }
 
         document.getElementById('modalSummary').textContent = item.synopsis || 'No synopsis available.';
