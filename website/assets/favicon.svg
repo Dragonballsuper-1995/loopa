@@ -1,5 +1,9 @@
-<svg width="64" height="64" viewBox="30 40 48 32" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <path d="M34,54C34,62 42,66 54,54C66,42 74,46 74,54C74,62 66,66 54,54C42,42 34,46 34,54Z"
-        stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" fill="none"/>
-  <path d="M71,49.5L78,54L71,58.5Z" fill="#FF5A36"/>
+<svg width="64" height="64" viewBox="0 0 70 70" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Loopa">
+  <rect width="70" height="70" rx="18" fill="#260738" />
+  <g transform="translate(-19, -19)">
+    <path d="M36,41 C24,41 24,67 36,67 C45,67 51,58 54,54 C57,50 63,41 72,41 C84,41 84,67 72,67" fill="none" stroke="#CA94FF" stroke-width="9.5" stroke-linecap="round" />
+    <path d="M36,41 C45,41 51,50 54,54 C57,58 63,67 72,67" fill="none" stroke="#F5E9FF" stroke-width="9.5" stroke-linecap="round" />
+    <path d="M51.07,50.55 L57.97,54 L51.07,57.45 Z" fill="#260738" stroke="#260738" stroke-width="7.54" stroke-linejoin="round" />
+    <path d="M51.07,50.55 L57.97,54 L51.07,57.45 Z" fill="#FF7878" stroke="#FF7878" stroke-width="2.6" stroke-linejoin="round" />
+  </g>
 </svg>

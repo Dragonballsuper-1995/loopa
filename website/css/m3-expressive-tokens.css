@@ -1,0 +1,359 @@
+/* ==========================================================================
+   Loopa v3.5 — Material 3 Expressive Unified Web Design Tokens
+   5 Color Worlds (Light & Dark), 5-Voice Typography, Spring Motion
+   ========================================================================== */
+
+:root {
+  /* 5-Family M3 Expressive Typography (Matching Android Type.kt) */
+  --font-editorial: 'Instrument Serif', Georgia, serif;
+  --font-wide: 'Syne', 'Plus Jakarta Sans', system-ui, sans-serif;
+  --font-tall: 'Big Shoulders Display', Impact, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --font-body: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+
+  /* Expressive Motion */
+  --spring-bouncy: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --spring-quick: cubic-bezier(0.22, 1.24, 0.36, 1);
+  --ease-snappy: cubic-bezier(0.2, 0, 0, 1);
+
+  /* World 1 Default: Electric Lavender Light */
+  --surface: #F8EEFF;
+  --on-surface: #150821;
+  --surface-variant: #EAD7FA;
+  --on-surface-variant: #47335C;
+  --surface-container-lowest: #FFFFFF;
+  --surface-container-low: #F5E6FF;
+  --surface-container: #EED9FF;
+  --surface-container-high: #E4C6FF;
+  --surface-container-highest: #D9B2FF;
+  --outline-variant: #C9A6EA;
+
+  --stage-bg: #CA94FF;
+  --on-stage: #120421;
+  --stage-subtle: #B97BF7;
+  --active-pill-bg: #3A006E;
+  --on-active-pill: #F2E2FF;
+  --inactive-pill-bg: #FFFFFF;
+  --on-inactive-pill: #150821;
+
+  --coral-fab: #FF7878;
+  --on-coral-fab: #240307;
+
+  /* Collection & Semantic Accents */
+  --col-0-bg: #EAFF96;
+  --col-0-fg: #111800;
+  --col-1-bg: #9FA8FF;
+  --col-1-fg: #101452;
+  --col-2-bg: #BDD2FF;
+  --col-2-fg: #0D2047;
+  --col-3-bg: #FFBA99;
+  --col-3-fg: #2E0D00;
+  --col-4-bg: #C5F2E0;
+  --col-4-fg: #06291D;
+
+  --stat-active-bg: #00B2FF;
+  --on-stat-active: #031521;
+  --stat-inactive-bg: #EED9FF;
+  --on-stat-inactive: #311A47;
+
+  --duotone-tint: rgba(156, 77, 255, 0.44);
+  --vivid-input-bg: #00AEFF;
+  --on-vivid-input: #031926;
+  --orchid-sheet-bg: #FAF0FF;
+  --on-orchid-sheet: #1B092B;
+
+  --scrim: rgba(11, 10, 16, 0.56);
+  --shadow-elevated: 0 18px 44px -12px rgba(21, 8, 33, 0.22);
+  --shadow-card: 0 8px 24px -8px rgba(21, 8, 33, 0.14);
+}
+
+/* World 1 Dark: Electric Lavender Dark */
+[data-palette="electric_lavender"][data-theme="dark"] {
+  --surface: #120B1A;
+  --on-surface: #F5E9FF;
+  --surface-variant: #2E1A42;
+  --on-surface-variant: #D3BBE8;
+  --surface-container-lowest: #08050D;
+  --surface-container-low: #1A0F26;
+  --surface-container: #231333;
+  --surface-container-high: #2E1843;
+  --surface-container-highest: #3B2054;
+  --outline-variant: #4E3269;
+
+  --stage-bg: #260738;
+  --on-stage: #F5E4FF;
+  --stage-subtle: #3E1459;
+  --active-pill-bg: #CA94FF;
+  --on-active-pill: #1D003B;
+  --inactive-pill-bg: #3C1757;
+  --on-inactive-pill: #F4E2FF;
+
+  --stat-active-bg: #00B2FF;
+  --on-stat-active: #031521;
+  --stat-inactive-bg: #231333;
+  --on-stat-inactive: #DFC9F5;
+  --orchid-sheet-bg: #1F0E2E;
+  --on-orchid-sheet: #F5E6FF;
+
+  --scrim: rgba(6, 3, 12, 0.72);
+  --shadow-elevated: 0 22px 48px -10px rgba(0, 0, 0, 0.55);
+  --shadow-card: 0 10px 26px -8px rgba(0, 0, 0, 0.42);
+}
+
+/* World 2: Cobalt Coral */
+[data-palette="cobalt_coral"] {
+  --surface: #F3F6FF;
+  --on-surface: #0A132C;
+  --surface-variant: #DDE5FA;
+  --on-surface-variant: #394466;
+  --surface-container-low: #ECF1FF;
+  --surface-container: #E2EAFF;
+  --surface-container-high: #D5E0FF;
+  --surface-container-highest: #C7D5FF;
+  --outline-variant: #B3C1EB;
+
+  --stage-bg: #0E42E0;
+  --on-stage: #FFFFFF;
+  --stage-subtle: #285BF2;
+  --active-pill-bg: #FF6B63;
+  --on-active-pill: #240200;
+  --inactive-pill-bg: #FFFFFF;
+  --on-inactive-pill: #081B54;
+
+  --coral-fab: #FF6B63;
+  --on-coral-fab: #240200;
+  --stat-active-bg: #FF6B63;
+  --on-stat-active: #240200;
+  --stat-inactive-bg: #E2EAFF;
+  --on-stat-inactive: #152554;
+  --duotone-tint: rgba(14, 66, 224, 0.44);
+  --vivid-input-bg: #0E42E0;
+  --on-vivid-input: #FFFFFF;
+  --orchid-sheet-bg: #F2F6FF;
+  --on-orchid-sheet: #0B1636;
+}
+
+[data-palette="cobalt_coral"][data-theme="dark"] {
+  --surface: #091026;
+  --on-surface: #E9EFFF;
+  --surface-variant: #19264D;
+  --on-surface-variant: #B7C5EA;
+  --surface-container-lowest: #050918;
+  --surface-container-low: #0F1836;
+  --surface-container: #162247;
+  --surface-container-high: #1E2D5C;
+  --surface-container-highest: #283973;
+  --outline-variant: #354780;
+
+  --stage-bg: #091C5E;
+  --on-stage: #EEF3FF;
+  --stage-subtle: #163082;
+  --active-pill-bg: #FF6B63;
+  --on-active-pill: #240200;
+  --inactive-pill-bg: #1A2D6E;
+  --on-inactive-pill: #E9EFFF;
+
+  --stat-inactive-bg: #162247;
+  --on-stat-inactive: #C9D5F7;
+  --orchid-sheet-bg: #0E1733;
+  --on-orchid-sheet: #E9EFFF;
+}
+
+/* World 3: Acid Studio (supports acid_studio & acid_cardfolio) */
+[data-palette="acid_studio"],
+[data-palette="acid_cardfolio"] {
+  --surface: #F6FBE8;
+  --on-surface: #131808;
+  --surface-variant: #E3EDD0;
+  --on-surface-variant: #424B30;
+  --surface-container-low: #EFF6DD;
+  --surface-container: #E7F0CE;
+  --surface-container-high: #DCE8BC;
+  --surface-container-highest: #D0DFA8;
+  --outline-variant: #B8C797;
+
+  --stage-bg: #EAFF96;
+  --on-stage: #111700;
+  --stage-subtle: #D5F06C;
+  --active-pill-bg: #121700;
+  --on-active-pill: #EAFF96;
+  --inactive-pill-bg: #FFFFFF;
+  --on-inactive-pill: #121700;
+
+  --coral-fab: #9FA8FF;
+  --on-coral-fab: #0F1247;
+  --stat-active-bg: #EAFF96;
+  --on-stat-active: #111700;
+  --stat-inactive-bg: #E7F0CE;
+  --on-stat-inactive: #2C3618;
+  --duotone-tint: rgba(139, 184, 0, 0.42);
+  --vivid-input-bg: #9FA8FF;
+  --on-vivid-input: #0F1247;
+  --orchid-sheet-bg: #F7FCEB;
+  --on-orchid-sheet: #141A07;
+}
+
+[data-palette="acid_studio"][data-theme="dark"],
+[data-palette="acid_cardfolio"][data-theme="dark"] {
+  --surface: #0D0F12;
+  --on-surface: #F2F6E6;
+  --surface-variant: #23271D;
+  --on-surface-variant: #C3CCAE;
+  --surface-container-lowest: #08090B;
+  --surface-container-low: #131618;
+  --surface-container: #1A1E21;
+  --surface-container-high: #23282B;
+  --surface-container-highest: #2D3338;
+  --outline-variant: #3E4535;
+
+  --stage-bg: #141A07;
+  --on-stage: #EAFF96;
+  --stage-subtle: #242E10;
+  --active-pill-bg: #EAFF96;
+  --on-active-pill: #111700;
+  --inactive-pill-bg: #222B12;
+  --on-inactive-pill: #EAFF96;
+
+  --stat-inactive-bg: #1A1E21;
+  --on-stat-inactive: #D3DCBE;
+  --orchid-sheet-bg: #15181C;
+  --on-orchid-sheet: #F2F6E6;
+}
+
+/* World 4: Solar Cinema (supports solar_cinema & solar_amber) */
+[data-palette="solar_cinema"],
+[data-palette="solar_amber"] {
+  --surface: #FFF6F0;
+  --on-surface: #26140A;
+  --surface-variant: #F6DFD2;
+  --on-surface-variant: #5A4032;
+  --surface-container-low: #FFEFE6;
+  --surface-container: #FDE4D6;
+  --surface-container-high: #F9D7C5;
+  --surface-container-highest: #F4C8B2;
+  --outline-variant: #DFB7A2;
+
+  --stage-bg: #FFA970;
+  --on-stage: #240A00;
+  --stage-subtle: #F79352;
+  --active-pill-bg: #4D1700;
+  --on-active-pill: #FFE5D4;
+  --inactive-pill-bg: #FFFFFF;
+  --on-inactive-pill: #26140A;
+
+  --coral-fab: #E05224;
+  --on-coral-fab: #FFFFFF;
+  --stat-active-bg: #FFA970;
+  --on-stat-active: #240A00;
+  --stat-inactive-bg: #FDE4D6;
+  --on-stat-inactive: #4D2A1A;
+  --duotone-tint: rgba(230, 81, 0, 0.42);
+  --vivid-input-bg: #E05224;
+  --on-vivid-input: #FFFFFF;
+  --orchid-sheet-bg: #FFF5EE;
+  --on-orchid-sheet: #261209;
+}
+
+[data-palette="solar_cinema"][data-theme="dark"],
+[data-palette="solar_amber"][data-theme="dark"] {
+  --surface: #1A0D08;
+  --on-surface: #FFEDE2;
+  --surface-variant: #3B2116;
+  --on-surface-variant: #E0C0B0;
+  --surface-container-lowest: #100704;
+  --surface-container-low: #24130C;
+  --surface-container: #2E1910;
+  --surface-container-high: #3A2116;
+  --surface-container-highest: #472A1D;
+  --outline-variant: #59392B;
+
+  --stage-bg: #3B1304;
+  --on-stage: #FFECE0;
+  --stage-subtle: #541F0A;
+  --active-pill-bg: #FFB580;
+  --on-active-pill: #2E0B00;
+  --inactive-pill-bg: #52200E;
+  --on-inactive-pill: #FFE5D4;
+
+  --stat-inactive-bg: #2E1910;
+  --on-stat-inactive: #F0D2C2;
+  --orchid-sheet-bg: #24120B;
+  --on-orchid-sheet: #FFEDE2;
+}
+
+/* World 5: Cyan Surge */
+[data-palette="cyan_surge"] {
+  --surface: #F0FAFF;
+  --on-surface: #041A26;
+  --surface-variant: #D4EEF9;
+  --on-surface-variant: #2E4E5E;
+  --surface-container-low: #E6F6FF;
+  --surface-container: #D8F1FF;
+  --surface-container-high: #C7E9FF;
+  --surface-container-highest: #B3E0FF;
+  --outline-variant: #9BCBE2;
+
+  --stage-bg: #33C4FF;
+  --on-stage: #021621;
+  --stage-subtle: #1AB5F5;
+  --active-pill-bg: #032A42;
+  --on-active-pill: #C4EEFF;
+  --inactive-pill-bg: #FFFFFF;
+  --on-inactive-pill: #041A26;
+
+  --coral-fab: #545CE8;
+  --on-coral-fab: #FFFFFF;
+  --stat-active-bg: #00B2FF;
+  --on-stat-active: #021724;
+  --stat-inactive-bg: #D8F1FF;
+  --on-stat-inactive: #0E344A;
+  --duotone-tint: rgba(0, 168, 232, 0.42);
+  --vivid-input-bg: #00A8E8;
+  --on-vivid-input: #021724;
+  --orchid-sheet-bg: #EFF9FF;
+  --on-orchid-sheet: #051C2B;
+}
+
+[data-palette="cyan_surge"][data-theme="dark"] {
+  --surface: #081321;
+  --on-surface: #E4F6FF;
+  --surface-variant: #172B40;
+  --on-surface-variant: #AECAD9;
+  --surface-container-lowest: #040B14;
+  --surface-container-low: #0D1B2E;
+  --surface-container: #12243B;
+  --surface-container-high: #192F4D;
+  --surface-container-highest: #213C61;
+  --outline-variant: #2E4A6E;
+
+  --stage-bg: #06253D;
+  --on-stage: #E3F7FF;
+  --stage-subtle: #0D3859;
+  --active-pill-bg: #33C4FF;
+  --on-active-pill: #021C2B;
+  --inactive-pill-bg: #103757;
+  --on-inactive-pill: #D9F3FF;
+
+  --stat-inactive-bg: #12243B;
+  --on-stat-inactive: #C4E0F0;
+  --orchid-sheet-bg: #0D172E;
+  --on-orchid-sheet: #E4F6FF;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+[data-reduced-motion="true"] *,
+[data-reduced-motion="true"] *::before,
+[data-reduced-motion="true"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}

@@ -1,0 +1,1297 @@
+package com.loopa.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.DoneAll
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.ScrollableTabRow
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import com.loopa.app.R
+import com.loopa.model.CastMember
+import com.loopa.model.CustomCollection
+import com.loopa.model.MediaItem
+import com.loopa.model.MediaType
+import com.loopa.model.WatchStatus
+import com.loopa.ui.components.EditorialItalicWordmark
+import com.loopa.ui.components.PillInPillToggle
+import com.loopa.ui.components.mediaTypeSingularLabel
+import com.loopa.ui.theme.LoopaExpressiveText
+import com.loopa.ui.theme.LoopaThemeTokens
+import com.loopa.ui.theme.loopaSharedBounds
+import com.loopa.ui.theme.segmentedItemShape
+import java.text.DateFormat
+import java.util.Date
+import java.util.Locale
+import kotlin.math.roundToInt
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun MediaDetailScreen(
+    media: MediaItem,
+    customCollections: List<CustomCollection>,
+    showBackButton: Boolean,
+    onBack: () -> Unit,
+    onStatusSelected: (WatchStatus) -> Unit,
+    onToggleEpisode: (seasonNumber: Int, episodeNumber: Int) -> Unit,
+    onMarkSeasonWatched: (seasonNumber: Int) -> Unit,
+    onRatingSelected: (Int?) -> Unit,
+    onToggleMediaInCollection: (collectionId: String, mediaId: String) -> Unit,
+    onUpdateWatchedDate: (mediaId: String, watchedDateMillis: Long?) -> Unit,
+    onSaveNotes: (String) -> Unit,
+    onSyncPing: () -> Unit,
+    modifier: Modifier = Modifier,
+    isInLibrary: Boolean = true,
+    onRemoveFromLibrary: () -> Unit = {},
+    onCreateAndAddCollection: (name: String) -> Unit = {},
+) {
+    val expressive = LoopaThemeTokens.expressive
+
+    val safeTitle = media.title.ifBlank { "Untitled" }
+    val safeCreator = media.creator.ifBlank { "Unknown" }
+    val safeSynopsis = media.synopsis.ifBlank { "No synopsis available." }
+    val safeSeasons = media.seasons
+    val isWatched = media.watchStatus == WatchStatus.COMPLETED
+    val includedCollectionsCount = remember(customCollections, media.id) {
+        customCollections.count { media.id in it.mediaIds }
+    }
+
+    var selectedSeasonIndex by remember(media.id) { mutableIntStateOf(0) }
+    var showAllEpisodes by remember(media.id, selectedSeasonIndex) { mutableStateOf(false) }
+    var notesDraft by remember(media.id, media.personalNotes) { mutableStateOf(media.personalNotes) }
+    var sliderDraft by remember(media.id, media.userRating) {
+        mutableFloatStateOf((media.userRating ?: 5).toFloat())
+    }
+    var showDatePicker by remember { mutableStateOf(false) }
+    var showRemoveConfirmDialog by remember { mutableStateOf(false) }
+    var showCollectionPickerDialog by remember { mutableStateOf(false) }
+    var showNewCollectionInline by remember { mutableStateOf(false) }
+    var newCollectionDraft by remember { mutableStateOf("") }
+
+    LazyColumn(
+        modifier = modifier
+            .loopaSharedBounds("media_${media.id}")
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.surface)
+            .navigationBarsPadding()
+            .testTag("detail_lazy_column"),
+        contentPadding = PaddingValues(bottom = 40.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
+    ) {
+        // ═══════════════════════════════════════════════════════════════════════
+        // 1. SEAMLESS BACKDROP HERO (No Poster, Fades Cleanly Into Surface)
+        // ═══════════════════════════════════════════════════════════════════════
+        item(key = "detail_media_header") {
+            var backdropError by remember(media.remoteBackdropUrl) { mutableStateOf(false) }
+            val hasBackdrop = !media.remoteBackdropUrl.isNullOrBlank() && !backdropError
+            val surfaceColor = MaterialTheme.colorScheme.surface
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 290.dp),
+            ) {
+                if (hasBackdrop) {
+                    AsyncImage(
+                        model = media.remoteBackdropUrl,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        onError = { backdropError = true },
+                        modifier = Modifier.matchParentSize(),
+                    )
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .background(
+                                Brush.verticalGradient(
+                                    0.0f to expressive.stageBg.copy(alpha = 0.35f),
+                                    0.38f to expressive.stageBg.copy(alpha = 0.58f),
+                                    0.72f to surfaceColor.copy(alpha = 0.90f),
+                                    1.0f to surfaceColor,
+                                ),
+                            ),
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .background(
+                                Brush.verticalGradient(
+                                    0.0f to expressive.stageBg.copy(alpha = 0.78f),
+                                    0.55f to surfaceColor.copy(alpha = 0.92f),
+                                    1.0f to surfaceColor,
+                                ),
+                            ),
+                    )
+                }
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .padding(horizontal = 20.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    // Top Nav + Sync Action (no Share or Duotone toggle)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            if (showBackButton) {
+                                Surface(
+                                    onClick = onBack,
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.88f),
+                                    contentColor = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .testTag("detail_back_button"),
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                            contentDescription = stringResource(R.string.cd_nav_back),
+                                        )
+                                    }
+                                }
+                            }
+                            Surface(
+                                shape = CircleShape,
+                                color = expressive.activePillBg,
+                                contentColor = expressive.onActivePill,
+                            ) {
+                                Text(
+                                    text = "${mediaTypeSingularLabel(media.mediaType).uppercase()} · ${media.releaseYear}",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                                )
+                            }
+                        }
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Surface(
+                                onClick = onSyncPing,
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.88f),
+                                contentColor = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .testTag("detail_toolbar_sync"),
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Default.Sync,
+                                        contentDescription = stringResource(R.string.detail_toolbar_sync),
+                                    )
+                                }
+                            }
+                            if (isInLibrary) {
+                                Surface(
+                                    onClick = { showRemoveConfirmDialog = true },
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.92f),
+                                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .testTag("detail_remove_button"),
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Default.DeleteOutline,
+                                            contentDescription = stringResource(R.string.detail_remove_from_library),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(if (hasBackdrop) 42.dp else 18.dp))
+
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        EditorialItalicWordmark(
+                            text = safeTitle,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontSize = if (safeTitle.length > 18) 30.sp else 36.sp,
+                            maxLines = 3,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                            ) {
+                                DetailMonoCell(
+                                    label = stringResource(R.string.discover_meta_creator),
+                                    value = safeCreator,
+                                    inkColor = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.weight(1f, fill = false),
+                                )
+                                DetailMonoCell(
+                                    label = stringResource(R.string.discover_meta_release),
+                                    value = if (media.runtimeMinutes > 0) {
+                                        "${media.releaseYear} · ${media.runtimeMinutes}m"
+                                    } else {
+                                        "${media.releaseYear}"
+                                    },
+                                    inkColor = MaterialTheme.colorScheme.onSurface,
+                                )
+                                DetailMonoCell(
+                                    label = stringResource(R.string.discover_meta_format),
+                                    value = if (media.communityScore.isFinite() && media.communityScore > 0.0) {
+                                        "★ ${String.format(Locale.US, "%.1f", media.communityScore)}"
+                                    } else {
+                                        "★ —"
+                                    },
+                                    inkColor = MaterialTheme.colorScheme.onSurface,
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Surface(
+                                onClick = { showCollectionPickerDialog = true },
+                                shape = CircleShape,
+                                color = expressive.activePillBg,
+                                contentColor = expressive.onActivePill,
+                                modifier = Modifier
+                                    .defaultMinSize(minHeight = 40.dp)
+                                    .testTag("detail_add_collection_btn"),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    if (includedCollectionsCount == 0) {
+                                        Icon(
+                                            imageVector = Icons.Default.Add,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(15.dp),
+                                        )
+                                    } else {
+                                        Icon(
+                                            imageVector = Icons.Default.Check,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(15.dp),
+                                        )
+                                    }
+                                    Text(
+                                        text = if (includedCollectionsCount > 0) {
+                                            "In $includedCollectionsCount ${if (includedCollectionsCount == 1) "List" else "Lists"}"
+                                        } else {
+                                            "Add to List"
+                                        },
+                                        style = MaterialTheme.typography.labelMedium,
+                                        maxLines = 1,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // ═══════════════════════════════════════════════════════════════════════
+        // 2. SINGLE WATCHED (YES / NO) TOGGLE
+        // ═══════════════════════════════════════════════════════════════════════
+        item(key = "detail_watched_toggle") {
+            Surface(
+                shape = RoundedCornerShape(26.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 18.dp, vertical = 14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.detail_watched_heading),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = stringResource(
+                                if (isWatched) R.string.detail_watched_yes
+                                else R.string.detail_watched_no,
+                            ),
+                            style = LoopaExpressiveText.MonoMetaLabel,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+
+                    PillInPillToggle(
+                        leftLabel = stringResource(R.string.detail_watched_yes),
+                        rightLabel = stringResource(R.string.detail_watched_no),
+                        leftSelected = isWatched,
+                        onSelectLeft = {
+                            if (!isWatched) onStatusSelected(WatchStatus.COMPLETED)
+                        },
+                        onSelectRight = {
+                            if (isWatched) onStatusSelected(WatchStatus.NONE)
+                        },
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        activePillColor = expressive.activePillBg,
+                        activeContentColor = expressive.onActivePill,
+                        inactiveContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        leftTestTag = "detail_watched_yes",
+                        rightTestTag = "detail_watched_no",
+                    )
+                }
+            }
+        }
+
+        // ═══════════════════════════════════════════════════════════════════════
+        // 3. 1–10 RATING SLIDER
+        // ═══════════════════════════════════════════════════════════════════════
+        item(key = "detail_star_rating") {
+            Surface(
+                shape = RoundedCornerShape(26.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp),
+            ) {
+                Column(
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.detail_your_rating),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                text = media.userRating?.let { "★ $it / 10" } ?: stringResource(R.string.detail_unrated),
+                                style = LoopaExpressiveText.MonoMetaValue,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                            if (media.userRating != null) {
+                                Surface(
+                                    onClick = {
+                                        sliderDraft = 5f
+                                        onRatingSelected(null)
+                                    },
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier
+                                        .defaultMinSize(minHeight = 36.dp)
+                                        .testTag("detail_rating_clear"),
+                                ) {
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.detail_diary_clear_date),
+                                            style = MaterialTheme.typography.labelMedium,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Slider(
+                        value = sliderDraft,
+                        onValueChange = { raw ->
+                            val snapped = raw.roundToInt().coerceIn(1, 10)
+                            sliderDraft = snapped.toFloat()
+                            if (media.userRating != snapped) {
+                                onRatingSelected(snapped)
+                            }
+                        },
+                        valueRange = 1f..10f,
+                        steps = 8,
+                        colors = SliderDefaults.colors(
+                            thumbColor = expressive.activePillBg,
+                            activeTrackColor = expressive.activePillBg,
+                            inactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("detail_rating_slider"),
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = "1",
+                            style = LoopaExpressiveText.MonoMetaLabel.copy(fontFeatureSettings = "tnum"),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            text = "5",
+                            style = LoopaExpressiveText.MonoMetaLabel.copy(fontFeatureSettings = "tnum"),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            text = "10",
+                            style = LoopaExpressiveText.MonoMetaLabel.copy(fontFeatureSettings = "tnum"),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
+
+        // ═══════════════════════════════════════════════════════════════════════
+        // 4. SYNOPSIS & GENRES
+        // ═══════════════════════════════════════════════════════════════════════
+        item(key = "detail_synopsis_genres") {
+            Surface(
+                shape = RoundedCornerShape(26.dp),
+                color = expressive.orchidSheetBg,
+                contentColor = expressive.onOrchidSheet,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp),
+            ) {
+                Column(
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.detail_synopsis).uppercase(),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = expressive.onOrchidSheet.copy(alpha = 0.65f),
+                    )
+                    Text(
+                        text = safeSynopsis,
+                        style = LoopaExpressiveText.EditorialSynopsis,
+                        color = expressive.onOrchidSheet,
+                    )
+                    val tags = (media.genres + media.vibeTags).filter { it.isNotBlank() }.distinct().take(6)
+                    if (tags.isNotEmpty()) {
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            itemsIndexed(tags, key = { idx, tag -> "tag_${idx}_$tag" }) { idx, tag ->
+                                val bg = when (idx % 3) {
+                                    0 -> expressive.deckHeroBg
+                                    1 -> expressive.deckMidBg
+                                    else -> expressive.deckLowBg
+                                }
+                                val fg = when (idx % 3) {
+                                    0 -> expressive.onDeckHero
+                                    1 -> expressive.onDeckMid
+                                    else -> expressive.onDeckLow
+                                }
+                                Surface(
+                                    shape = CircleShape,
+                                    color = bg,
+                                    contentColor = fg,
+                                ) {
+                                    Text(
+                                        text = tag.uppercase(),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // ═══════════════════════════════════════════════════════════════════════
+        // 5. SEASON TABS + EPISODE CHECKLIST (TV / ANIME, guarded for empty seasons)
+        // ═══════════════════════════════════════════════════════════════════════
+        if (media.mediaType != MediaType.MOVIE) {
+            if (safeSeasons.isEmpty()) {
+                item(key = "detail_episodes_empty") {
+                    Surface(
+                        shape = RoundedCornerShape(26.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.detail_episodes_title),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = stringResource(R.string.detail_episodes_empty),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            } else {
+                val safeSeasonIdx = selectedSeasonIndex.coerceIn(0, safeSeasons.lastIndex)
+                val activeSeason = safeSeasons[safeSeasonIdx]
+
+                item(key = "detail_episodes_header") {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column {
+                                Text(
+                                    text = stringResource(R.string.detail_episodes_title),
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    text = stringResource(
+                                        R.string.detail_progress_summary,
+                                        media.watchedEpisodes,
+                                        media.totalEpisodes,
+                                    ),
+                                    style = LoopaExpressiveText.MonoMetaLabel.copy(fontFeatureSettings = "tnum"),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+
+                            if (activeSeason.episodes.isNotEmpty()) {
+                                Surface(
+                                    onClick = { onMarkSeasonWatched(activeSeason.seasonNumber) },
+                                    shape = CircleShape,
+                                    color = expressive.activePillBg,
+                                    contentColor = expressive.onActivePill,
+                                    modifier = Modifier
+                                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                        .testTag("detail_mark_season_watched"),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.DoneAll,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.detail_mark_season),
+                                            style = MaterialTheme.typography.labelLarge,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        ScrollableTabRow(
+                            selectedTabIndex = safeSeasonIdx,
+                            containerColor = MaterialTheme.colorScheme.surface,
+                            contentColor = MaterialTheme.colorScheme.primary,
+                            edgePadding = 20.dp,
+                        ) {
+                            safeSeasons.forEachIndexed { idx, season ->
+                                Tab(
+                                    selected = idx == safeSeasonIdx,
+                                    onClick = { selectedSeasonIndex = idx },
+                                    modifier = Modifier
+                                        .defaultMinSize(minHeight = 48.dp)
+                                        .testTag("detail_season_${season.seasonNumber}"),
+                                    text = {
+                                        Text(
+                                            text = "${stringResource(R.string.detail_season_label, season.seasonNumber)} (${season.watchedCount}/${season.episodes.size})",
+                                            style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                                        )
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (activeSeason.episodes.isEmpty()) {
+                    item(key = "detail_season_episodes_empty_${activeSeason.seasonNumber}") {
+                        Box(modifier = Modifier.padding(horizontal = 20.dp)) {
+                            EmptyExpressiveCard(
+                                title = stringResource(R.string.detail_season_label, activeSeason.seasonNumber),
+                                subtitle = stringResource(R.string.detail_episodes_empty),
+                            )
+                        }
+                    }
+                } else {
+                    val totalSeasonEps = activeSeason.episodes.size
+                    val visibleEpisodes = if (showAllEpisodes || totalSeasonEps <= 5) {
+                        activeSeason.episodes
+                    } else {
+                        activeSeason.episodes.take(5)
+                    }
+                    itemsIndexed(
+                        items = visibleEpisodes,
+                        key = { idx, ep -> "ep_${activeSeason.seasonNumber}_${idx}_${ep.id}" },
+                    ) { idx, ep ->
+                        val shape = segmentedItemShape(idx, visibleEpisodes.size)
+                        val epTitle = ep.title.ifBlank { "Episode ${ep.episodeNumber}" }
+                        Surface(
+                            onClick = { onToggleEpisode(ep.seasonNumber, ep.episodeNumber) },
+                            shape = shape,
+                            color = if (ep.watched) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                            else MaterialTheme.colorScheme.surfaceContainerHigh,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp)
+                                .defaultMinSize(minHeight = 56.dp)
+                                .testTag("episode_row_${ep.id}"),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Checkbox(
+                                    checked = ep.watched,
+                                    onCheckedChange = { onToggleEpisode(ep.seasonNumber, ep.episodeNumber) },
+                                    modifier = Modifier.size(48.dp),
+                                )
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                ) {
+                                    Text(
+                                        text = "${stringResource(R.string.detail_episode_code, ep.episodeNumber)} · $epTitle",
+                                        style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    if (ep.synopsis.isNotBlank()) {
+                                        Text(
+                                            text = ep.synopsis,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                }
+                                if (ep.runtimeMinutes > 0) {
+                                    Text(
+                                        text = "${ep.runtimeMinutes}m",
+                                        style = LoopaExpressiveText.MonoMetaLabel.copy(fontFeatureSettings = "tnum"),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    if (totalSeasonEps > 5) {
+                        item(key = "detail_episodes_expand_toggle_${activeSeason.seasonNumber}") {
+                            Surface(
+                                onClick = { showAllEpisodes = !showAllEpisodes },
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                contentColor = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 20.dp)
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .testTag("detail_episodes_expand_toggle"),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                                    horizontalArrangement = Arrangement.Center,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = if (showAllEpisodes) "Show less" else "Show all $totalSeasonEps episodes",
+                                        style = MaterialTheme.typography.labelLarge,
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Icon(
+                                        imageVector = if (showAllEpisodes) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // ═══════════════════════════════════════════════════════════════════════
+        // 6. DIARY WATCHED DATE & PERSONAL NOTES
+        // ═══════════════════════════════════════════════════════════════════════
+        item(key = "detail_diary_and_notes") {
+            val formattedDate = remember(media.watchedDateMillis) {
+                media.watchedDateMillis?.let { millis ->
+                    runCatching { DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(millis)) }.getOrNull()
+                }
+            }
+
+            Surface(
+                shape = RoundedCornerShape(26.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp),
+            ) {
+                Column(
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.detail_diary_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.CalendarMonth,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                            Text(
+                                text = if (formattedDate != null) {
+                                    stringResource(R.string.detail_diary_logged_on, formattedDate)
+                                } else {
+                                    stringResource(R.string.detail_diary_not_logged)
+                                },
+                                style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (media.watchedDateMillis != null) {
+                                TextButton(
+                                    onClick = { onUpdateWatchedDate(media.id, null) },
+                                    modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                                ) {
+                                    Text(stringResource(R.string.detail_diary_clear_date))
+                                }
+                            }
+                            OutlinedButton(
+                                onClick = { showDatePicker = true },
+                                shape = CircleShape,
+                                modifier = Modifier
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .testTag("detail_pick_date_button"),
+                            ) {
+                                Text(stringResource(R.string.detail_diary_pick_date))
+                            }
+                        }
+                    }
+
+                    Text(
+                        text = stringResource(R.string.detail_notes_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+
+                    OutlinedTextField(
+                        value = notesDraft,
+                        onValueChange = { notesDraft = it },
+                        placeholder = { Text(stringResource(R.string.detail_notes_placeholder)) },
+                        shape = RoundedCornerShape(18.dp),
+                        minLines = 3,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("detail_notes_input"),
+                    )
+
+                    Button(
+                        onClick = { onSaveNotes(notesDraft) },
+                        shape = CircleShape,
+                        modifier = Modifier
+                            .align(Alignment.End)
+                            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                            .testTag("detail_save_notes_button"),
+                    ) {
+                        Text(stringResource(R.string.detail_save_notes))
+                    }
+                }
+            }
+        }
+
+        // ═══════════════════════════════════════════════════════════════════════
+        // 7. CAST HORIZONTAL STRIP AT BOTTOM
+        // ═══════════════════════════════════════════════════════════════════════
+        if (media.cast.isNotEmpty()) {
+            item(key = "detail_cast_section") {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("detail_cast_section"),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text(
+                        text = "Cast",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(horizontal = 20.dp),
+                    )
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 20.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        itemsIndexed(media.cast, key = { idx, c -> "cast_${idx}_${c.name}" }) { _, member ->
+                            DetailCastCard(member = member)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showCollectionPickerDialog) {
+        AlertDialog(
+            onDismissRequest = { showCollectionPickerDialog = false },
+            shape = RoundedCornerShape(28.dp),
+            title = {
+                Text(
+                    text = stringResource(R.string.detail_collections_title),
+                    style = MaterialTheme.typography.headlineSmall,
+                )
+            },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(280.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    TextButton(
+                        onClick = { showNewCollectionInline = !showNewCollectionInline },
+                        modifier = Modifier
+                            .align(Alignment.End)
+                            .testTag("detail_new_collection_toggle"),
+                    ) {
+                        Text(if (showNewCollectionInline) "Hide New" else "+ New Collection")
+                    }
+
+                    if (showNewCollectionInline) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .defaultMinSize(minHeight = 48.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                                    contentAlignment = Alignment.CenterStart,
+                                ) {
+                                    if (newCollectionDraft.isEmpty()) {
+                                        Text(
+                                            text = "Collection name…",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                    BasicTextField(
+                                        value = newCollectionDraft,
+                                        onValueChange = { newCollectionDraft = it },
+                                        singleLine = true,
+                                        textStyle = MaterialTheme.typography.bodyLarge.copy(
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                        ),
+                                        cursorBrush = SolidColor(expressive.activePillBg),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .testTag("detail_new_collection_input"),
+                                    )
+                                }
+                            }
+                            Button(
+                                onClick = {
+                                    val clean = newCollectionDraft.trim()
+                                    if (clean.isNotEmpty()) {
+                                        onCreateAndAddCollection(clean)
+                                        newCollectionDraft = ""
+                                        showNewCollectionInline = false
+                                    }
+                                },
+                                enabled = newCollectionDraft.isNotBlank(),
+                                shape = CircleShape,
+                                modifier = Modifier
+                                    .align(Alignment.End)
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .testTag("detail_new_collection_confirm"),
+                            ) {
+                                Text("Create & Add")
+                            }
+                        }
+                    }
+
+                    if (customCollections.isEmpty()) {
+                        Text(
+                            text = stringResource(R.string.detail_collections_empty),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else {
+                        customCollections.forEach { collection ->
+                            val isIncluded = media.id in collection.mediaIds
+                            Surface(
+                                onClick = { onToggleMediaInCollection(collection.id, media.id) },
+                                shape = RoundedCornerShape(16.dp),
+                                color = if (isIncluded) {
+                                    expressive.activePillBg.copy(alpha = 0.22f)
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainerHigh
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .testTag("detail_collection_row_${collection.id}"),
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    Checkbox(
+                                        checked = isIncluded,
+                                        onCheckedChange = {
+                                            onToggleMediaInCollection(collection.id, media.id)
+                                        },
+                                    )
+                                    Text(
+                                        text = collection.emoji,
+                                        style = MaterialTheme.typography.titleMedium,
+                                    )
+                                    Text(
+                                        text = collection.name,
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.weight(1f),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = pluralStringResource(
+                                            R.plurals.titles_count,
+                                            collection.mediaIds.size,
+                                            collection.mediaIds.size,
+                                        ),
+                                        style = LoopaExpressiveText.MonoMetaLabel.copy(fontFeatureSettings = "tnum"),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { showCollectionPickerDialog = false },
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                ) {
+                    Text("Done")
+                }
+            },
+        )
+    }
+
+    if (showRemoveConfirmDialog) {
+        AlertDialog(
+            onDismissRequest = { showRemoveConfirmDialog = false },
+            shape = RoundedCornerShape(28.dp),
+            title = {
+                Text(
+                    text = stringResource(R.string.detail_remove_confirm_title),
+                    style = MaterialTheme.typography.headlineSmall,
+                )
+            },
+            text = {
+                Text(
+                    text = stringResource(R.string.detail_remove_confirm_message, safeTitle),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showRemoveConfirmDialog = false
+                        onRemoveFromLibrary()
+                    },
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError,
+                    ),
+                    modifier = Modifier
+                        .defaultMinSize(minHeight = 48.dp)
+                        .testTag("detail_remove_confirm_button"),
+                ) {
+                    Text(stringResource(R.string.detail_remove_confirm_action))
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showRemoveConfirmDialog = false },
+                    modifier = Modifier
+                        .defaultMinSize(minHeight = 48.dp)
+                        .testTag("detail_remove_cancel_button"),
+                ) {
+                    Text(stringResource(R.string.new_collection_cancel))
+                }
+            },
+        )
+    }
+
+    if (showDatePicker) {
+        val safeInitialMillis = media.watchedDateMillis
+            ?.takeIf { it in 0L..4102444800000L }
+            ?: System.currentTimeMillis()
+        val datePickerState = rememberDatePickerState(
+            initialSelectedDateMillis = safeInitialMillis,
+        )
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onUpdateWatchedDate(media.id, datePickerState.selectedDateMillis)
+                        showDatePicker = false
+                    },
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                ) {
+                    Text(stringResource(R.string.detail_diary_pick_date))
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showDatePicker = false },
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                ) {
+                    Text(stringResource(R.string.new_collection_cancel))
+                }
+            },
+        ) {
+            DatePicker(state = datePickerState)
+        }
+    }
+}
+
+@Composable
+private fun DetailMonoCell(
+    label: String,
+    value: String,
+    inkColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(
+            text = label,
+            style = LoopaExpressiveText.MonoMetaLabel,
+            color = inkColor.copy(alpha = 0.72f),
+        )
+        Text(
+            text = value,
+            style = LoopaExpressiveText.MonoMetaValue,
+            color = inkColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun DetailCastCard(member: CastMember) {
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier.width(112.dp),
+    ) {
+        Column(
+            modifier = Modifier.padding(10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            var photoError by remember(member.profileUrl) { mutableStateOf(false) }
+            Box(
+                modifier = Modifier
+                    .size(72.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (!member.profileUrl.isNullOrBlank() && !photoError) {
+                    AsyncImage(
+                        model = member.profileUrl,
+                        contentDescription = member.name,
+                        contentScale = ContentScale.Crop,
+                        onError = { photoError = true },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    val initials = member.name
+                        .split(" ")
+                        .filter { it.isNotBlank() }
+                        .take(2)
+                        .joinToString("") { it.first().uppercaseChar().toString() }
+                        .ifEmpty { "?" }
+                    Text(
+                        text = initials,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
+            Text(
+                text = member.name,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (member.character.isNotBlank()) {
+                Text(
+                    text = member.character,
+                    style = LoopaExpressiveText.MonoMetaLabel,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}

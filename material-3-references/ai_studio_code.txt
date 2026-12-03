@@ -1,0 +1,109 @@
+Great audit. Now create the complete **Material 3 Expressive Design System (`docs/DESIGN.md`)** and a **phased Implementation Plan** to completely transform **BOTH the Android App (`app/`) and the Website (`website/`)** from the ground up, then execute the redesign once I approve the plan (or start immediately if I say proceed).
+
+### CRITICAL MANDATE — TOTAL TRANSFORMATION, NOT A RECOLOR
+Do **NOT** just swap hex codes or keep the old dark-only angular amber layout with rounded corners. You must **completely re-architect every screen, typography scale, layout hierarchy, card geometry, toolbar, FAB, progress control, navigation chrome, and micro-interaction** into a vibrant, playful, editorial **Material 3 Expressive** experience—while keeping 100% of Loopa's existing Supabase Realtime sync, Room DB v9 / `IDBStore` offline-first LWW engine, Cloudflare Worker AI Semantic Search, TMDB/Jikan/AniList hydration, Auth, and 1-Click Data Portability working seamlessly underneath.
+
+If visual reference images exist in `references/` or `platform_references/`, inspect them directly and anchor the flagship visual identity on the **Electric Lavender + Deep Royal Plum + Velvet Aubergine + Candy Coral + Acid-Lime + Periwinkle + Royal Cobalt** expressive editorial language below.
+
+---
+
+### 1. SIGNATURE COLOR ARCHITECTURE (5 Expressive Worlds + Light/Dark + Android 12+ Dynamic Color)
+Retire the old dark-only `#0F0E0C` / `#E8A87C` restriction. Every screen must use centralized semantic + expressive tokens (zero hardcoded hex values in UI components), supporting **Light Mode**, **Dark Mode**, **System Mode**, **5 Curated Expressive Color Worlds**, and **Android 12+ System Dynamic Color** (off by default on first launch so the flagship Electric Lavender aesthetic shines immediately, 1-tap toggleable in Settings):
+
+1. **World 1 — Electric Lavender *(Flagship Default)***:
+   - **Light Editorial Stage**: Saturated Electric Lavender `#CA94FF` full-bleed hero canvas with `#0A0312` pitch-black ink, `#B578F5` subtle stage pills, crisp pure-white `#FFFFFF` inactive pills (`#11051C` ink) vs. **Deep Royal Plum `#3A006E`** active pills (`#ECD6FF` ink).
+   - **Dark Editorial Stage**: **Velvet Aubergine `#260738`** hero stage with `#F5E4FF` ink, `#CA94FF` active pills (`#210042` ink), `#3C1757` inactive pills.
+   - **Orchid Mist Reading/Scrubber Sheet**: `#FAF0FF` (Light) / `#1F0E2E` (Dark), with chunky **Royal Violet Squircle `#7C2AE8`** primary play/log controls and `#E7C2FF` thick scrubber tracks.
+   - **Signature Multi-Chromatic Pop Accents (used intentionally across both Light & Dark)**:
+     - **Velvet Aubergine `#260738`** + glowing `#CA94FF` wave ring (`Now Watching` Breathing card)
+     - **Luminous Lavender `#C38CFF`** floating toolbar housing an embedded **Deep Royal Plum `#3A006E`** Split Button
+     - **Candy Coral `#FF8C8C`** (`#1D0407` ink) stacked Pill FAB menu over **Micro-Dotted Obsidian `#0B0A10`** (`#443B5C` dot matrix)
+     - **Neon Acid-Lime `#EAFF96`** (`#111800` ink), **Electric Periwinkle `#9FA8FF`** (`#151852` ink), and **Ice Sky `#BDD2FF`** (`#102247` ink) for the Stacked Wallet Deck cards
+     - **Royal Cobalt `#0E42E0`** + **Coral-Vermilion `#FF6B63`** for AI Vibe Stepped Pixel-Arch cards
+     - **Electric Cyan `#00B2FF`** for active weight-morphing stat tiles & vivid floating search capsule
+2. **World 2 — Cobalt Coral**: `#0E42E0` Royal Cobalt + `#FF6B63` Coral + `#00B2FF` Cyan
+3. **World 3 — Acid Cardfolio**: `#EAFF96` Neon Acid-Lime + `#0B0A10` Pitch Obsidian + `#9FA8FF` Periwinkle
+4. **World 4 — Solar Amber *(Evolved Loopa Heritage)***: `#FFA970` Tangerine + `#4D1700` Espresso + `#E05224` Terracotta
+5. **World 5 — Cyan Surge**: `#33C4FF` Electric Cyan + `#0B1433` Midnight Indigo + `#989BFF` Periwinkle
+
+---
+
+### 2. 5-VOICE MATERIAL 3 EXPRESSIVE TYPOGRAPHY SYSTEM
+Replace single-font `DM Sans`-only styling with a dramatic **5-voice editorial typography system** (bundle `.ttf` variable fonts locally in `app/src/main/res/font/` on Android using `FontVariation.weight(...)` on API 26+ with safe fallback on lower APIs; load via Google Fonts on Web):
+
+1. **Editorial Italic Display — `Playfair Display` (Black `900` Italic, tight tracking `-1.6sp`, `scaleX = 0.88–0.90`)**:
+   - Giant `44sp–60sp` edge-to-edge compressed forward-slanted uppercase hero wordmarks on Discover & Media Detail stages.
+2. **Wide Geometric & Hollow Outlined Display — `Syne` (Bold `700` / ExtraBold `800`)**:
+   - Wide uppercase Cobalt AI card headers AND **true hollow stroked outline display wordmarks** (`TextStyle(drawStyle = Stroke(...))` in Compose; `color: transparent; -webkit-text-stroke: 2.2px` on Web) on Watchlist Deck hero cards.
+3. **Weight-Morphing Tall Numerals — `Big Shoulders Display` (Thin `200` ↔ Black `900`)**:
+   - Ultra-tall `54sp–56px` tabular numerals on Watch Rhythm stats tiles that **morph live from Hairline Thin (inactive) to Heavy Black (active)** when tapped, plus slanted celebration stickers (`EP LOGGED!`, `VIBE!`).
+4. **Technical Monospace — `JetBrains Mono` (Medium `500` / Bold `700`)**:
+   - Precision 2-column editorial metadata grids (`Creator ↗`, `Format`, `Release`, `Vibe Match`), episode progress codes (`S01 · E05 / 08`), deck counters (`••• 03`), and sync timestamps.
+5. **Clean UI & Controls — `DM Sans` (Regular `400` / Medium `500` / Bold `700`)**:
+   - Accessible body copy, inputs, navigation labels, and buttons.
+
+---
+
+### 3. MANDATORY CUSTOM M3 EXPRESSIVE GEOMETRY & INTERACTIVE PRIMITIVES
+Build a shared, reusable Expressive UI component library on BOTH Android (Jetpack Compose `Canvas`/`GenericShape`/`Spring`) and Web (SVG + CSS `clip-path` + spring `cubic-bezier(0.34, 1.56, 0.64, 1)`):
+
+1. **Duotone Editorial Poster Component**: Toggleable live between *Editorial Violet/World Duotone Tint* (`ColorMatrix` saturation + glaze on Android; `filter: grayscale(85%)` + `mix-blend-mode: multiply` on Web) and *Full Vivid Color*, supporting arbitrary clipping shapes.
+2. **12-Wave Animated Scalloped Circular Progress Ring (`WavyCircularBreathingRing`)**: Organic rotating/breathing wavy circular progress ring with a chunky center squircle action button—tapping logs `+1 Ep` live with spring bounce and pops a slanted `EP LOGGED!` sticker.
+3. **Stepped Pixel-Arch Poster Crop (`SteppedPixelArchShape`)**: Stair-stepped geometric polygon silhouette (`GenericShape` on Android, `clip-path: polygon(...)` on Web) paired with an animated sinusoidal white wavy linear progress bar + tall vertical scrubber thumb.
+4. **Interactive Stacked Overlapping Wallet Deck (`StackedWalletDeck`)**: Overlapping Acid-Lime (`WATCHING` + 14-point Starburst medallion + Hollow Outlined Title), Periwinkle (`UP NEXT` + 4-lobe Clover), and Ice-Sky (`COMPLETED` + Pentagon) cards. Tapping any card spring-promotes it to the active hero card and filters the tracked list below.
+5. **Weight-Morphing 2×2 Stat Tiles (`WeightMorphingStatTile`)**: Interactive `HOURS`, `ACTIVE`, `EPISODES`, and `SCORE` tiles switching between vivid cyan/primary fill + Heavy Black `Big Shoulders Display` numerals and dark tonal fill + Hairline Thin numerals.
+6. **Orbiting Poster Bubble Cluster (`PosterBubbleCluster`)**: Varied-size circular & 8-lobe scalloped poster thumbnails orbiting together at the top of Search; tapping any bubble opens its detail view.
+7. **Vivid Floating Pill Search Capsule**: Saturated outer pill housing mode/send icons and cradling a **crisp pure-white inner pill text input**.
+8. **Orchid Mist Media Scrubber Sheet**: Editorial serif synopsis + thick lilac scrubber bar with tall vertical plum thumb + circular `-1 Ep` rewind button + chunky `68dp` Royal Violet Squircle `+1 Ep` / `Mark Watched` button.
+9. **Detached Floating Lavender Toolbar with Embedded Royal Plum Split Button**: Floating `#C38CFF` capsule hovering above bottom insets on Media Detail with dark-plum quick icons (`Sync`, `Notes`, `Share`) + an embedded `#3A006E` Split Button (`[✓ Status | ⌄]`) with full watchlist status dropdown.
+10. **Expandable Candy-Coral Pill FAB Stack over Micro-Dotted Obsidian Scrim**: Expanding the squircle Coral FAB dims the entire viewport into a `#0B0A10` micro-dot matrix scrim and springs out stacked Candy-Coral pills (`Log Movie`, `Log Series`, `Log Anime`, `Ask AI Vibe`) above a circular Coral `×`.
+11. **Pill-in-Pill Segmented Toggles & Segmented Grouped Lists**: Outer rounded corners (`24dp`) on first/last rows, tight inner corners (`6dp`) between grouped rows.
+12. **Expressive Morphing Polygon Loader**: Continuously rotating multi-lobe bloom ↔ starburst loader for AI Semantic Search and hydration loading states.
+
+---
+
+### 4. SCREEN-BY-SCREEN REDESIGN BLUEPRINT (1:1 PARITY ACROSS ANDROID & WEB)
+Redesign **every single existing screen, drawer, and modal** discovered in your audit:
+
+1. **Discover / Home**:
+   - Full-bleed **Electric Lavender Editorial Hero Stage** (bleeding seamlessly edge-to-edge under status bar on Android) with `Tonight's Pick` pill, **Duotone ↔ Vivid** toggle, crisp White vs. Deep Royal Plum media-type pills (`ALL`, `MOVIES`, `SERIES`, `ANIME`), giant compressed italic `Playfair Display` hero wordmark, duotone framed backdrop, and 2-column `JetBrains Mono` metadata grid.
+   - **Velvet Aubergine `Now Watching` Wavy Scalloped Episode Ring Card** (with `Next Show` switcher + live `+1 Ep` tap + slanted `EP LOGGED!` sticker).
+   - **Royal Cobalt + Coral Stepped Pixel-Arch `AI Vibe Picks` Carousel** with animated white wavy progress bars.
+   - **Trending Editorial Mosaic** (2-column mobile / responsive multi-column web) with high-contrast pill tags.
+2. **My Lists / Watchlist (`Cardfolio` Command Center)**:
+   - Full **Micro-Dotted Obsidian Canvas** with `Cardfolio` wide display header and top-right **Pill-in-Pill `[Deck | Grid]`** switch.
+   - **Interactive `StackedWalletDeck`** (`Watching` / `Up Next` / `Completed`) + compact secondary pills (`On Hold`, `Dropped`).
+   - **2×2 Weight-Morphing `Watch Rhythm` Stat Tiles** (`HOURS`, `ACTIVE`, `EPISODES`, `SCORE`).
+   - Dark **Segmented Grouped Watchlist** (or 2-column grid) with inline `+1 Ep` Acid-Lime pills + **Frosted Floating Bottom Pill CTA (`✳ Quick Log`)**.
+3. **Search & AI Semantic Vibe**:
+   - Header + Pill-in-Pill `[Fast | AI Vibe]` switch + oversized slanted **`VIBE!`** sticker badge when AI mode is active.
+   - **Orbiting `PosterBubbleCluster`** card at top.
+   - **Vivid Floating Pill Search Capsule** with pure-white inner text input, media-type filter pills, colorful mood prompt pills, **Expressive Morphing Polygon Loader** during Cloudflare Worker AI calls, and segmented editorial result cards displaying AI match `%` + reasoning.
+4. **Media Detail & Episode Tracker** *(Full-screen on Compact; Persistent Split-Pane on Expanded/Desktop)*:
+   - Edge-to-edge **Electric Lavender Editorial Hero** with back pill, Duotone toggle, giant compressed italic title, framed poster, and 2-column monospace metadata grid.
+   - **Orchid Mist Editorial Synopsis & Scrubber Card** with `-1 Ep` rewind circle and `68dp` Royal Violet squircle `+1 Ep`.
+   - **1–10 Shape-Morphing Rating Strip** (circles spring-morphing into Acid-Lime squircles on tap).
+   - **Vibe DNA** multi-color pills, **Segmented Grouped Episode Checklist** with season selector & `Mark Season Watched`, and **Personal Notes** editor.
+   - Pinned **Floating Electric Lavender Toolbar with Embedded Royal Plum Split Button**.
+5. **Settings, Auth & Data Portability (`Studio`)**:
+   - **Interactive Mini-Phone Color World Studio**: Horizontal row of live mini phone screen mockups for all 5 worlds + `System / Light / Dark` pills + Android 12+ System Dynamic Color toggle.
+   - Supabase Account / Auth card (redesigned into M3 Expressive cards & modals — no legacy dark-amber styling left behind!).
+   - Realtime LWW Sync status & offline queue indicator card (Velvet Aubergine styled).
+   - Segmented **1-Click Data Portability** rows (Export JSON, Export RFC 4180 CSV, Import Loopa/Letterboxd/IMDb/MAL XML/Trakt).
+   - **Reduce Expressive Motion** toggle (honoring system `prefers-reduced-motion` on Web) + Localization & RTL readiness.
+
+---
+
+### 5. CROSS-PLATFORM NAVIGATION, ACCESSIBILITY & GLOBAL LAUNCH RULES
+- **Consistent Adaptive Navigation**:
+  - Compact phones (`< 600dp` Android / `< 720px` Web): Expressive Bottom Navigation Bar (automatically adapting to dark obsidian on the `Cardfolio` My Lists tab).
+  - Tablets / Foldables (`600dp–839dp` / `720px–1119px`): Expressive `NavigationRail`.
+  - Expanded Tablets / Desktops (`>= 840dp` / `>= 1120px`): `NavigationRail` + **Canonical List-Detail Split-Pane**.
+- **Accessibility**: `48dp`/`48px` minimum touch targets, meaningful `contentDescription` / `aria-label` on all icons/buttons, edge-to-edge `enableEdgeToEdge()` + proper `WindowInsets` on Android, and full Reduced Motion support.
+- **Localization & RTL**: Externalize 100% of user-facing strings (`app/src/main/res/values/strings.xml` + `<plurals>` on Android; `website/i18n/en.json` on Web), use logical `Start`/`End` & CSS `margin-inline`/`inset-inline` properties, and `Icons.AutoMirrored` so RTL languages mirror cleanly.
+- **Zero Regression Guarantee**: Wire every button, episode toggle, status change, rating, note, AI search, sync queue, and import/export action to Loopa's **real existing Room/Supabase/Cloudflare Worker/IDBStore repositories**—zero mock dead-ends, zero broken sync, and bump `sw.js` cache version cleanly on Web.
+
+---
+
+### DELIVERABLE ORDER
+First, present your **Phased Implementation Plan** (listing exact files to update/create in `docs/DESIGN.md`, `app/`, and `website/`, plus build/verification steps for Gradle and Web CSS). Once I confirm, execute phase by phase, verifying that both the Android Gradle build and the Web PWA compile and render with zero errors and zero leftover v2.3 dark-amber UI screens.

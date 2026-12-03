@@ -11,10 +11,12 @@ import androidx.room.PrimaryKey
  * using Last-Write-Wins via [enqueuedAt] vs the remote row's updated_at.
  *
  * Supported [opType] values:
- *   "UPSERT_MEDIA"   — insert or update a media_items row
- *   "DELETE_MEDIA"   — delete a media_items row
- *   "UPSERT_EPISODE" — insert or update a watched_episodes row
- *   "DELETE_EPISODE" — delete a watched_episodes row
+ *   "UPSERT_MEDIA"      — insert or update a media_items row
+ *   "DELETE_MEDIA"      — delete a media_items row
+ *   "UPSERT_EPISODE"    — insert or update a watched_episodes row
+ *   "DELETE_EPISODE"    — delete a watched_episodes row
+ *   "UPSERT_COLLECTION" — insert or update a collections row
+ *   "DELETE_COLLECTION" — delete a collections row
  */
 @Entity(tableName = "pending_ops")
 data class PendingOpEntity(

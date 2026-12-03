@@ -240,7 +240,49 @@ const LoopaSearchEngine = {
     getCachedCorrection(query) {
         if (!query) return null;
         return this.queryCorrectionCache.get(query.toLowerCase().trim()) || null;
+    },
+
+    /**
+     * Hybrid local intent classifier: determines whether a search query
+     * should be routed directly to Gemini AI Vibe Search instead of exact title search.
+     * @param {string} query
+     * @returns {boolean}
+     */
+    isAiIntentQuery(query) {
+        if (!query || typeof query !== 'string') return false;
+        const normalized = query.toLowerCase().trim();
+        if (!normalized) return false;
+
+        // 1. Conversational / prompt patterns
+        const conversationalPatterns = [
+            'give me', 'recommend', 'suggest', 'looking for',
+            'movies like', 'shows like', 'anime like', 'similar to',
+            'type of', 'starring', 'directed by', 'with ', 'about ', 'where '
+        ];
+        if (conversationalPatterns.some(p => normalized.includes(p))) {
+            return true;
+        }
+
+        // 2. Genre / mood / format descriptor combinations
+        const formatWords = ['movie', 'movies', 'film', 'films', 'series', 'show', 'shows', 'anime'];
+        const descriptorWords = [
+            'action', 'thriller', 'dystopian', 'neon', 'synthwave', 'cyberpunk',
+            'horror', 'comedy', 'sci-fi', 'scifi', 'romance', 'mind-bending',
+            'feel-good', 'dark', 'cozy', 'fantasy', 'drama', 'mystery', 'crime',
+            'animated', 'documentary', 'wholesome', 'sad', 'funny', 'scary',
+            'nostalgic', 'epic', 'gritty', 'surreal'
+        ];
+        const hasFormat = formatWords.some(w => new RegExp(`\\b${w}\\b`).test(normalized));
+        const hasDescriptor = descriptorWords.some(w => new RegExp(`\\b${w}\\b`).test(normalized));
+        if (hasFormat && hasDescriptor) {
+            return true;
+        }
+
+        // 3. Length heuristic: >= 5 words (excluding common title punctuation)
+        const words = normalized.replace(/[:\-–—.,!?'"()]/g, ' ').trim().split(/\s+/).filter(Boolean);
+        return words.length >= 5;
     }
 };
 
 window.LoopaSearchEngine = LoopaSearchEngine;
+window.isAiIntentQuery = (query) => LoopaSearchEngine.isAiIntentQuery(query);

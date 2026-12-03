@@ -15,8 +15,9 @@ export function isAllowedOrigin(origin) {
   if (staticAllowedOrigins.includes(origin)) return true;
   // Match any localhost or 127.0.0.1 on any port (for local dev servers)
   if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return true;
-  // Match Netlify or Cloudflare Pages preview domains
+  // Match Netlify, Vercel, or Cloudflare Pages preview domains
   if (/^https:\/\/[a-z0-9-]+\.netlify\.app$/.test(origin)) return true;
+  if (/^https:\/\/[a-z0-9-]+\.vercel\.app$/.test(origin)) return true;
   if (/^https:\/\/[a-z0-9-]+\.pages\.dev$/.test(origin)) return true;
   return false;
 }

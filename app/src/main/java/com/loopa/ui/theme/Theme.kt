@@ -1,50 +1,80 @@
 package com.loopa.ui.theme
 
+import android.os.Build
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.platform.LocalContext
+import com.loopa.model.ExpressivePalette
+import com.loopa.model.ThemeMode
+import com.loopa.model.ThemePreferences
 
-private val DarkColorScheme = darkColorScheme(
-    primary = md_theme_dark_primary,
-    onPrimary = md_theme_dark_onPrimary,
-    primaryContainer = md_theme_dark_primaryContainer,
-    onPrimaryContainer = md_theme_dark_onPrimaryContainer,
-    secondary = md_theme_dark_secondary,
-    onSecondary = md_theme_dark_onSecondary,
-    secondaryContainer = md_theme_dark_secondaryContainer,
-    onSecondaryContainer = md_theme_dark_onSecondaryContainer,
-    tertiary = md_theme_dark_tertiary,
-    onTertiary = md_theme_dark_onTertiary,
-    tertiaryContainer = md_theme_dark_tertiaryContainer,
-    onTertiaryContainer = md_theme_dark_onTertiaryContainer,
-    error = md_theme_dark_error,
-    errorContainer = md_theme_dark_errorContainer,
-    onError = md_theme_dark_onError,
-    onErrorContainer = md_theme_dark_onErrorContainer,
-    background = md_theme_dark_background,
-    onBackground = md_theme_dark_onBackground,
-    surface = md_theme_dark_surface,
-    onSurface = md_theme_dark_onSurface,
-    surfaceVariant = md_theme_dark_surfaceVariant,
-    onSurfaceVariant = md_theme_dark_onSurfaceVariant,
-    outline = md_theme_dark_outline,
-    inverseOnSurface = md_theme_dark_inverseOnSurface,
-    inverseSurface = md_theme_dark_inverseSurface,
-    inversePrimary = md_theme_dark_inversePrimary,
-    surfaceTint = md_theme_dark_surfaceTint,
-    outlineVariant = md_theme_dark_outlineVariant,
-    scrim = md_theme_dark_scrim,
-)
+val LocalReducedMotion = staticCompositionLocalOf { false }
+val LocalIsDarkTheme = staticCompositionLocalOf { false }
+val LocalLoopaExpressiveColors = staticCompositionLocalOf {
+    loopaExpressiveColors(ExpressivePalette.ELECTRIC_LAVENDER, darkTheme = false)
+}
+
+object LoopaThemeTokens {
+    val expressive: LoopaExpressiveColors
+        @Composable get() = LocalLoopaExpressiveColors.current
+
+    val isDark: Boolean
+        @Composable get() = LocalIsDarkTheme.current
+}
 
 @Composable
-fun MyApplicationTheme(
-    darkTheme: Boolean = true, // Loopa is always dark mode
-    dynamicColor: Boolean = false, // Force custom colors
+fun LoopaTheme(
+    preferences: ThemePreferences = ThemePreferences(),
     content: @Composable () -> Unit,
 ) {
-    MaterialTheme(
-        colorScheme = DarkColorScheme, 
-        typography = Typography, 
-        content = content
-    )
+    val darkTheme = when (preferences.themeMode) {
+        ThemeMode.SYSTEM -> isSystemInDarkTheme()
+        ThemeMode.LIGHT -> false
+        ThemeMode.DARK -> true
+    }
+
+    val context = LocalContext.current
+    val baseExpressive = loopaExpressiveColors(preferences.palette, darkTheme)
+
+    val colorScheme = if (preferences.useDynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+    } else {
+        loopaColorScheme(preferences.palette, darkTheme)
+    }
+
+    // When Android 12+ Dynamic Color is enabled, harmonize primary stage & pills with wallpaper tones
+    val expressive = if (preferences.useDynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        baseExpressive.copy(
+            stageBg = colorScheme.primaryContainer,
+            onStage = colorScheme.onPrimaryContainer,
+            activePillBg = colorScheme.primary,
+            onActivePill = colorScheme.onPrimary,
+            toolbarBg = colorScheme.primaryContainer,
+            onToolbar = colorScheme.onPrimaryContainer,
+            splitButtonBg = colorScheme.primary,
+            onSplitButton = colorScheme.onPrimary,
+            royalSquircleBg = colorScheme.primary,
+            onRoyalSquircle = colorScheme.onPrimary,
+        )
+    } else {
+        baseExpressive
+    }
+
+    CompositionLocalProvider(
+        LocalReducedMotion provides preferences.reducedMotion,
+        LocalIsDarkTheme provides darkTheme,
+        LocalLoopaExpressiveColors provides expressive,
+    ) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = LoopaTypography,
+            shapes = LoopaShapes,
+            content = content,
+        )
+    }
 }

@@ -1,50 +1,189 @@
-# Visual Identity & Design System: Loopa
+# Loopa v3.5 Material 3 Expressive Design System
+*Single Source of Truth across Native Android (`app/`) and Progressive Web App (`website/`)*
 
-## Overview
+---
 
-Loopa reads like the opening credits of an action thriller. The canvas is a deep, cinematic charcoal. The brand voltage relies on the classic Hollywood contrast trick: Amber accents against a dark base, with strict angularity and momentum. 
+## 1. Executive Summary & Design Vision
 
-## 1. Master Design Tokens
+Loopa is a pure, hyper-focused media tracker for Movies, TV Series, and Anime (zero streaming or playback chrome). The v3.5 design system elevates Loopa into a vibrant, tactile, editorial **Material 3 Expressive** experience specifically tailored for media tracking.
 
-The following JSON configuration acts as the **single source of truth** across Web (Tailwind) and Android (Compose).
+Taking inspiration from Material 3 Expressive's design foundation:
+- **Cinematic Spotlight Marquee**: Full-bleed hero stage with dramatic editorial typography, duotone color glazing, and technical monospace metadata dossiers.
+- **Episode Pulse & Active Tracking**: Purpose-built media tracking widget with an organic 12-wave progress ring, center `+1 Ep` tactile squircle action, and spring-animated celebratory feedback.
+- **AI Semantic Vibe Showcase**: Curated media discovery powered by Gemini 2.5 Flash Lite with expressive stepped-arch silhouettes and animated wavy progress indicators.
+- **Media Collection Deck & Watch Rhythm Dashboard**: High-impact status category deck (Watching, Plan to Watch, Completed, On Hold, Dropped) paired with interactive weight-morphing telemetry tiles (`HOURS`, `ACTIVE`, `EPISODES`, `SCORE`).
+- **5 Curated Color Worlds**: High-saturation dual-mode palettes (Electric Lavender flagship, Cobalt Coral, Acid Studio, Solar Cinema, Cyan Surge) with Light Editorial and Dark Cinematic schemes, plus Android 12+ Monet Dynamic Color support.
+- **5-Voice Editorial Typography Scale**: Theatrical typographic pairing combining editorial italic serifs, wide outlined grotesques, tall weight-morphing numerals, precision technical monospace, and clean UI sans.
+- **Physics-Based Spring Motion**: Natural physical momentum, lively overshoot bounce on shape morphs and button taps, and comprehensive accessibility reduced-motion safeguards.
+- **Zero-Compromise Parity**: A synchronized 1:1 token architecture shared between Jetpack Compose (`app/`) and CSS Custom Properties (`website/`).
 
-### Colors
-- **Base** (`#0F0E0C` / `loopBase`): Primary canvas / page background.
-- **Surface** (`#1A1915` / `loopSurface`): Cards, containers, modals.
-- **Raised** (`#242320` / `loopRaised`): Hover states, elevated elements, inputs.
-- **Amber** (`#E8A87C` / `loopAmber`): Primary brand accent, CTAs, active states.
-- **Amber Strong** (`#D4845A` / `loopAmberStrong`): Pressed states, gradient end.
-- **Amber Subtle** (`#2A1F17` / `loopAmberSubtle`): Chip/tag backgrounds, amber container.
-- **Text Primary** (`#F0EDE8` / `textPrimary`): Headlines, primary UI text.
-- **Text Secondary** (`#A09990` / `textSecondary`): Labels, metadata, secondary text.
-- **Text Muted** (`#5C574F` / `textMuted`): Captions, placeholders, disabled text.
-- **Success** (`#7AB87A` / `loopSuccess`): Watched / completed state.
-- **Error** (`#C87070` / `loopError`): Error, delete, danger actions.
+---
 
-### Borders (Opacity adjustments on Text Primary)
-- **Border Subtle**: `#F0EDE8` @ 7% opacity (`rgba(240,237,232,0.071)`) — Hairline dividers.
-- **Border Default**: `#F0EDE8` @ 12% opacity (`rgba(240,237,232,0.122)`) — Card borders.
-- **Border Strong**: `#F0EDE8` @ 20% opacity (`rgba(240,237,232,0.200)`) — Focus rings.
+## 2. Signature Color Architecture (5 Expressive Worlds)
 
-### Radii
-- **Pill**: `999px / 999.dp`
-- **Card**: `14px / 14.dp`
-- **Badge**: `6px / 6.dp`
-- **Input**: `10px / 10.dp`
-- **Dialog**: `20px / 20.dp`
+Each Color World defines high-saturation signature hero stages, chromatic pop accents, and WCAG AA/AAA-compliant surface/content pairings. Theme preferences (active Color World + Light/Dark/System mode) synchronize across devices in real time via Supabase Auth user metadata (`raw_user_meta_data.color_world` and `raw_user_meta_data.theme_mode`).
 
-### Typography (DM Sans)
-*Note: `BebasNeue` has been deprecated in favor of DM Sans.*
-- **Font Family**: DM Sans
-- **Weights**: 400 (Normal), 500 (Medium), 600 (SemiBold), 700 (Bold), 800 (ExtraBold).
-- **Display Large**: `48sp / Bold`
-- **Headline Large**: `26sp / SemiBold`
-- **Title Large**: `16sp / SemiBold`
-- **Body Large**: `16sp / Normal`
-- **Label Medium**: `11sp / Medium`
+### 2.1 The 5 Expressive Color Worlds Matrix
 
-## 2. Layout & Elevation
+All 5 worlds ship with complete Material 3 Light and Dark schemes (`lightColorScheme` / `darkColorScheme`) alongside extended Expressive chromatic tokens (`LoopaExpressiveColors` / CSS custom properties):
 
-- **Elevation**: relies on stark contrast and hard, directional solid-color drop shadows instead of soft, feathered blurs.
-- **Layout**: Uses masonry and poster-driven grids. Vertical spacing between headers and supporting text is tight to maintain visual cohesion.
-- **Dark Mode**: Dark mode is the ONLY supported mode. Light mode is explicitly not supported to preserve the cinematic aesthetic.
+| World | Editorial Stage Canvas | Active Pill Accent | Inactive Pill | Pop Accents & Indicators |
+| :--- | :--- | :--- | :--- | :--- |
+| **1. Electric Lavender *(Flagship Default)*** | `#CA94FF` (Light) / `#260738` (Dark) | `#3A006E` (Light) / `#CA94FF` (Dark) | `#FFFFFF` (Light) / `#3C1757` (Dark) | Acid-Lime `#EAFF96`, Candy Coral `#FF8C8C`, Periwinkle `#9FA8FF`, Ice Sky `#BDD2FF`, Royal Cobalt `#0E42E0`, Cyan `#00B2FF`, Royal Violet `#7C2AE8` |
+| **2. Cobalt Coral** | `#0E42E0` (Light) / `#091C5E` (Dark) | `#FF6B63` (Vermilion Coral) | `#FFFFFF` (Light) / `#1A2D6E` (Dark) | Electric Cyan `#00B2FF`, Velvet Aubergine `#260738`, Royal Cobalt `#0E42E0`, Lavender `#CA94FF` |
+| **3. Acid Studio** | `#EAFF96` (Light) / `#141A07` (Dark) | `#121700` (Light) / `#EAFF96` (Dark) | `#FFFFFF` (Light) / `#222B12` (Dark) | Periwinkle `#9FA8FF`, Pitch Obsidian `#0B0A10`, Ice Sky `#BDD2FF`, Royal Purple `#545CE8` |
+| **4. Solar Cinema *(Heritage)*** | `#FFA970` (Light) / `#3B1304` (Dark) | `#4D1700` (Light) / `#FFB580` (Dark) | `#FFFFFF` (Light) / `#52200E` (Dark) | Terracotta `#E05224`, Espresso `#2B0E04`, Acid-Lime `#EAFF96`, Coral Vermilion `#FF7A59` |
+| **5. Cyan Surge** | `#33C4FF` (Light) / `#06253D` (Dark) | `#032A42` (Light) / `#33C4FF` (Dark) | `#FFFFFF` (Light) / `#103757` (Dark) | Midnight Indigo `#0B1433`, Periwinkle `#989BFF`, Electric Cyan `#00B2FF`, Azure `#009CE0` |
+
+### 2.2 Core Surface & Background Token Matrix
+
+| Token Role | 1. Electric Lavender | 2. Cobalt Coral | 3. Acid Studio | 4. Solar Cinema | 5. Cyan Surge |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `surface (Light)` | `#F8EEFF` | `#F3F6FF` | `#F6FBE8` | `#FFF6F0` | `#F0FAFF` |
+| `onSurface (Light)` | `#150821` | `#0A132C` | `#131808` | `#26140A` | `#041A26` |
+| `surface (Dark)` | `#120B1A` | `#091026` | `#0D0F12` | `#1A0D08` | `#081321` |
+| `onSurface (Dark)` | `#F5E9FF` | `#E9EFFF` | `#F2F6E6` | `#FFEDE2` | `#E4F6FF` |
+| `surfaceVariant (Light)` | `#EAD7FA` | `#DDE5FA` | `#E3EDD0` | `#F6DFD2` | `#D4EEF9` |
+| `surfaceVariant (Dark)` | `#2E1A42` | `#19264D` | `#23271D` | `#3B2116` | `#172B40` |
+| `surfaceContainer (Light)` | `#EED9FF` | `#E2EAFF` | `#E7F0CE` | `#FDE4D6` | `#D8F1FF` |
+| `surfaceContainer (Dark)` | `#231333` | `#162247` | `#1A1E21` | `#2E1910` | `#12243B` |
+| `surfaceContainerLow (Light)` | `#F5E6FF` | `#ECF1FF` | `#EFF6DD` | `#FFEFE6` | `#E6F6FF` |
+| `surfaceContainerLow (Dark)` | `#1A0F26` | `#0F1836` | `#131618` | `#24130C` | `#0D1B2E` |
+| `surfaceContainerHigh (Light)` | `#E4C6FF` | `#D5E0FF` | `#DCE8BC` | `#F9D7C5` | `#C7E9FF` |
+| `surfaceContainerHigh (Dark)` | `#2E1843` | `#1E2D5C` | `#23282B` | `#3A2116` | `#192F4D` |
+| `outlineVariant (Light)` | `#D0B2EC` | `#BEC8E6` | `#C2CEAA` | `#E0C2B1` | `#B0D1E2` |
+| `outlineVariant (Dark)` | `#492F63` | `#314275` | `#3B4230` | `#543628` | `#2A4359` |
+| `dottedCanvasBg` | `#0B0A10` | `#0B0A10` | `#0B0A10` | `#0B0A10` | `#0B0A10` |
+| `dotMatrixColor` | `#443B5C` | `#443B5C` | `#443B5C` | `#443B5C` | `#443B5C` |
+
+---
+
+## 3. Five-Voice Material 3 Expressive Typography Scale
+
+```
+┌────────────────────────────────────────────────────────────────────────┐
+│ Voice 1: Editorial Italic Display  ─  Instrument Serif (Reg / Italic)  │
+│ Giant 34sp–54sp, -1.4sp tracking, compressed editorial serif           │
+│ Role: Discover & Detail Hero Stage Wordmarks                           │
+│ (Kotlin compat alias: PlayfairDisplayFamily)                           │
+├────────────────────────────────────────────────────────────────────────┤
+│ Voice 2: Wide & Outlined Display   ─  Syne (Bold 700 / ExtraBold 800)  │
+│ 24sp–36sp, wide uppercase/display, stroked hollow outline (2.2dp)      │
+│ Role: Brand Header Titles, Collection Headers, AI Vibe Section Titles  │
+├────────────────────────────────────────────────────────────────────────┤
+│ Voice 3: Morphing Variable Numerals ─ Big Shoulders Display (200 ↔ 900)│
+│ 44sp–56px tabular numerals morphing from Hairline to Heavy on tap      │
+│ Role: 2x2 Watch Rhythm Tiles, Slanted Celebration Stickers (EP LOGGED!)│
+├────────────────────────────────────────────────────────────────────────┤
+│ Voice 4: Technical Monospace       ─  JetBrains Mono (500 / 700)       │
+│ 10sp–16sp tabular monospace with compact line height                   │
+│ Role: 2-Column Metadata Grids (Creator ↗, Runtime, S01·E05, Counts)    │
+├────────────────────────────────────────────────────────────────────────┤
+│ Voice 5: Readable UI Body          ─  Plus Jakarta Sans (400–700)      │
+│ 11sp–15sp clean geometric sans-serif                                   │
+│ Role: Synopses, List Row Metadata, Dialog Descriptions, Nav Labels     │
+│ (Kotlin compat alias: DmSansFamily)                                    │
+└────────────────────────────────────────────────────────────────────────┘
+```
+
+---
+
+## 4. Custom Material 3 Expressive Geometry & Tactile Primitives
+
+All geometry is implemented natively on Android via Compose `GenericShape` / vector paths / `Canvas`, and on Web via scalable SVG / CSS `clip-path` shapes.
+
+1. **Duotone Editorial Poster Component (`LoopaPosterImage` / `.duotone-img`)**:
+   - Renders media poster artwork through a dual-color matrix (`ColorMatrix` saturation attenuation + Violet glaze tint `rgba(156, 77, 255, 0.44)`).
+   - Includes a floating 1-tap pill on the hero stage to instantly toggle between *Duotone* and *Full Natural RGB Color*.
+2. **12-Wave Scalloped Circular Progress Ring (`WavyCircularBreathingRing` / `.wavy-ring`)**:
+   - Organic sinusoidal 12-wave oscillating ring rotating around a centered squircle action button (`+1 Ep`).
+   - Tapping triggers a tactile spring scale bounce (`0.88f -> 1.08f -> 1.0f`), advances progress by 1 episode, and surfaces a slanted `EP LOGGED!` sticker badge.
+3. **Stepped Pixel-Arch Poster Crop (`SteppedPixelArchShape` / `.pixel-arch`)**:
+   - Stair-stepped geometric polygon silhouette applied to poster artwork on the AI Vibe Picks carousel.
+   - Paired with an animated white sinusoidal wavy linear progress bar and a vertical scrubber thumb.
+4. **Interactive Stacked Media Collection Deck (`StackedWalletDeck` / `.wallet-deck`)**:
+   - Overlapping deck of 3 tactile cards: Acid-Lime (`WATCHING` + 14-pt Starburst), Electric Periwinkle (`UP NEXT` + 4-lobe Clover), and Ice Sky (`COMPLETED` + 5-sided Pentagon).
+   - Tapping any card springs it to the foreground with `LoopaMotion.spatialBouncy()` / `--spring-bouncy` and filters the watchlist.
+5. **Weight-Morphing 2×2 Stat Tiles (`WeightMorphingStatTile` / `.stat-grid`)**:
+   - Interactive Watch Rhythm dashboard tiles (`HOURS`, `ACTIVE`, `EPISODES`, `SCORE`).
+   - Active tile expands with vivid Electric Cyan fill and Heavy Black (`wght: 900`) tall numerals; inactive tiles settle into tonal plum with Hairline Thin (`wght: 200`) numerals.
+6. **Orbiting Poster Bubble Cluster (`PosterBubbleCluster` / `.bubble-cluster`)**:
+   - Dynamic header on the Search tab showcasing varied-size circular and 8-lobe scalloped poster thumbnails orbiting together; tapping any bubble opens media details.
+7. **Vivid Floating Pill Search Capsule**:
+   - High-saturation outer pill container (`#00AEFF`) cradling a crisp pure-white inner input capsule with `[Fast | AI Vibe]` pill-in-pill toggle.
+8. **Orchid Mist Media Scrubber Sheet**:
+   - Full-bleed media sheet with editorial synopsis, 12dp thick lilac scrubber track with tall vertical plum thumb, circular `-1 Ep` rewind, and 68dp Royal Violet squircle `+1 Ep`.
+9. **Detached Floating Lavender Toolbar with Embedded Royal Plum Split Button**:
+   - Floating `#C38CFF` capsule hovering above the bottom insets with quick plum icons (`Sync`, `Notes`, `Share`) and an embedded `#3A006E` Split Button (`[✓ Status | ⌄]`).
+10. **Expandable Candy-Coral Pill FAB Stack over Micro-Dotted Obsidian Scrim**:
+    - Expanding the Coral FAB dims the viewport with a `#0B0A10` micro-dot matrix pattern (`#443B5C` dots at 18dp grid intervals) and springs out stacked Candy-Coral pills (`Log Movie`, `Log Series`, `Log Anime`, `Ask AI Vibe`) above a circular Coral `×`.
+11. **Pill-in-Pill Segmented Toggles & Segmented Grouped Lists (`segmentedItemShape`)**:
+    - Outer container with 24dp corner radii; inner adjacent items share tight 6dp inner corners with 2dp hair dividers.
+12. **Expressive Morphing Polygon Loader**:
+    - Continuous rotating and shape-morphing multi-lobe bloom ↔ starburst loader for AI Semantic Search and sync operations.
+
+---
+
+## 5. Screen-by-Screen Architecture & Verification
+
+1. **Discover Screen**:
+   - Cinematic Spotlight Marquee with duotone/vivid toggle and 2-column technical dossier.
+   - Active Episode Pulse with live wavy progress ring, quick-advance squircle, and show switcher.
+   - AI Semantic Vibe Showcase with stepped-arch silhouettes and animated wavy progress.
+   - Curated Media Mosaic with responsive grid cards and format tags.
+2. **My Lists Screen**:
+   - Media Collection Deck (`Watching`, `Plan to Watch`, `Completed`, `On Hold`, `Dropped`).
+   - Watch Rhythm Telemetry (`Hours`, `Active Shows`, `Episodes`, `Avg Score`).
+   - Welded List & Poster Grid views with inline episode steppers.
+   - Floating Quick Log CTA.
+3. **Search & AI Discovery Screen**:
+   - Floating Pill Search Capsule with pure-white inner well and mode switcher (`[Fast | Gemini AI]`).
+   - Trending Poster Orbit carousel.
+   - Expressive Morphing Polygon Loader during query execution.
+   - AI Match cards with percentage badge and rationale breakdown.
+4. **Media Detail Dossier**:
+   - Edge-to-edge backdrop header with duotone toggle and back navigation.
+   - 2-column metadata dossier.
+   - Detached floating toolbar with status Split Button.
+   - Tactile episode scrubber with `-1 / +1` controls.
+   - Shape-morphing 1-10 rating strip.
+   - Season and episode checklist with 1-tap check-off.
+5. **Settings & Studio Screen**:
+   - Mini-Phone Color World Studio with live previews of all 5 worlds.
+   - Single Light / Dark mode toggle.
+   - Monet Dynamic Color toggle.
+   - Supabase Realtime sync status & offline LWW queue monitor with manual flush button.
+   - 1-Click Data Portability (JSON, CSV, Letterboxd, IMDb, MAL XML, Trakt).
+   - Reduced Motion & Accessibility options.
+
+---
+
+## 6. Brand Identity, SVG Logos & Multi-Platform Asset System
+
+> [!NOTE]
+> **Finalized Production Identity (v3.5)**: **Variant B — Tactile Loop + Seamless Intersection Play** (`9.5px` capsule infinity stroke paired with a `9.5px` rounded Play Triangle nested at the `(54, 54)` crossover) locked up with the **Syne Bold (`700`)** `Loopa` wordmark.
+
+### 6.1 Evolution from Legacy v2.3 Assets
+Legacy archives (`legacy_app/` and `legacy_website/assets/`) used a dark-only `#060608` obsidian canvas, a thin white infinity loop with an `#FF5A36` play triangle on the right lobe, hardcoded `#FFFFFF` wordmark text (invisible on light backgrounds), and `#E8A87C` amber documentation icons. Interim `app/` launcher builds wrapped a raster JPG (`loopa_app_icon_1795425577407.jpg`), which could not scale crisply or tint for Android 13+ Material You Monochrome icons.
+
+Material 3 Expressive v3.5 establishes a unified **pure-vector** brand asset pipeline:
+- **Finalized Brand Mark Geometry (`108×108` Master ViewBox / `66dp` Safe Zone)**:
+  - **Tactile Capsule Loop**: `9.5` stroke weight (`stroke-linecap="round"`) in Electric Lavender `#CA94FF` (back strand) and Lavender Mist `#F5E9FF` (front crossover strand).
+  - **Seamless Intersection Play**: `9.5px`-tall rounded Play Triangle (`M51.07,50.55 L57.97,54 L51.07,57.45 Z`, `2.6` corner roundness) centered at the `(54, 54)` crossover with a `#260738` knockout halo (`7.54` stroke width) in Candy Coral `#FF7878`.
+  - **Finalized Wordmark Typography**: **Syne Bold (`700`)** (`Loopa`, `-0.025em` tracking), exported as true vector glyph outlines from `syne_bold.ttf` inside standalone `website/assets/logo.svg` so it renders identically across GitHub, browsers, and offline environments.
+- **Dual-Context Color Strategy**:
+  - **Fixed Flagship Identity** (Android Launcher, PWA Icons, Favicon, `README.md`): Anchored in **World 1 Electric Lavender** (`#260738` Plum Stage, `#CA94FF` Electric Lavender, `#F5E9FF` Lavender Mist, `#FF7878` Candy Coral), with dual-theme `@media (prefers-color-scheme: dark)` wordmark adaptation in `logo.svg`.
+  - **Theme-Adaptive UI Identity** (`LoopaBrandMark` in Android Compose `ExpressiveComponents.kt` / `DiscoverScreen.kt`, and `renderLoopaBrandMark()` in `website/js/app.js` for `.brand-dot` and `.brand-cluster`): Uses live Color World tokens (`stageBg` / `--stage-bg`, `onStage` / `--on-stage`, `coralFab` / `--coral-fab`) across all **5 Color Worlds** and **Light / Dark** modes.
+
+### 6.2 Multi-Platform Asset Inventory & Specifications
+
+| Surface / File | Format & Geometry | Dimensions / Safe Zone | Color & Theme Behavior |
+| :--- | :--- | :--- | :--- |
+| **Website Primary Logo**<br>`website/assets/logo.svg` | Scalable SVG horizontal lockup (Squircle badge + Variant B mark + true vector **Syne Bold** `Loopa` outlines) | `157×48` viewBox | Dual-contrast `#150821` (Light) / `#F5E9FF` (Dark) wordmark via `prefers-color-scheme` |
+| **Website & App UI Brand Mark**<br>`website/js/app.js` (`renderLoopaBrandMark`)<br>`ExpressiveComponents.kt` (`LoopaBrandMark`) | Inline SVG / Compose `Canvas` (`viewBox="19 19 70 70"`) | `32px`–`36px` in Nav Rail `.brand-dot` & Hub Headers | Theme-adaptive across all 5 Color Worlds (`onStage`, `stageBg`, `coralFab`) |
+| **Website Favicon**<br>`website/assets/favicon.svg` | Rounded-square `#260738` badge with cropped Variant B mark (`viewBox="0 0 70 70"`) | Legible down to `16×16` and `32×32` | Flagship `#260738` + `#CA94FF` / `#F5E9FF` + `#FF7878` |
+| **PWA App & Maskable Icons**<br>`website/assets/icon-192.png`<br>`website/assets/icon-512.png`<br>`website/assets/icon-maskable-512.png` | Rasterized from Variant B master SVG (`website/manifest.json`) | `192×192`, `512×512` squircle (`any`); `512×512` full-bleed `#260738` (`maskable`, `66/108` safe zone) | Flagship Electric Lavender `#260738` + `#CA94FF` / `#F5E9FF` + `#FF7878` |
+| **Android Adaptive Icon**<br>`app/src/main/res/drawable/ic_launcher_foreground.xml`<br>`app/src/main/res/drawable/ic_launcher_background.xml` | Pure Android `<vector>` drawables | `108dp × 108dp` viewport; foreground inside `66dp × 66dp` safe zone (`24..84` x, `41..67` y) | Background `#260738`; Foreground `#CA94FF` + `#F5E9FF` + `#FF7878` |
+| **Android 13+ Monochrome Icon**<br>`app/src/main/res/drawable/ic_launcher_monochrome.xml` | Pure single-channel `<vector>` (`#FFFFFFFF` tintable paths, parted left/right lobes + play triangle) | `108dp × 108dp` viewport (`66dp` safe zone) | Referenced via `<monochrome>` in `mipmap-anydpi-v26/ic_launcher.xml` & `ic_launcher_round.xml` |
+| **Android Mipmaps**<br>`app/src/main/res/mipmap-{mdpi..xxxhdpi}/ic_launcher*.png` | Exported from Variant B master SVG | `48px` (`mdpi`) to `192px` (`xxxhdpi`), squircle + round | Flagship Electric Lavender composite |
+| **Docs & README Feature Icons**<br>`assets/icons/*.svg` (18 icons) | Lucide 24×24 stroke vectors (`stroke-width="2"`) | `24×24` viewBox | Recolored from legacy `#E8A87C` to M3 Electric Violet `#9C4DFF` |

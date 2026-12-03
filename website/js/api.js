@@ -473,17 +473,40 @@ const API = {
         }
     },
 
+    upgradePoster(url) {
+        if (!url || typeof url !== 'string') return null;
+        return url.replace('/t/p/w154/', '/t/p/w342/').replace('/t/p/w92/', '/t/p/w342/');
+    },
+
+    proxyPosterFallback(url) {
+        if (!url || typeof url !== 'string') return null;
+        if (url.includes('image.tmdb.org/t/p/') && CONFIG.TMDB_IMG_PROXY_BASE) {
+            const path = url.substring(url.indexOf('/t/p/') + 5);
+            return `${CONFIG.TMDB_IMG_PROXY_BASE}${path}`;
+        }
+        return null;
+    },
+
     async searchFast(query, signal = null) {
+        if (!query || !query.trim()) return [];
         try {
             const url = new URL(CONFIG.SEARCH_FAST_URL || `${CONFIG.AI_PROXY_URL}/api/search/fast`);
-            url.searchParams.set('q', query);
+            url.searchParams.set('q', query.trim());
             if (CONFIG.CLIENT_KEY) {
                 url.searchParams.set('k', CONFIG.CLIENT_KEY);
             }
-            const res = await fetch(url.toString(), { signal });
+            const res = await fetch(url.toString(), {
+                signal,
+                headers: CONFIG.CLIENT_KEY ? { 'X-Loopa-Client-Key': CONFIG.CLIENT_KEY } : {},
+            });
             if (res.ok) {
                 const data = await res.json();
-                if (Array.isArray(data)) return data;
+                if (Array.isArray(data)) {
+                    return data.map((item) => ({
+                        ...item,
+                        posterUrl: this.upgradePoster(item.posterUrl),
+                    }));
+                }
             }
         } catch (e) {
             if (e.name === 'AbortError') throw e;
@@ -496,17 +519,26 @@ const API = {
         if (!query || !query.trim()) return [];
         const cleanQ = query.trim();
 
-        // 1. Try dedicated /api/search/semantic endpoint with signal
+        // 1. Dedicated /api/search/semantic endpoint
         try {
             const url = new URL(`${CONFIG.AI_PROXY_URL || 'https://loopa-ai-proxy.sujalsanjay-chhajed2023.workers.dev'}/api/search/semantic`);
             url.searchParams.set('q', cleanQ);
             if (CONFIG.CLIENT_KEY) {
                 url.searchParams.set('k', CONFIG.CLIENT_KEY);
             }
-            const res = await fetch(url.toString(), { signal });
+            const res = await fetch(url.toString(), {
+                signal,
+                headers: CONFIG.CLIENT_KEY ? { 'X-Loopa-Client-Key': CONFIG.CLIENT_KEY } : {},
+            });
             if (res.ok) {
                 const data = await res.json();
-                if (Array.isArray(data) && data.length > 0) return data;
+                if (Array.isArray(data) && data.length > 0) {
+                    return data.map((item) => ({
+                        ...item,
+                        posterUrl: this.upgradePoster(item.posterUrl),
+                        isAiMatch: true,
+                    }));
+                }
             }
         } catch (e) {
             if (e.name === 'AbortError') throw e;
@@ -515,7 +547,7 @@ const API = {
 
         // 2. Fallback to /api/recommendations proxy prompt
         try {
-            const prompt = `You are Loopa's AI Semantic Search Engine — an expert film, television, and anime curator. The user is searching with query: "${cleanQ}". CRITICAL GUIDELINES: (1) If query specifies multiple concepts (e.g. "robots and cars", "space western"), prioritize acclaimed titles embodying BOTH/ALL concepts (e.g. "Transformers", "Bumblebee", "Speed Racer", "Real Steel"). (2) Prioritize acclaimed, famous, highly rated works. (3) Media type alignment (movies/tv/anime). (4) Canonical English release titles. Return 6 specific recommendations. Respond STRICTLY with JSON array: [{"title": "Exact Title", "mediaType": "movie/tv/anime", "genre": "Genre", "releaseYear": "YYYY", "imageUrl": "", "reason": "1 concise sentence explaining match"}]`;
+            const prompt = `You are Loopa's AI Semantic Search Engine — an expert film, television, and anime curator. The user is searching with query: "${cleanQ}". CRITICAL GUIDELINES: (1) If query specifies multiple concepts (e.g. "robots and cars", "space western"), prioritize acclaimed titles embodying BOTH/ALL concepts. (2) Prioritize acclaimed, famous, highly rated works. (3) Media type alignment (movies/tv/anime). (4) Canonical English release titles. Return 6 specific recommendations. Respond STRICTLY with JSON array: [{"title": "Exact Title", "mediaType": "movie/tv/anime", "genre": "Genre", "releaseYear": "YYYY", "imageUrl": "", "reason": "1 concise sentence explaining match"}]`;
             const recUrl = CONFIG.RECOMMENDATIONS_URL || `${CONFIG.AI_PROXY_URL}/api/recommendations`;
             const res = await fetch(recUrl, {
                 method: 'POST',
@@ -542,46 +574,14 @@ const API = {
                                 const title = item.title;
                                 const isAnime = (item.mediaType || '').toLowerCase().includes('anime') || cleanQ.toLowerCase().includes('anime');
                                 if (isAnime) {
-                                    // 1. Check AniList GraphQL
-                                    const animeData = await this._anilist(`
-                                    query ($search: String) {
-                                      Page(page: 1, perPage: 1) {
-                                        media(search: $search, type: ANIME, sort: SEARCH_MATCH) {
-                                          id
-                                          title { romaji english native userPreferred }
-                                          coverImage { extraLarge large medium }
-                                          bannerImage
-                                          format
-                                          episodes
-                                          averageScore
-                                          genres
-                                          seasonYear
-                                          startDate { year }
-                                          description(asHtml: false)
-                                          status
-                                        }
-                                      }
-                                    }`, { search: title }).catch(() => null);
-
-                                    const media = animeData?.Page?.media?.[0];
-                                    if (media) {
-                                        const norm = this._normAniList(media);
-                                        return { ...norm, isAiMatch: true, aiReason: item.reason || `Matches "${cleanQ}"` };
-                                    }
-
-                                    // 2. Check Kitsu
-                                    const kitsuData = await this._kitsu('/anime', { 'filter[text]': title, 'page[limit]': 1 }).catch(() => null);
-                                    if (kitsuData?.data?.[0]) {
-                                        const norm = this._normKitsu(kitsuData.data[0]);
-                                        return { ...norm, isAiMatch: true, aiReason: item.reason || `Matches "${cleanQ}"` };
+                                    const aniRes = await this.searchAnime(title).catch(() => []);
+                                    if (aniRes[0]) {
+                                        return { ...aniRes[0], isAiMatch: true, aiReason: item.reason || item.reasoning || `Matches "${cleanQ}"` };
                                     }
                                 }
-
-                                // TMDB Multi-search for Movies / TV / General
-                                const tmdbRes = await this._tmdb('/search/multi', { query: title }).catch(() => null);
-                                if (tmdbRes?.results?.[0]) {
-                                    const norm = this._normTMDB(tmdbRes.results[0], tmdbRes.results[0].media_type || 'movie');
-                                    return { ...norm, isAiMatch: true, aiReason: item.reason || `Matches "${cleanQ}"` };
+                                const fast = await this.searchFast(title, signal).catch(() => []);
+                                if (fast[0]) {
+                                    return { ...fast[0], isAiMatch: true, aiReason: item.reason || item.reasoning || `Matches "${cleanQ}"` };
                                 }
                             } catch { }
                             return null;
@@ -725,7 +725,138 @@ const API = {
         return [];
     },
 
+    async fetchSeasonEpisodes(id, mediaType, provider = null, seasonNumber = 1, fallbackEpisodeCount = 0) {
+        const numId = Number(id);
+        if (!numId || mediaType === 'movie') return [];
+
+        const cacheKey = `season:${provider || mediaType}:${numId}:s${seasonNumber}`;
+        const cached = this._cacheGet(cacheKey);
+        if (cached) return cached;
+
+        // 1. TMDB TV / Anime season details
+        if (provider === 'tmdb' || (mediaType === 'tv' && !provider)) {
+            try {
+                const data = await this.fetchTVSeasonDetails(numId, seasonNumber);
+                if (data && Array.isArray(data.episodes) && data.episodes.length > 0) {
+                    const eps = data.episodes.map((ep) => ({
+                        number: ep.episode_number,
+                        title: ep.name || `Episode ${ep.episode_number}`,
+                        runtime: ep.runtime || 42,
+                        synopsis: ep.overview || `Season ${seasonNumber}, Episode ${ep.episode_number}.`,
+                        airDate: ep.air_date || null,
+                    }));
+                    this._cacheSet(cacheKey, eps);
+                    return eps;
+                }
+            } catch (e) {
+                console.warn('[fetchSeasonEpisodes] TMDB season fetch failed:', e.message);
+            }
+        }
+
+        // 2. Jikan Anime episode titles
+        if (provider === 'jikan' && seasonNumber === 1) {
+            try {
+                const data = await this._jikan(`/anime/${numId}/episodes`, { page: 1 });
+                if (Array.isArray(data?.data) && data.data.length > 0) {
+                    const eps = data.data.slice(0, 50).map((ep) => ({
+                        number: ep.mal_id,
+                        title: ep.title || ep.title_romanji || `Episode ${ep.mal_id}`,
+                        runtime: 24,
+                        synopsis: ep.aired ? `Aired ${String(ep.aired).slice(0, 10)}` : `Episode ${ep.mal_id}`,
+                    }));
+                    this._cacheSet(cacheKey, eps);
+                    return eps;
+                }
+            } catch {}
+        }
+
+        // 3. AniList fallback: try matching Jikan by title? No, return clean numbered episodes if count known
+        const count = Math.max(0, Math.min(Number(fallbackEpisodeCount) || 0, 50));
+        if (count > 0) {
+            return Array.from({ length: count }, (_, idx) => ({
+                number: idx + 1,
+                title: `Episode ${idx + 1}`,
+                runtime: mediaType === 'anime' ? 24 : 45,
+                synopsis: `Season ${seasonNumber} · Episode ${idx + 1}`,
+            }));
+        }
+        return [];
+    },
+
     // ── Gemini AI Recommendations ─────────────────────────────────────────────
+
+    async getPersonalizedRecommendations({ history = [], likedTitles = [], dislikedTitles = [] } = {}) {
+        const targetUrl = CONFIG.RECOMMENDATIONS_URL || `${CONFIG.AI_PROXY_URL}/api/recommendations`;
+        const payload = {
+            history: history.slice(0, 40).map((i) => ({
+                title: i.title,
+                mediaType: i.mediaType || i.media_type || 'movie',
+                score: i.userRating || i.communityScore || i.score || null,
+            })),
+            likedTitles: Array.isArray(likedTitles) ? likedTitles.slice(0, 25) : [],
+            dislikedTitles: Array.isArray(dislikedTitles) ? dislikedTitles.slice(0, 25) : [],
+        };
+
+        const res = await fetch(targetUrl, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-Loopa-Client-Key': CONFIG.CLIENT_KEY,
+            },
+            body: JSON.stringify(payload),
+        });
+        if (!res.ok) throw new Error(`Recommendations Proxy Error: ${res.status}`);
+
+        let text = await res.text();
+        text = text.replace(/```json?/g, '').replace(/```/g, '').trim();
+        const parsed = JSON.parse(text);
+        const rawRecs = Array.isArray(parsed)
+            ? parsed
+            : (parsed.recommendations || parsed.titles || Object.values(parsed)[0] || []);
+
+        const dislikedSet = new Set((dislikedTitles || []).map((t) => String(t).toLowerCase()));
+        const filtered = rawRecs.filter((r) => r && r.title && !dislikedSet.has(String(r.title).toLowerCase()));
+
+        // Enrich each AI recommendation with live TMDB/AniList poster, id, score, and metadata
+        const enriched = await Promise.all(
+            filtered.slice(0, 6).map(async (rec) => {
+                const desiredType = (rec.mediaType || 'movie').toLowerCase();
+                let match = null;
+                try {
+                    const fastHits = await this.searchFast(rec.title);
+                    if (Array.isArray(fastHits) && fastHits.length > 0) {
+                        match = fastHits.find((h) => h.mediaType === desiredType) || fastHits[0];
+                    }
+                } catch {}
+
+                if (match) {
+                    return {
+                        ...match,
+                        posterUrl: this.upgradePoster(match.posterUrl),
+                        year: match.year || String(rec.releaseYear || ''),
+                        aiReason: rec.reasoning || rec.reason || '',
+                        genre: rec.genre || '',
+                        isAiMatch: true,
+                    };
+                }
+
+                return {
+                    id: Math.abs(String(rec.title).split('').reduce((a, b) => ((a << 5) - a + b.charCodeAt(0)) | 0, 0)),
+                    provider: 'ai',
+                    mediaType: desiredType.includes('anime') ? 'anime' : desiredType.includes('tv') ? 'tv' : 'movie',
+                    title: rec.title,
+                    posterUrl: null,
+                    year: String(rec.releaseYear || ''),
+                    score: null,
+                    aiReason: rec.reasoning || rec.reason || '',
+                    genre: rec.genre || '',
+                    isAiMatch: true,
+                };
+            })
+        );
+
+        return enriched.filter(Boolean);
+    },
 
     async getAIRecommendations(watchedItems, likedItems = [], dislikedItems = [], chatHistory = []) {
         const context = watchedItems
@@ -835,3 +966,7 @@ const API = {
         }
     },
 };
+
+if (typeof window !== 'undefined') {
+    window.API = API;
+}

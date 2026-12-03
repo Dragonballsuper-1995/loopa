@@ -1,0 +1,122 @@
+package com.loopa.ui.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
+import com.loopa.ui.theme.LoopaThemeTokens
+
+/**
+ * Editorial 2:3 poster image component supporting:
+ * - Custom expressive clipping shapes
+ * - Optional monochrome duotone editorial wash via [duotoneTint]
+ * - Coil remote hydration with centered title fallback when URL is missing or fails to load
+ */
+@Composable
+fun LoopaPosterImage(
+    remoteUrl: String?,
+    title: String,
+    contentDescription: String = title,
+    modifier: Modifier = Modifier,
+    shape: Shape = RoundedCornerShape(18.dp),
+    duotoneTint: Color? = null,
+) {
+    val cleanUrl = remoteUrl?.trim()?.takeIf { it.isNotEmpty() }
+    var loadFailed by remember(cleanUrl) { mutableStateOf(false) }
+
+    val grayscaleFilter = remember(duotoneTint) {
+        if (duotoneTint != null) {
+            val matrix = ColorMatrix().apply {
+                setToSaturation(0.18f)
+            }
+            ColorFilter.colorMatrix(matrix)
+        } else null
+    }
+
+    val showFallbackTitle = cleanUrl == null || loadFailed
+
+    BoxWithConstraints(
+        modifier = modifier
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (!showFallbackTitle) {
+            AsyncImage(
+                model = cleanUrl,
+                contentDescription = contentDescription,
+                contentScale = ContentScale.Crop,
+                colorFilter = grayscaleFilter,
+                onError = { loadFailed = true },
+                modifier = Modifier.fillMaxSize(),
+            )
+            if (duotoneTint != null) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(duotoneTint.copy(alpha = 0.38f)),
+                )
+            }
+        } else {
+            val displayTitle = title.ifBlank { contentDescription }.ifBlank { "Untitled" }
+            val titleStyle = if (maxWidth < 80.dp) {
+                MaterialTheme.typography.labelSmall
+            } else {
+                MaterialTheme.typography.labelLarge
+            }
+            Text(
+                text = displayTitle,
+                style = titleStyle,
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center,
+                maxLines = 4,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
+            )
+        }
+    }
+}
+
+/**
+ * Convenience overload for URL + boolean duotone flag, resolving the active Color World's duotone tint.
+ */
+@Composable
+fun LoopaPosterImage(
+    url: String?,
+    duotone: Boolean,
+    modifier: Modifier = Modifier,
+    title: String = "",
+    contentDescription: String = title,
+    shape: Shape = RoundedCornerShape(18.dp),
+) {
+    val tint = if (duotone) LoopaThemeTokens.expressive.duotoneTint else null
+    LoopaPosterImage(
+        remoteUrl = url,
+        title = title,
+        contentDescription = contentDescription,
+        modifier = modifier,
+        shape = shape,
+        duotoneTint = tint,
+    )
+}

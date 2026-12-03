@@ -25,4 +25,7 @@ interface MediaItemDao {
 
     @Query("DELETE FROM media_items WHERE id = :id AND mediaType = :mediaType")
     suspend fun deleteMediaItem(id: Int, mediaType: String)
+
+    @Query("DELETE FROM media_items")
+    suspend fun deleteAllMediaItems()
 }

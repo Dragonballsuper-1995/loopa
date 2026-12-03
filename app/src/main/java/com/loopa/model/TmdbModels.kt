@@ -41,7 +41,9 @@ data class TmdbEpisode(
     @Json(name = "name") val name: String?,
     @Json(name = "episode_number") val episodeNumber: Int,
     @Json(name = "season_number") val seasonNumber: Int,
-    @Json(name = "air_date") val airDate: String?
+    @Json(name = "air_date") val airDate: String?,
+    @Json(name = "overview") val overview: String? = null,
+    @Json(name = "runtime") val runtime: Int? = null
 )
 
 @JsonClass(generateAdapter = true)

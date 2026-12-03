@@ -1,0 +1,33 @@
+You are acting as a Principal Android (Jetpack Compose) & Web Frontend Architect specializing in **Material 3 Expressive** design systems.
+
+We are preparing a **complete, ground-up UI/UX transformation** of **Loopa** (a cross-platform media tracker for Movies, TV Series, and Anime) across BOTH the **Native Android App (`app/`)** and the **Web PWA (`website/`)** — replacing the current dark-only amber/charcoal theme (`v2.3`) with a bold, playful, magazine-grade **Material 3 Expressive** experience.
+
+### STRICT RULE FOR THIS TURN: READ-ONLY EXPLORATION ONLY
+Do **NOT** edit, delete, or create any source files yet. Your only goal right now is to map the codebase thoroughly so that when we redesign every screen, we preserve 100% of the working backend, offline-first sync, AI search, and data portability logic.
+
+### 1. Folders to Explore
+Inspect the following directories and key files:
+1. **`docs/`**: Read `DESIGN.md`, `ARCHITECTURE.md`, `CONTEXT.md`, and `MEMORY.md`.
+2. **`references/` & `platform_references/`**: List and inspect any Material 3 Expressive visual reference screenshots, style guides, or design specs located here.
+3. **Android (`app/` & `gradle/`)**:
+   - Read `gradle/libs.versions.toml`, `app/build.gradle.kts`, and `app/src/main/AndroidManifest.xml`.
+   - Map all files inside `app/src/main/java/com/loopa/ui/` (theme, colors, typography, components, `PosterCards`, `SearchScreen`, `MyListsScreen`, `SettingsScreen`, detail screens, modals, auth screens, navigation shell).
+   - Inspect `app/src/main/java/com/loopa/viewmodel/` to understand all exposed `StateFlow`s, UI events, and actions.
+   - Inspect `app/src/main/res/` (`font/`, `values/strings.xml`, `values/themes.xml`, `drawable/`, `mipmap-*`).
+   - Briefly inspect interfaces/signatures in `db/`, `repository/`, `network/`, and `DataPortabilityManager` (so you know what NOT to break).
+4. **Website (`website/`)**:
+   - Inspect `website/index.html`, `website/manifest.json`, `website/js/sw.js`, Tailwind config / CSS source files (and how `output.css` is built in `package.json` or `scripts/`).
+   - Inspect `website/js/ui.js`, `website/js/app.js`, and check the public APIs of `website/js/api.js`, `website/js/supabase.js`, `website/js/search-engine.js`, `IDBStore`, and `LoopaPortability`.
+
+### 2. Folders to Explicitly IGNORE (Do Not Touch)
+- `.git/`, `.github/`, `.gradle/`, `.idea/`, `.kotlin/`, `.vscode/`, `build/`, `node_modules/`, `lumen-os-2/`
+- `ai-proxy-worker/` (Cloudflare Edge AI Proxy — treat as immutable backend)
+
+### 3. Required Output From This Exploration
+Present a clear, structured **Codebase Audit Report** covering:
+1. **Protected Data & Backend Boundaries**: Exact list of Android files (`db/`, `repository/`, `network/`, sync queue, portability) and Web files (`supabase.js`, `api.js`, `search-engine.js`, `IDBStore`, portability) whose contracts and behavior must remain 100% intact.
+2. **Complete Screen, Drawer & Modal Inventory**: Every single existing view/screen/dialog/sheet on **Android** AND **Web** side-by-side (including Auth/Login, Discover/Home, Search/AI Semantic Search, My Lists/Watchlist, Media Detail/Episode Drawer, Settings/Import-Export, Empty/Loading states).
+3. **Build & Styling Pipeline Findings**: Current Compose BOM / Material 3 version, Android font setup, and exact command/workflow used to compile CSS/Tailwind on `website/` (and Service Worker cache version in `sw.js`).
+4. **Localization & Theme Readiness Audit**: Current hardcoded UI strings on Android & Web, and where theme/appearance preferences should be persisted (e.g., DataStore/SharedPreferences on Android, `localStorage`/`IDBStore` on Web).
+
+Stop after presenting this audit report and wait for my next prompt with the full Material 3 Expressive Design System & Implementation Plan.

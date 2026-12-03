@@ -1,41 +1,27 @@
-<svg width="150" height="48" viewBox="0 0 150 48" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <defs>
-    <linearGradient id="grad5" x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#FF5A36" />
-      <stop offset="100%" stop-color="#FF7B5C" />
-    </linearGradient>
-    
-    <filter id="glow">
-      <feGaussianBlur stdDeviation="3" result="coloredBlur"/>
-      <feMerge>
-        <feMergeNode in="coloredBlur"/>
-        <feMergeNode in="SourceGraphic"/>
-      </feMerge>
-    </filter>
-  </defs>
-
+<svg width="157" height="48" viewBox="0 0 157 48" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Loopa">
   <style>
-    @keyframes pulse-glow {
-      0% { opacity: 0.4; filter: drop-shadow(0 0 2px #FF5A36); }
-      50% { opacity: 1; filter: drop-shadow(0 0 10px #FF5A36); }
-      100% { opacity: 0.4; filter: drop-shadow(0 0 2px #FF5A36); }
-    }
-    .amber-glow {
-      animation: pulse-glow 3s infinite ease-in-out;
+    .wordmark { fill: #150821; }
+    .badge-ring { stroke: rgba(58, 0, 110, 0.22); }
+    @media (prefers-color-scheme: dark) {
+      .wordmark { fill: #F5E9FF; }
+      .badge-ring { stroke: rgba(202, 148, 255, 0.34); }
     }
   </style>
-
-  <!-- Icon Mark -->
-  <g transform="translate(-16.5, -16.5) scale(0.75)">
-    <!-- Infinity loop -->
-    <path d="M34,54C34,62 42,66 54,54C66,42 74,46 74,54C74,62 66,66 54,54C42,42 34,46 34,54Z"
-          stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" fill="none"/>
-    <!-- Loopa Electric Coral play arrow (Animated Glow) -->
-    <path class="amber-glow" d="M71,49.5L78,54L71,58.5Z" fill="#FF5A36"/>
+  <!-- Flagship Electric Lavender Mark Badge (Variant B · 9.5px stroke & 9.5px play) -->
+  <rect x="2" y="4" width="40" height="40" rx="12.5" fill="#260738" />
+  <rect class="badge-ring" x="2.5" y="4.5" width="39" height="39" rx="12" fill="none" stroke-width="1" />
+  <g transform="translate(2, 4) scale(0.571429) translate(-19, -19)">
+    <path d="M36,41 C24,41 24,67 36,67 C45,67 51,58 54,54 C57,50 63,41 72,41 C84,41 84,67 72,67" fill="none" stroke="#CA94FF" stroke-width="9.5" stroke-linecap="round" />
+    <path d="M36,41 C45,41 51,50 54,54 C57,58 63,67 72,67" fill="none" stroke="#F5E9FF" stroke-width="9.5" stroke-linecap="round" />
+    <path d="M51.07,50.55 L57.97,54 L51.07,57.45 Z" fill="#260738" stroke="#260738" stroke-width="7.54" stroke-linejoin="round" />
+    <path d="M51.07,50.55 L57.97,54 L51.07,57.45 Z" fill="#FF7878" stroke="#FF7878" stroke-width="2.6" stroke-linejoin="round" />
   </g>
-
-  <!-- Typographic Wordmark -->
-  <text x="52" y="33" fill="#FFFFFF"
-        font-family="'Plus Jakarta Sans', 'Outfit', sans-serif"
-        font-size="22" font-weight="800" letter-spacing="-0.5">loopa<tspan class="amber-glow" fill="#FF5A36">.</tspan></text>
+  <!-- Syne Bold Wordmark (true vector outlines from syne_bold.ttf) -->
+  <g class="wordmark">
+    <path d="M210 647V111H640V0H77V647Z" transform="translate(53.00, 33.80) scale(0.02900, -0.02900)" />
+    <path d="M353 -12Q259 -12 187.5 18.0Q116 48 76.0 105.5Q36 163 36 247Q36 331 76.0 389.5Q116 448 187.5 478.0Q259 508 353 508Q447 508 517.5 478.0Q588 448 628.0 389.5Q668 331 668 247Q668 163 628.0 105.5Q588 48 517.5 18.0Q447 -12 353 -12ZM353 88Q405 88 446.5 106.5Q488 125 512.0 160.5Q536 196 536 247Q536 298 512.0 334.5Q488 371 447.0 390.0Q406 409 353 409Q301 409 259.0 390.0Q217 371 192.5 335.0Q168 299 168 247Q168 196 192.0 160.5Q216 125 258.0 106.5Q300 88 353 88Z" transform="translate(72.20, 33.80) scale(0.02900, -0.02900)" />
+    <path d="M353 -12Q259 -12 187.5 18.0Q116 48 76.0 105.5Q36 163 36 247Q36 331 76.0 389.5Q116 448 187.5 478.0Q259 508 353 508Q447 508 517.5 478.0Q588 448 628.0 389.5Q668 331 668 247Q668 163 628.0 105.5Q588 48 517.5 18.0Q447 -12 353 -12ZM353 88Q405 88 446.5 106.5Q488 125 512.0 160.5Q536 196 536 247Q536 298 512.0 334.5Q488 371 447.0 390.0Q406 409 353 409Q301 409 259.0 390.0Q217 371 192.5 335.0Q168 299 168 247Q168 196 192.0 160.5Q216 125 258.0 106.5Q300 88 353 88Z" transform="translate(91.89, 33.80) scale(0.02900, -0.02900)" />
+    <path d="M422 -12Q356 -12 309.5 11.5Q263 35 234.0 73.5Q205 112 191.0 158.0Q177 204 177 248Q177 303 190.5 350.0Q204 397 233.0 432.5Q262 468 308.5 488.0Q355 508 422 508Q497 508 557.0 475.0Q617 442 652.5 383.5Q688 325 688 248Q688 169 652.0 110.5Q616 52 556.0 20.0Q496 -12 422 -12ZM380 89Q433 89 472.5 109.0Q512 129 533.5 164.5Q555 200 555 248Q555 320 509.5 364.0Q464 408 380 408Q327 408 283.5 389.0Q240 370 215.0 334.5Q190 299 190 248Q190 200 213.0 164.5Q236 129 279.0 109.0Q322 89 380 89ZM60 497H184L190 365V-200H60Z" transform="translate(111.58, 33.80) scale(0.02900, -0.02900)" />
+    <path d="M302 -11Q228 -11 167.5 21.5Q107 54 71.5 112.5Q36 171 36 248Q36 327 72.0 385.0Q108 443 169.5 475.5Q231 508 309 508Q395 508 447.5 473.5Q500 439 524.0 380.0Q548 321 548 248Q548 204 534.0 158.5Q520 113 491.0 74.5Q462 36 415.0 12.5Q368 -11 302 -11ZM344 89Q403 89 446.0 109.0Q489 129 512.0 165.0Q535 201 535 248Q535 299 511.5 334.5Q488 370 445.5 388.5Q403 407 344 407Q261 407 215.0 363.5Q169 320 169 248Q169 200 191.0 164.5Q213 129 252.5 109.0Q292 89 344 89ZM535 497H665V0H544Q544 0 541.5 19.5Q539 39 537.0 69.0Q535 99 535 128Z" transform="translate(131.85, 33.80) scale(0.02900, -0.02900)" />
+  </g>
 </svg>

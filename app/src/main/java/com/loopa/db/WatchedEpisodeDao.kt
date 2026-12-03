@@ -24,6 +24,9 @@ interface WatchedEpisodeDao {
     suspend fun deleteAllForMedia(mediaId: Int, mediaType: String)
 
     @Query("SELECT * FROM watched_episodes")
+    fun getAllWatchedEpisodes(): Flow<List<WatchedEpisodeEntity>>
+
+    @Query("SELECT * FROM watched_episodes")
     suspend fun getAllWatchedEpisodesSync(): List<WatchedEpisodeEntity>
 
     @Query("SELECT COUNT(*) FROM watched_episodes WHERE mediaId = :mediaId AND mediaType = :mediaType")

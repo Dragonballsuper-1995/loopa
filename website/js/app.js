@@ -1,1717 +1,3425 @@
-/**
- * Loopa Web — Application Controller
- * Manages state and integrates API, Supabase, and UI for the Loopa design.
- */
-
-const App = {
-    s: {
-        user: null,
-        isGuest: false,
-        view: 'search',
-        watchlist: [],
-        searchResults: [],
-        searchFilter: 'all',
-        wlFilter: 'all',
-        drawerItem: null,
-        drawerDBEntry: null,
-        searchDebounce: null,
-        searchAbortController: null,
-        searchSeqId: 0,
-        aiLoaded: false,
-        aiRecommendations: [],
-        suggestionIndex: -1,
-        currentSuggestions: [],
-        trendingList: [],
-        top10List: [],
-        animeList: [],
-        moviesList: [],
-        tvList: [],
-        // Performance flags
-        dashboardLoaded: false,
-        heroPaused: false,
-        heroInterval: null,
-        dashboardRefreshTimer: null,
-        rowObservers: [],
-    },
-
-    async init() {
-        // Start live clock and date tickers
-        this._startClockTicker();
-
-        const session = await SBAuth.getSession();
-        if (session?.user) {
-            this.s.user = session.user;
-            this.s.isGuest = false;
-        } else {
-            this.s.isGuest = true;
-            this.s.user = { id: 'guest', email: 'guest@loopa' };
-        }
-        await this._boot();
-
-        SBAuth.onAuthStateChange((event, session) => {
-            if (event === 'SIGNED_IN' && session?.user && !this.s.user) {
-                this.s.user = session.user;
-                this.s.isGuest = false;
-                this._boot();
-            }
-            if (event === 'SIGNED_OUT') {
-                this.s.user = { id: 'guest', email: 'guest@loopa' };
-                this.s.isGuest = true;
-                const uH = document.getElementById('userHandle');
-                if (uH) uH.textContent = 'GUEST';
-            }
-        });
-
-        this._bindAll();
-        PWAInstaller.init();
-    },
-
-    _startClockTicker() {
-        const updateClocks = () => {
-            const now = new Date();
-            const hours = String(now.getHours()).padStart(2, '0');
-            const minutes = String(now.getMinutes()).padStart(2, '0');
-            const hEl = document.getElementById('lockHourDisplay');
-            const mEl = document.getElementById('lockMinuteDisplay');
-            const timeEl = document.getElementById('homeClockTime');
-            if (hEl) hEl.textContent = hours;
-            if (mEl) mEl.textContent = minutes;
-            if (timeEl) timeEl.textContent = `${hours}:${minutes}`;
-
-            const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-            const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-            const dateStr = `${days[now.getDay()]} ${now.getDate()}`;
-            const fullDateStr = `${days[now.getDay()]} ${now.getDate()} ${months[now.getMonth()]}`;
-
-            const lockDate = document.getElementById('lockDateDisplay');
-            const homeDate = document.getElementById('homeDateDisplay');
-            if (lockDate) lockDate.textContent = fullDateStr;
-            if (homeDate) homeDate.textContent = dateStr;
-        };
-
-        updateClocks();
-        setInterval(updateClocks, 1000);
-    },
-
-    async _boot() {
-        if (window.SlabNavManager) {
-            window.SlabNavManager.init();
-        }
-
-        const email = this.s.user?.email || 'GUEST';
-        const handle = email.split('@')[0].toUpperCase().substring(0, 10);
-        const uH = document.getElementById('userHandle');
-        if (uH) uH.textContent = handle;
-        const dropdownEmail = document.getElementById('dropdownEmail');
-        if (dropdownEmail) dropdownEmail.textContent = this.s.user?.email || 'GUEST';
-        this._updateSyncTime();
-
-        if (!this.s.isGuest && this.s.user?.id) {
-            this.s.watchlist = await SBList.getAll(this.s.user.id);
-            if (this.s.view === 'watchlist') this._updateWLUI();
-
-            const handleUpsert = async (newRow) => {
-                const idx = this.s.watchlist.findIndex(i => i.id === newRow.id && i.media_type === newRow.media_type);
-                if (idx >= 0) this.s.watchlist[idx] = newRow;
-                else this.s.watchlist.unshift(newRow);
-                if (this.s.view === 'watchlist') this._updateWLUI();
-                if (this.s.drawerDBEntry && this.s.drawerDBEntry.id === newRow.id && this.s.drawerDBEntry.media_type === newRow.media_type) {
-                    this.s.drawerDBEntry = newRow;
-                    UI.renderDrawer(this.s.drawerItem, this.s.drawerDBEntry);
-                }
-            };
-            SBList.subscribeToChanges(
-                this.s.user.id,
-                handleUpsert,
-                handleUpsert,
-                async (oldRow) => {
-                    this.s.watchlist = this.s.watchlist.filter(i => !(i.id === oldRow.id && i.media_type === oldRow.media_type));
-                    if (this.s.view === 'watchlist') this._updateWLUI();
-                    if (this.s.drawerDBEntry && this.s.drawerDBEntry.id === oldRow.id && this.s.drawerDBEntry.media_type === oldRow.media_type) {
-                        this.s.drawerDBEntry = null;
-                        UI.renderDrawer(this.s.drawerItem, this.s.drawerDBEntry);
-                    }
-                }
-            );
-        }
-
-        const savedView = sessionStorage.getItem('loopa_last_view') || 'discover';
-        this.navigateTo(savedView);
-    },
-
-    _updateSyncTime() {
-        const lastSync = localStorage.getItem('lastSyncTime');
-        const el = document.getElementById('dropdownSyncTime');
-        if (el) {
-            el.textContent = this._formatRelativeTime(lastSync ? parseInt(lastSync, 10) : 0);
-        }
-    },
-
-    _formatRelativeTime(timestamp) {
-        if (!timestamp) return 'Never synced';
-        const diffMs = Date.now() - timestamp;
-        const diffMins = Math.floor(diffMs / 60000);
-        if (diffMins < 1) return 'Last synced: Just now';
-        if (diffMins < 60) return `Last synced: ${diffMins} ${diffMins === 1 ? 'minute' : 'minutes'} ago`;
-        const diffHours = Math.floor(diffMins / 60);
-        if (diffHours < 24) return `Last synced: ${diffHours} ${diffHours === 1 ? 'hour' : 'hours'} ago`;
-        const diffDays = Math.floor(diffHours / 24);
-        return `Last synced: ${diffDays} ${diffDays === 1 ? 'day' : 'days'} ago`;
-    },
-
-
-
-    _bindAll() {
-        // Auth
-        const btnLogin = document.getElementById('btnLogin');
-        if (btnLogin) btnLogin.addEventListener('click', () => this._login());
-
-        const btnSignup = document.getElementById('btnSignup');
-        if (btnSignup) btnSignup.addEventListener('click', () => this._signup());
-
-        const btnGuest = document.getElementById('btnGuest');
-        if (btnGuest) btnGuest.addEventListener('click', () => this._enterGuest());
-        const bso = document.getElementById('btnSignOut');
-        if (bso) {
-            bso.addEventListener('click', () => {
-                if (this.s.isGuest || !this.s.user || this.s.user.id === 'guest') {
-                    if (window.SlabNavManager) {
-                        window.SlabNavManager.closeAccountModal();
-                        window.SlabNavManager.openAuthModal();
-                    }
-                } else {
-                    if (window.SlabNavManager) window.SlabNavManager.closeAccountModal();
-                    this._signOut();
-                }
-            });
-        }
-        const bsod = document.getElementById('btnSignOutDesktop');
-        if (bsod) bsod.addEventListener('click', () => this._signOut());
-
-        // Dropdown toggle
-        const trigger = document.getElementById('userDropdownTrigger');
-        const dropdown = document.getElementById('settingsDropdown');
-        if (trigger && dropdown) {
-            trigger.addEventListener('click', (e) => {
-                e.stopPropagation();
-                this._updateSyncTime();
-                dropdown.classList.toggle('hidden');
-            });
-            document.addEventListener('click', (e) => {
-                if (!trigger.contains(e.target) && !dropdown.contains(e.target)) {
-                    dropdown.classList.add('hidden');
-                }
-            });
-        }
-
-        // PJAX Overlay for Static Pages
-        document.querySelectorAll('.static-page-link').forEach(link => {
-            link.addEventListener('click', async (e) => {
-                e.preventDefault();
-                const url = link.getAttribute('href');
-                const overlay = document.getElementById('staticPageOverlay');
-                if (dropdown) dropdown.classList.add('hidden'); // Close dropdown
-                overlay.innerHTML = '<div class="flex items-center justify-center min-h-screen text-loopAmber"><i class="fa-solid fa-circle-notch fa-spin text-2xl"></i></div>';
-                overlay.classList.remove('hidden');
-                requestAnimationFrame(() => overlay.classList.remove('opacity-0'));
-
-                try {
-                    const res = await fetch(url);
-                    const html = await res.text();
-                    const doc = new DOMParser().parseFromString(html, 'text/html');
-
-                    overlay.innerHTML = doc.body.innerHTML;
-
-                    const backBtn = overlay.querySelector('a[href="index.html"]');
-                    if (backBtn) {
-                        backBtn.addEventListener('click', (ev) => {
-                            ev.preventDefault();
-                            overlay.classList.add('opacity-0');
-                            setTimeout(() => {
-                                overlay.classList.add('hidden');
-                                overlay.innerHTML = '';
-                            }, 300);
-                        });
-                    }
-                } catch (err) {
-                    overlay.innerHTML = '<div class="p-10 text-loopError text-center font-bold mt-20">Failed to load page.</div>';
-                }
-            });
-        });
-
-
-        // Context Menu outside click
-        document.addEventListener('click', (e) => {
-            const cm = document.getElementById('contextMenu');
-            if (cm && !cm.contains(e.target)) {
-                cm.classList.remove('opacity-100');
-                cm.classList.add('opacity-0', 'pointer-events-none');
-                setTimeout(() => cm.classList.add('hidden'), 200);
-            }
-        });
-
-        // Dropdown Sync DB Action
-        const bds = document.getElementById('btnDropdownSync');
-        if (bds) {
-            bds.addEventListener('click', async () => {
-                if (this.s.isGuest) {
-                    UI.toast('AUTH REQUIRED', 'error');
-                    return;
-                }
-                UI.toast('SYNCING DATABASE', 'info');
-                try {
-                    await this._loadTerminal();
-                    UI.toast('SYNC COMPLETE');
-                } catch (e) {
-                    UI.toast('SYNC FAILED', 'error');
-                }
-            });
-        }
-
-        // Data Portability Suite (Export & Import)
-        const btnExpJSON = document.getElementById('btnExportJSON');
-        if (btnExpJSON) {
-            btnExpJSON.addEventListener('click', () => {
-                const list = this.s.watchlist || [];
-                if (list.length === 0) {
-                    UI.toast('WATCHLIST IS EMPTY', 'error');
-                    return;
-                }
-                Portability.exportJSON(list);
-                UI.toast('EXPORTED WATCHLIST (JSON)');
-            });
-        }
-
-        const btnExpCSV = document.getElementById('btnExportCSV');
-        if (btnExpCSV) {
-            btnExpCSV.addEventListener('click', () => {
-                const list = this.s.watchlist || [];
-                if (list.length === 0) {
-                    UI.toast('WATCHLIST IS EMPTY', 'error');
-                    return;
-                }
-                Portability.exportCSV(list);
-                UI.toast('EXPORTED WATCHLIST (CSV)');
-            });
-        }
-
-        const btnImp = document.getElementById('btnImportWatchlist');
-        const fileImp = document.getElementById('importFileInput');
-        if (btnImp && fileImp) {
-            btnImp.addEventListener('click', () => fileImp.click());
-            fileImp.addEventListener('change', async (e) => {
-                const file = e.target.files?.[0];
-                if (!file) return;
-                try {
-                    const text = await file.text();
-                    const candidates = Portability.parseContent(text, file.name);
-                    if (!candidates || candidates.length === 0) {
-                        UI.toast('NO VALID ITEMS FOUND IN FILE', 'error');
-                        fileImp.value = '';
-                        return;
-                    }
-
-                    const modal = document.getElementById('importModal');
-                    const statusText = document.getElementById('importStatusText');
-                    const pBar = document.getElementById('importProgressBar');
-                    const pStats = document.getElementById('importProgressStats');
-
-                    if (modal) {
-                        modal.classList.remove('opacity-0', 'pointer-events-none');
-                    }
-
-                    const userId = this.s.user?.id || 'guest';
-                    const result = await Portability.importWatchlist(candidates, userId, (cur, tot, title) => {
-                        if (statusText) statusText.textContent = `Importing: ${title}`;
-                        if (pBar) pBar.style.width = `${Math.round((cur / tot) * 100)}%`;
-                        if (pStats) pStats.textContent = `${cur} / ${tot}`;
-                    });
-
-                    if (modal) {
-                        modal.classList.add('opacity-0', 'pointer-events-none');
-                    }
-
-                    this.s.watchlist = await SBList.getAll(userId);
-                    if (this.s.view === 'watchlist') this._updateWLUI();
-                    UI.toast(`IMPORTED ${result.imported} OF ${result.total} ITEMS`);
-                } catch (err) {
-                    console.error('[Import] Error:', err);
-                    UI.toast('IMPORT FAILED: ' + err.message, 'error');
-                    const modal = document.getElementById('importModal');
-                    if (modal) modal.classList.add('opacity-0', 'pointer-events-none');
-                } finally {
-                    fileImp.value = '';
-                }
-            });
-        }
-
-        // Notification toggle
-        const nt = document.getElementById('notificationToggle');
-        if (nt) {
-            const enabled = localStorage.getItem('notificationProtocol') !== 'false';
-            nt.checked = enabled;
-            nt.addEventListener('change', (e) => {
-                localStorage.setItem('notificationProtocol', e.target.checked);
-                UI.toast(e.target.checked ? 'NOTIFICATIONS ENABLED' : 'NOTIFICATIONS DISABLED');
-            });
-        }
-
-        // Nav
-        document.querySelectorAll('.nav-btn').forEach(btn => {
-            btn.addEventListener('click', () => this.navigateTo(btn.dataset.nav));
-        });
-
-        // Discover Category Filter Pills
-        const catPills = document.querySelectorAll('#discoverCategoryFilter .category-pill');
-        catPills.forEach(pill => {
-            pill.addEventListener('click', () => {
-                catPills.forEach(p => {
-                    p.classList.remove('active', 'bg-[#FF6A2B]', 'text-[#141414]', 'border-[#141414]');
-                    p.classList.add('bg-[#1F1F24]', 'text-[#F3F0E8]', 'border-[#2C2C35]');
-                });
-                pill.classList.add('active', 'bg-[#FF6A2B]', 'text-[#141414]', 'border-[#141414]');
-                pill.classList.remove('bg-[#1F1F24]', 'text-[#F3F0E8]', 'border-[#2C2C35]');
-
-                const cat = pill.dataset.category;
-                const heroSec = document.getElementById('hero-section');
-                if (heroSec) {
-                    if (cat === 'all') {
-                        heroSec.classList.remove('hidden');
-                    } else {
-                        heroSec.classList.add('hidden');
-                    }
-                }
-                document.querySelectorAll('#view-discover .discover-section').forEach(sec => {
-                    const secCats = (sec.dataset.cat || '').split(',');
-                    if (cat === 'all' ? secCats.includes('all') : secCats.includes(cat)) {
-                        sec.classList.remove('hidden');
-                    } else {
-                        sec.classList.add('hidden');
-                    }
-                });
-            });
-        });
-
-        // Search in Dedicated Tab
-        const searchInput = document.getElementById('searchInput');
-        const searchClearBtn = document.getElementById('searchClearBtn');
-        const searchEmptyState = document.getElementById('searchEmptyState');
-
-        if (searchInput) {
-            const triggerSearch = (immediate = false) => {
-                const q = searchInput.value.trim();
-                clearTimeout(this.s.searchDebounce);
-
-                if (this.s.view !== 'search') {
-                    this.navigateTo('search', true);
-                }
-
-                const grid = document.getElementById('searchResults');
-
-                if (q.length === 0) {
-                    if (this.s.searchAbortController) {
-                        this.s.searchAbortController.abort();
-                        this.s.searchAbortController = null;
-                    }
-                    if (searchClearBtn) searchClearBtn.classList.add('hidden');
-                    if (searchEmptyState) searchEmptyState.classList.remove('hidden');
-                    if (grid) grid.innerHTML = '';
-                    this.s.searchResults = [];
-                    return;
-                } else {
-                    if (searchClearBtn) searchClearBtn.classList.remove('hidden');
-                    if (searchEmptyState) searchEmptyState.classList.add('hidden');
-                }
-
-                if (q.length < 2) {
-                    if (grid) grid.innerHTML = '';
-                    this.s.searchResults = [];
-                    return;
-                }
-
-                if (grid && (!grid.innerHTML.trim() || immediate)) {
-                    grid.innerHTML = UI.skeletonGrid(8);
-                }
-
-                clearTimeout(this.s.aiIdleDebounce);
-
-                if (immediate) {
-                    this._doSearch(q, true);
-                } else {
-                    this.s.searchDebounce = setTimeout(() => {
-                        this._doSearch(q, false);
-                        this.s.aiIdleDebounce = setTimeout(() => {
-                            if (this.s.searchResults.length < 3 && searchInput.value.trim() === q) {
-                                this._doSearch(q, true);
-                            }
-                        }, 700);
-                    }, 220);
-                }
-            };
-
-            searchInput.addEventListener('input', () => triggerSearch(false));
-            searchInput.addEventListener('keydown', (e) => {
-                if (e.key === 'Enter') {
-                    e.preventDefault();
-                    triggerSearch(true);
-                }
-            });
-
-            if (searchClearBtn) {
-                searchClearBtn.addEventListener('click', () => {
-                    searchInput.value = '';
-                    triggerSearch(true);
-                    searchInput.focus();
-                });
-            }
-
-            // Quick search mood tags
-            document.querySelectorAll('#searchQuickTags button').forEach(tagBtn => {
-                tagBtn.addEventListener('click', () => {
-                    const tag = tagBtn.dataset.tag;
-                    if (tag) {
-                        searchInput.value = tag;
-                        triggerSearch(true);
-                    }
-                });
-            });
-        }
-
-        // See All links (redirect to search tab with prefilled category/query)
-        document.querySelectorAll('[data-see-all]').forEach(link => {
-            link.addEventListener('click', (e) => {
-                e.preventDefault();
-                const cat = link.dataset.seeAll;
-                this.navigateTo('search', true);
-
-                const sfType = cat === 'trending' ? 'all' : cat === 'anime' ? 'anime' : cat === 'movies' ? 'movie' : cat === 'tv' ? 'tv' : 'all';
-                this.s.searchFilter = sfType;
-
-                document.querySelectorAll('[data-sf]').forEach(b => {
-                    if (b.dataset.sf === sfType) {
-                        b.classList.add('active');
-                    } else {
-                        b.classList.remove('active');
-                    }
-                });
-
-                if (searchInput) {
-                    searchInput.value = cat === 'trending' ? '2025' : cat === 'movies' ? 'popular' : cat === 'tv' ? 'series' : cat;
-                    searchInput.dispatchEvent(new Event('input'));
-                }
-            });
-        });
-
-        // Search Filters
-        document.querySelectorAll('[data-sf]').forEach(btn => {
-            btn.addEventListener('click', () => {
-                document.querySelectorAll('[data-sf]').forEach(b => {
-                    b.classList.remove('active');
-                });
-                btn.classList.add('active');
-                this.s.searchFilter = btn.dataset.sf;
-                const list = this.s.searchFilter === 'all' ? this.s.searchResults : this.s.searchResults.filter(i => (i.mediaType || 'movie') === this.s.searchFilter);
-                UI.renderSearchGrid(list);
-            });
-        });
-
-document.querySelectorAll('[data-wf]').forEach(btn => {
-    btn.addEventListener('click', () => {
-        document.querySelectorAll('[data-wf]').forEach(b => {
-            b.classList.remove('active');
-        });
-        btn.classList.add('active');
-        this.s.wlFilter = btn.dataset.wf;
-        this._updateWLUI();
-    });
-});
-
-// AI
-const btnRefreshAI = document.getElementById('btnRefreshAI');
-if (btnRefreshAI) btnRefreshAI.addEventListener('click', () => this._loadAI(true));
-
-// Radar Refresh Button
-const btnRefreshRadar = document.getElementById('btnRefreshRadar');
-if (btnRefreshRadar) btnRefreshRadar.addEventListener('click', () => this.refreshDashboard());
-
-
-// Modals
-const btnModalClose = document.getElementById('btnModalClose');
-if (btnModalClose) btnModalClose.addEventListener('click', () => this.closeDrawer());
-
-const detailModal = document.getElementById('detailModal');
-if (detailModal) {
-    detailModal.addEventListener('click', (e) => {
-        if (e.target === detailModal) {
-            this.closeDrawer();
-        }
-    });
+import { loadLocale, t, toggleDirection, setDirection, getDirection } from './i18n.js?v=15';
+import { exportToJson, exportToCsv, parseImportPayload, downloadFile } from './portability.js?v=15';
+import { LoopaBackendAdapter, DefaultLoopaBackendAdapter, DEFAULT_CUSTOM_COLLECTIONS } from './backend-adapter.js?v=15';
+
+const root = typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : {});
+const storage = (() => {
+  try { return root.localStorage || null; } catch { return null; }
+})() || { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+
+const adapter = LoopaBackendAdapter || root.LoopaBackendAdapter || DefaultLoopaBackendAdapter;
+
+const WORLDS = [
+  { id: 'electric_lavender', name: 'Electric Lavender', stage: '#CA94FF', pill: '#3A006E', accent: '#EAFF96' },
+  { id: 'cobalt_coral', name: 'Cobalt Coral', stage: '#0E42E0', pill: '#FF6B63', accent: '#00B2FF' },
+  { id: 'acid_studio', name: 'Acid Studio', stage: '#EAFF96', pill: '#121700', accent: '#9FA8FF' },
+  { id: 'solar_cinema', name: 'Solar Cinema', stage: '#FFA970', pill: '#4D1700', accent: '#E05224' },
+  { id: 'cyan_surge', name: 'Cyan Surge', stage: '#33C4FF', pill: '#032A42', accent: '#989BFF' },
+];
+
+const COLLECTION_EMOJIS = ['🎬', '📺', '⛩️', '🚀', '🌙', '🧠', '🔥', '💎', '🎭', '🏆'];
+
+const COLLECTION_ACCENTS = [
+  { bg: 'var(--col-0-bg)', fg: 'var(--col-0-fg)' },
+  { bg: 'var(--col-1-bg)', fg: 'var(--col-1-fg)' },
+  { bg: 'var(--col-2-bg)', fg: 'var(--col-2-fg)' },
+  { bg: 'var(--col-3-bg)', fg: 'var(--col-3-fg)' },
+  { bg: 'var(--col-4-bg)', fg: 'var(--col-4-fg)' },
+];
+
+function esc(str) {
+  if (str === null || str === undefined) return '';
+  return String(str).replace(/[&<>"']/g, (m) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  }[m]));
 }
 
-// Context Menu auto-dismiss on outside click or scroll
-document.addEventListener('click', (e) => {
-    const cm = document.getElementById('contextMenu');
-    if (cm && !cm.classList.contains('hidden') && !cm.contains(e.target)) {
-        this.closeContextMenu();
-    }
-});
-window.addEventListener('scroll', () => {
-    this.closeContextMenu();
-}, { passive: true });
+function formatTitlesCount(count) {
+  return `${count} ${count === 1 ? 'title' : 'titles'}`;
+}
 
-// Auth inputs Enter key listener
-const authEmail = document.getElementById('authEmail');
-const authPassword = document.getElementById('authPassword');
-const handleAuthEnter = (e) => {
-    if (e.key === 'Enter') {
-        this._login();
-    }
-};
-if (authEmail) authEmail.addEventListener('keypress', handleAuthEnter);
-if (authPassword) authPassword.addEventListener('keypress', handleAuthEnter);
+function cleanImageUrl(url) {
+  if (!url || typeof url !== 'string') return '';
+  const trimmed = url.trim();
+  if (!trimmed || trimmed.startsWith('./assets/') || trimmed.startsWith('data:image/svg+xml')) {
+    return '';
+  }
+  return trimmed;
+}
 
-// Global Keyboard Shortcuts
-document.addEventListener('keydown', (e) => {
-    // Escape key handler
-    if (e.key === 'Escape') {
-        // 1. Close Detail Modal if active
-        const detailModal = document.getElementById('detailModal');
-        if (detailModal && detailModal.classList.contains('active')) {
-            this.closeDrawer();
-        }
-        // 2. Close Context Menu if visible
-        const cm = document.getElementById('contextMenu');
-        if (cm && !cm.classList.contains('hidden')) {
-            this.closeContextMenu();
-        }
-        // 3. Clear and blur Search Input if focused
-        const searchInput = document.getElementById('searchInput');
-        if (searchInput && document.activeElement === searchInput) {
-            searchInput.value = '';
-            searchInput.blur();
-            searchInput.dispatchEvent(new Event('input'));
-        }
-    }
+function renderPosterMedia(url, title, { fallbackClass = '', loadingAttr = '', imgStyle = '' } = {}) {
+  const cleanUrl = cleanImageUrl(url);
+  const safeTitle = esc(title || 'Untitled');
+  if (!cleanUrl) {
+    return `<div class="poster-title-fallback ${fallbackClass}">${safeTitle}</div>`;
+  }
+  const loading = loadingAttr ? ` loading="${loadingAttr}"` : ' decoding="async"';
+  const style = imgStyle ? ` style="${imgStyle}"` : '';
+  return `
+    <img src="${esc(cleanUrl)}" alt="${safeTitle}"${loading}${style} onerror="window.LoopaImgErr(this)" />
+    <div class="poster-title-fallback ${fallbackClass}" hidden>${safeTitle}</div>
+  `;
+}
 
-    // "/" key to focus Search Input
-    if (e.key === '/') {
-        const searchInput = document.getElementById('searchInput');
-        if (searchInput && document.activeElement !== searchInput) {
-            const activeTag = document.activeElement.tagName;
-            if (activeTag !== 'INPUT' && activeTag !== 'TEXTAREA') {
-                e.preventDefault();
-                searchInput.focus();
-                searchInput.select();
-            }
-        }
-    }
-
-    // Ctrl/Cmd + Enter to save personal notes inside Detail Modal
-    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
-        const notesInput = document.getElementById('personalNotesInput');
-        if (notesInput && document.activeElement === notesInput) {
-            const btnSaveNotes = document.getElementById('btnSaveNotes');
-            if (btnSaveNotes) btnSaveNotes.click();
-        }
-    }
-});
-
-// Phase 2B: Scroll-transparent header — fade header over hero, restore when scrolled past
-const header = document.querySelector('header');
-const radarTab = document.getElementById('tab-search');
-        // Header is always frosted glass across all scroll positions
-    },
-
-    // ── Auth ──────────────────────────────────────────────────────────────────
-    async _login() {
-    const email = document.getElementById('authEmail')?.value.trim();
-    const password = document.getElementById('authPassword')?.value;
-    if (!email || !password) return UI.toast('MISSING CREDENTIALS', 'error');
-    try {
-        this.s.user = await SBAuth.signIn(email, password);
-        if (window.SlabNavManager) window.SlabNavManager.closeAuthModal();
-        this._boot();
-        UI.toast('ACCESS GRANTED');
-    } catch (err) {
-        UI.toast('ACCESS DENIED', 'error');
-    }
-},
-
-    async _signup() {
-    const email = document.getElementById('authEmail')?.value.trim();
-    const password = document.getElementById('authPassword')?.value;
-    if (!email || password.length < 6) return UI.toast('INVALID CREDENTIALS', 'error');
-    try {
-        await SBAuth.signUp(email, password);
-        if (window.SlabNavManager) window.SlabNavManager.closeAuthModal();
-        UI.toast('VERIFY EMAIL TO ACTIVATE');
-    } catch (err) {
-        UI.toast(err.message, 'error');
-    }
-},
-
-_enterGuest() {
-    this.s.isGuest = true;
-    this.s.user = { id: 'guest', email: 'guest@loopa' };
-    if (window.SlabNavManager) window.SlabNavManager.closeAuthModal();
-    this._boot();
-    UI.toast('GUEST PROTOCOL ACTIVE');
-},
-
-    async _signOut() {
-    if (!this.s.isGuest) { try { await SBAuth.signOut(); } catch { } }
-    location.reload();
-},
-
-navigateTo(view, fromSearchInput = false) {
-    if (!view || view === 'watch') view = 'discover';
-    if (view === 'movies' || view === 'series') {
-        const targetCat = view;
-        view = 'discover';
-        setTimeout(() => {
-            const catBtn = document.querySelector(`[data-category="${targetCat}"]`);
-            if (catBtn) catBtn.click();
-        }, 60);
-    }
-    sessionStorage.setItem('loopa_last_view', view);
-    this.s.view = view;
-
-    if (window.SlabNavManager) {
-        window.SlabNavManager.switchView(view);
-    }
-
-    if (view === 'watchlist') {
-        this._loadTerminal();
-    } else if (view === 'ai') {
-        if (!this.s.aiLoaded) this._loadAI();
-    } else if (view === 'search') {
-        const sIn = document.getElementById('searchInput');
-        if (sIn && !fromSearchInput) setTimeout(() => sIn.focus(), 60);
-    } else {
-        this._loadDashboard();
-    }
-},
-
-    // ── Data Loading ──────────────────────────────────────────────────────────
-    
-
-
-    async _loadDashboard(forceRefresh = false) {
-    // ── Session State Recovery ───────────────────────────────────────────
-    if (!this.s.dashboardLoaded && !forceRefresh) {
-        const cached = sessionStorage.getItem('loopa_dashboard');
-        if (cached) {
-            try {
-                const data = JSON.parse(cached);
-                this.s.trendingList = data.trendingList || [];
-                this.s.top10List = data.top10List || [];
-                this.s.animeList = data.animeList || [];
-                this.s.moviesList = data.moviesList || [];
-                this.s.tvList = data.tvList || [];
-                this.s.dashboardLoaded = true;
-            } catch (e) { }
-        }
-    }
-
-    // ── Session cache guard ───────────────────────────────────────────────
-    // If dashboard was already loaded and we're not forcing a refresh,
-    // re-render from in-memory lists instantly (zero network cost).
-    if (this.s.dashboardLoaded && !forceRefresh) {
-        this._startHeroCarousel(this.s.trendingList.filter(i => i.backdropUrl || i.posterUrl).slice(0, 5));
-        if (this.s.trendingList.length) {
-            const targetRow = document.getElementById('row-trending-movies') ? 'row-trending-movies' : 'row-trending';
-            UI.renderScrollRow(targetRow, this.s.trendingList.slice(0, 10));
-        }
-        if (this.s.top10List.length) {
-            UI.renderTop10Row(this.s.top10List);
-        }
-        if (this.s.animeList.length) UI.renderScrollRow('row-anime', this.s.animeList.slice(0, 10));
-        if (this.s.moviesList.length) UI.renderScrollRow('row-movies', this.s.moviesList.slice(0, 10));
-        if (this.s.tvList.length) UI.renderScrollRow('row-tv', this.s.tvList.slice(0, 10));
-        // Tier-3 rows: re-attach IntersectionObserver so they still lazy-load
-        this._attachTier3Observers();
+if (typeof window !== 'undefined') {
+  window.LoopaImgErr = (img) => {
+    if (!img) return;
+    if (!img.dataset.proxyTried && root.API?.proxyPosterFallback) {
+      const proxyUrl = root.API.proxyPosterFallback(img.src);
+      if (proxyUrl) {
+        img.dataset.proxyTried = '1';
+        img.src = proxyUrl;
         return;
+      }
     }
+    img.style.display = 'none';
+    const box = img.parentElement;
+    if (box) {
+      box.classList.add('poster-fallback-active');
+      const fallback = box.querySelector('.poster-title-fallback');
+      if (fallback) fallback.hidden = false;
+    }
+  };
+}
 
-    // Clear any previous row observers
-    this.s.rowObservers.forEach(obs => obs.disconnect());
-    this.s.rowObservers = [];
+function readJsonList(key) {
+  try {
+    const val = JSON.parse(storage.getItem(key) || '[]');
+    return Array.isArray(val) ? val : [];
+  } catch {
+    return [];
+  }
+}
 
-    // ── Tier 1: Critical — renders hero immediately ───────────────────────
-    const trendEl = document.getElementById('row-trending-movies') || document.getElementById('row-trending');
-    if (trendEl) trendEl.innerHTML = UI.skeletonRow(6);
-    const top10Container = document.getElementById('row-top10');
-    if (top10Container) top10Container.innerHTML = UI.skeletonRow(6);
+export const state = {
+  tab: 'home',
+  catalog: adapter.loadCatalog(),
+  customCollections: adapter.loadCustomCollections(),
+  duotone: storage.getItem('loopa_duotone_v1') === 'true',
+  activeCollectionId: null,
+  collectionViewMode: 'grid', // 'grid' | 'list'
+  collectionFormatFilter: 'all',
+  collectionWatchedFilter: 'all', // 'all' | 'watched'
+  collectionGenreFilter: 'all',
+  collectionSort: 'recent',
+  newColOpen: false,
+  newColName: '',
+  newColEmoji: '🎬',
+  newColAccent: 0,
+  newColError: '',
+  activeStat: null,
+  primaryAnimate: false,
+  collectionAnimateOpen: false,
+  morphOrigin: { x: '50%', y: '50%' },
 
-    const [trending, top10, wl] = await Promise.allSettled([
-        API.fetchTrending(),
-        API.fetchTop10Today(),
-        this.s.isGuest ? Promise.resolve([]) : SBList.getAll(this.s.user.id)
+  // Quick-Add FAB & Modal
+  fabOpen: false,
+  quickAddType: null, // null | 'movie' | 'tv' | 'anime'
+  quickAddTitle: '',
+  quickAddYear: String(new Date().getFullYear()),
+  quickAddSeasons: '1',
+  quickAddEpisodesPerSeason: '10',
+  quickAddWatched: false,
+  quickAddCollectionId: '',
+  quickAddDbMatches: [],
+  quickAddDbSelected: null,
+  quickAddError: '',
+
+  // Search & AI Discovery
+  searchMode: 'fast', // 'fast' | 'ai'
+  searchQuery: '',
+  searchExecutedQuery: '',
+  searchFilter: 'all', // 'all' | 'movie' | 'tv' | 'anime'
+  searchResults: [],
+  searchLoading: false,
+  searchError: '',
+  collectionPickerItem: null,
+  collectionPickerMulti: false,
+  pickerNewColOpen: false,
+  pickerNewColName: '',
+  personalizedRecs: [],
+  personalizedLoading: false,
+  personalizedError: '',
+  personalizedLoaded: false,
+  trendingFeed: [],
+  trendingLoaded: false,
+  likedTitles: readJsonList('oracle_liked_titles'),
+  dislikedTitles: readJsonList('oracle_disliked_titles'),
+
+  // Detail Sheet
+  detailItem: null,
+  detailAnimateOpen: false,
+  detailHydrating: false,
+  detailSeason: 1,
+  detailSeasonLoading: false,
+  detailEpisodesExpanded: false,
+  detailCast: [],
+  detailNewColName: '',
+  detailPickerOpen: false,
+
+  // Auth & Sync
+  user: null,
+  authLoading: false,
+  authError: '',
+  authMessage: '',
+  syncStatus: adapter.getSyncStatus(),
+
+  // Theme & Accessibility
+  palette: storage.getItem('loopa_palette_v2') || 'electric_lavender',
+  theme: storage.getItem('loopa_theme_v2') || 'light',
+  reducedMotion: storage.getItem('loopa_reduced_motion') === 'true',
+  toast: '',
+};
+
+let _toastTimer = null;
+let _searchDebounce = null;
+let _searchAbort = null;
+let _searchSeq = 0;
+let _quickAddDebounce = null;
+let _quickAddAbort = null;
+let _quickAddSeq = 0;
+
+function normalizePaletteId(id) {
+  if (id === 'acid_cardfolio') return 'acid_studio';
+  if (id === 'solar_amber') return 'solar_cinema';
+  return id || 'electric_lavender';
+}
+
+function resolveEffectiveTheme(mode) {
+  if (mode === 'system') {
+    return (typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches)
+      ? 'dark'
+      : 'light';
+  }
+  return mode === 'dark' ? 'dark' : 'light';
+}
+
+function captureMorphOrigin(el) {
+  if (!el || typeof window === 'undefined' || !el.getBoundingClientRect) {
+    state.morphOrigin = { x: '50%', y: '50%' };
+    return;
+  }
+  const rect = el.getBoundingClientRect();
+  const vw = Math.max(1, window.innerWidth || 1);
+  const vh = Math.max(1, window.innerHeight || 1);
+  const cx = Math.max(10, Math.min(90, ((rect.left + rect.width / 2) / vw) * 100));
+  const cy = Math.max(10, Math.min(90, ((rect.top + rect.height / 2) / vh) * 100));
+  state.morphOrigin = { x: `${cx.toFixed(1)}%`, y: `${cy.toFixed(1)}%` };
+}
+
+function applyTheme(syncRemote = false) {
+  if (typeof document === 'undefined') return;
+  const pal = normalizePaletteId(state.palette);
+  state.palette = pal;
+  document.documentElement.dataset.palette = pal;
+  document.documentElement.dataset.theme = resolveEffectiveTheme(state.theme);
+  document.documentElement.dataset.reducedMotion = String(state.reducedMotion);
+  storage.setItem('loopa_palette_v2', pal);
+  storage.setItem('loopa_theme_v2', state.theme);
+  storage.setItem('loopa_reduced_motion', String(state.reducedMotion));
+  storage.setItem('loopa_duotone_v1', String(state.duotone));
+  if (syncRemote) {
+    adapter?.syncUserPreferences?.(pal, state.theme, state.customCollections);
+  }
+}
+
+function showToast(msg) {
+  state.toast = msg;
+  const existing = document.getElementById('loopaToast');
+  if (existing) {
+    existing.textContent = msg;
+    existing.style.display = msg ? 'block' : 'none';
+  } else {
+    render();
+  }
+  clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(() => {
+    state.toast = '';
+    const el = document.getElementById('loopaToast');
+    if (el) el.style.display = 'none';
+  }, 2400);
+}
+
+function totalEps(item) {
+  const fromSeasons = (item.seasons || []).reduce((acc, s) => acc + (s.episodes?.length || 0), 0);
+  return Math.max(fromSeasons, Number(item.totalEpisodes) || 0);
+}
+
+function watchedEps(item) {
+  return (item.seasons || []).reduce((acc, s) => acc + (s.episodes || []).filter((e) => e.watched).length, 0);
+}
+
+function currentSeasonProgress(item) {
+  const seasons = item.seasons || [];
+  if (seasons.length === 0) {
+    return { seasonNumber: 1, watched: 0, total: Number(item.totalEpisodes) || 0 };
+  }
+  const active = seasons.find((s) => (s.episodes || []).some((e) => !e.watched)) || seasons[seasons.length - 1];
+  const watched = (active.episodes || []).filter((e) => e.watched).length;
+  return { seasonNumber: active.seasonNumber, watched, total: (active.episodes || []).length };
+}
+
+function progressFrac(item) {
+  if (item.mediaType === 'movie') {
+    return item.watchStatus === 'completed' ? 1 : item.watchStatus === 'watching' ? 0.35 : 0;
+  }
+  const total = totalEps(item);
+  return total ? Math.min(1, watchedEps(item) / total) : 0;
+}
+
+function todayIsoDate() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function findCatalogMatch(itemOrId) {
+  if (!itemOrId) return null;
+  if (typeof itemOrId === 'string') {
+    return state.catalog.find((m) => m.id === itemOrId) || null;
+  }
+  return state.catalog.find(
+    (m) => m.id === itemOrId.id || (m.numericId && itemOrId.numericId && m.numericId === itemOrId.numericId && m.mediaType === itemOrId.mediaType)
+  ) || null;
+}
+
+function normalizeToCatalogItem(raw, defaultStatus = 'none') {
+  const mType = (raw.mediaType || raw.media_type || 'movie').toLowerCase();
+  const numId = Number(raw.numericId || raw.id) || Math.abs(String(raw.id || raw.title).split('').reduce((a, b) => ((a << 5) - a + b.charCodeAt(0)) | 0, 0));
+  const id = String(raw.id || '').includes('_') ? raw.id : `${mType}_${numId}`;
+  const existing = findCatalogMatch({ id, numericId: numId, mediaType: mType });
+  if (existing) {
+    return {
+      ...existing,
+      poster: cleanImageUrl(raw.posterUrl || raw.poster) || cleanImageUrl(existing.poster),
+      backdrop: cleanImageUrl(raw.backdropUrl || raw.backdrop) || cleanImageUrl(existing.backdrop),
+      aiReason: raw.aiReason || raw.reasoning || existing.aiReason,
+    };
+  }
+
+  const rawPoster = cleanImageUrl(raw.posterUrl || raw.poster);
+  const poster = (rawPoster && root.API?.upgradePoster?.(rawPoster)) || rawPoster || '';
+
+  return {
+    id,
+    numericId: numId,
+    provider: raw.provider || (mType === 'anime' ? 'anilist' : 'tmdb'),
+    title: raw.title || 'Untitled',
+    mediaType: mType,
+    releaseYear: parseInt(raw.releaseYear || raw.year || '2024', 10) || 2024,
+    creator: raw.creator || raw.directorStudio || (raw.provider ? raw.provider.toUpperCase() : 'TMDB'),
+    genres: Array.isArray(raw.genres) && raw.genres.length ? raw.genres : (raw.genre ? [raw.genre] : [mType.toUpperCase()]),
+    synopsis: raw.synopsis || raw.aiReason || raw.reasoning || 'Tracked in your Loopa library.',
+    runtimeMinutes: parseInt(String(raw.runtimeMinutes || raw.runtime || (mType === 'movie' ? 120 : mType === 'anime' ? 24 : 45)).replace(/\D/g, ''), 10) || 45,
+    communityScore: Number(raw.communityScore ?? raw.score) || 8.0,
+    userRating: raw.userRating ?? null,
+    watchStatus: raw.watchStatus || defaultStatus,
+    seasons: Array.isArray(raw.seasons) ? raw.seasons : [],
+    totalSeasons: Number(raw.totalSeasons) || (mType === 'movie' ? 0 : 1),
+    totalEpisodes: Number(raw.totalEpisodes) || 0,
+    personalNotes: raw.personalNotes || '',
+    diaryDate: raw.diaryDate || '',
+    poster,
+    backdrop: cleanImageUrl(raw.backdropUrl || raw.backdrop) || poster,
+    aiMatchPercent: raw.aiMatchPercent || (raw.isAiMatch ? 96 : 90),
+    aiReasoning: raw.aiReason || raw.reasoning || raw.aiReasoning || '',
+    vibeTags: raw.vibeTags || [],
+    updatedAt: Date.now(),
+  };
+}
+
+function ensureInCatalog(rawItem, statusIfNew = 'plan_to_watch') {
+  const existing = findCatalogMatch(rawItem);
+  if (existing) {
+    if (existing.watchStatus === 'none' && statusIfNew !== 'none') {
+      existing.watchStatus = statusIfNew;
+      existing.updatedAt = Date.now();
+    }
+    return existing;
+  }
+  const fresh = normalizeToCatalogItem(rawItem, statusIfNew);
+  state.catalog.unshift(fresh);
+  return fresh;
+}
+
+function setItemWatched(rawItem, isWatched) {
+  if (!rawItem) return null;
+  if (isWatched) {
+    const item = ensureInCatalog(rawItem, 'completed');
+    item.watchStatus = 'completed';
+    if (!item.diaryDate) item.diaryDate = todayIsoDate();
+    item.updatedAt = Date.now();
+    if (state.detailItem?.id === item.id) state.detailItem = item;
+    adapter.saveCatalog(state.catalog, item);
+    showToast(`Marked "${item.title}" as Watched`);
+    return item;
+  }
+  const existing = findCatalogMatch(rawItem);
+  if (existing) {
+    existing.watchStatus = watchedEps(existing) > 0 ? 'watching' : 'plan_to_watch';
+    existing.updatedAt = Date.now();
+    if (state.detailItem?.id === existing.id) state.detailItem = existing;
+    adapter.saveCatalog(state.catalog, existing);
+    showToast(`Marked "${existing.title}" as Not Watched`);
+    return existing;
+  }
+  if (state.detailItem?.id === rawItem.id) {
+    state.detailItem.watchStatus = 'none';
+  }
+  showToast(`Marked "${rawItem.title}" as Not Watched`);
+  return rawItem;
+}
+
+function incrementEp(id) {
+  const item = findCatalogMatch(id);
+  if (!item) return;
+
+  if (item.mediaType === 'movie') {
+    setItemWatched(item, item.watchStatus !== 'completed');
+    render();
+    return;
+  }
+
+  if (!item.seasons || item.seasons.length === 0) {
+    const count = Math.max(1, Number(item.totalEpisodes) || 6);
+    item.seasons = [{
+      seasonNumber: 1,
+      episodes: Array.from({ length: count }, (_, idx) => ({
+        number: idx + 1,
+        title: `Episode ${idx + 1}`,
+        runtime: item.runtimeMinutes || 24,
+        synopsis: `Season 1 · Episode ${idx + 1}`,
+        watched: false,
+      })),
+    }];
+  }
+
+  let loggedSeason = 1;
+  let loggedEp = null;
+  for (const s of item.seasons) {
+    const unwatched = (s.episodes || []).find((ep) => !ep.watched);
+    if (unwatched) {
+      unwatched.watched = true;
+      loggedSeason = s.seasonNumber;
+      loggedEp = unwatched.number;
+      break;
+    }
+  }
+
+  if (loggedEp !== null) {
+    if (totalEps(item) > 0 && watchedEps(item) >= totalEps(item)) {
+      item.watchStatus = 'completed';
+      if (!item.diaryDate) item.diaryDate = todayIsoDate();
+    } else if (item.watchStatus === 'plan_to_watch' || item.watchStatus === 'none') {
+      item.watchStatus = 'watching';
+    }
+    item.updatedAt = Date.now();
+    adapter.syncEpisodeToggle(item, loggedSeason, loggedEp, true);
+    adapter.saveCatalog(state.catalog, item);
+    showToast(`Logged S${String(loggedSeason).padStart(2, '0')} · E${String(loggedEp).padStart(2, '0')} of ${item.title}`);
+  } else {
+    item.watchStatus = 'completed';
+    if (!item.diaryDate) item.diaryDate = todayIsoDate();
+    item.updatedAt = Date.now();
+    adapter.saveCatalog(state.catalog, item);
+    showToast(`Completed ${item.title}!`);
+  }
+
+  if (state.detailItem?.id === item.id) {
+    state.detailItem = item;
+  }
+  render();
+}
+
+function toggleEpisodeWatched(itemId, seasonNum, epNum) {
+  const item = findCatalogMatch(itemId) || state.detailItem;
+  if (!item) return;
+  const season = (item.seasons || []).find((s) => s.seasonNumber === seasonNum);
+  const ep = season?.episodes?.find((e) => e.number === epNum);
+  if (!ep) return;
+
+  ep.watched = !ep.watched;
+  if (!findCatalogMatch(item)) {
+    item.watchStatus = 'watching';
+    state.catalog.unshift(item);
+  } else if (item.watchStatus === 'none' || item.watchStatus === 'plan_to_watch') {
+    item.watchStatus = 'watching';
+  }
+  if (totalEps(item) > 0 && watchedEps(item) >= totalEps(item)) {
+    item.watchStatus = 'completed';
+    if (!item.diaryDate) item.diaryDate = todayIsoDate();
+  } else if (item.watchStatus === 'completed') {
+    item.watchStatus = 'watching';
+  }
+  item.updatedAt = Date.now();
+  adapter.syncEpisodeToggle(item, seasonNum, epNum, ep.watched);
+  adapter.saveCatalog(state.catalog, item);
+  if (state.detailItem?.id === item.id) state.detailItem = item;
+  render();
+}
+
+function markSeasonWatched(itemId, seasonNum) {
+  const item = findCatalogMatch(itemId) || state.detailItem;
+  if (!item) return;
+  const season = (item.seasons || []).find((s) => s.seasonNumber === seasonNum);
+  if (!season) return;
+
+  if (!findCatalogMatch(item)) {
+    item.watchStatus = 'watching';
+    state.catalog.unshift(item);
+  }
+  (season.episodes || []).forEach((ep) => { ep.watched = true; });
+  if (totalEps(item) > 0 && watchedEps(item) >= totalEps(item)) {
+    item.watchStatus = 'completed';
+    if (!item.diaryDate) item.diaryDate = todayIsoDate();
+  } else if (item.watchStatus === 'none' || item.watchStatus === 'plan_to_watch') {
+    item.watchStatus = 'watching';
+  }
+  item.updatedAt = Date.now();
+  adapter.saveCatalog(state.catalog, item);
+  showToast(`Marked Season ${seasonNum} watched`);
+  render();
+}
+
+// ============================================================================
+// Visual Collections Resolution & Auto-Categorization
+// ============================================================================
+
+const DEFAULT_COLLECTION_IDS = new Set(['col_movies', 'col_series', 'col_animes']);
+
+function hasUserCreatedCollections() {
+  return (state.customCollections || []).some((c) => !DEFAULT_COLLECTION_IDS.has(c.id));
+}
+
+function defaultCollectionIdForMediaType(mediaType) {
+  const mType = String(mediaType || 'movie').toLowerCase();
+  if (mType === 'movie') return 'col_movies';
+  if (mType === 'tv') return 'col_series';
+  if (mType === 'anime') return 'col_animes';
+  return null;
+}
+
+function getAllCollections() {
+  return (state.customCollections || []).map((col, idx) => ({
+    ...col,
+    isCustom: true,
+    accentIndex: Number.isFinite(Number(col.accentIndex)) ? Number(col.accentIndex) : (idx % 5),
+    items: (col.mediaIds || []).map((mid) => findCatalogMatch(mid)).filter(Boolean),
+  }));
+}
+
+function linkItemToCollection(collectionId, item) {
+  if (!collectionId || !item) return { col: null, alreadyPresent: false };
+  const col = state.customCollections.find((c) => c.id === collectionId) || null;
+  if (!col) return { col: null, alreadyPresent: false };
+  if (!Array.isArray(col.mediaIds)) col.mediaIds = [];
+  const alreadyPresent = col.mediaIds.includes(item.id);
+  if (!alreadyPresent) {
+    col.mediaIds.unshift(item.id);
+    col.updatedAtMillis = Math.max(Date.now(), (col.updatedAtMillis || 0) + 1);
+    if (typeof adapter.toggleMediaInCollection === 'function') {
+      adapter.toggleMediaInCollection(col, item.id, state.customCollections);
+    } else {
+      adapter.saveCustomCollections(state.customCollections);
+    }
+  }
+  return { col, alreadyPresent };
+}
+
+function addItemToCollection(collectionId, rawItem, defaultStatus = 'plan_to_watch') {
+  const item = ensureInCatalog(rawItem, defaultStatus);
+  adapter.saveCatalog(state.catalog, item);
+  const { col, alreadyPresent } = linkItemToCollection(collectionId, item);
+  return { item, col, alreadyPresent };
+}
+
+function handleQuickAddFromSearch(rawItem) {
+  if (!rawItem) return;
+  if (hasUserCreatedCollections()) {
+    state.collectionPickerItem = rawItem;
+    state.collectionPickerMulti = false;
+    state.pickerNewColOpen = false;
+    state.pickerNewColName = '';
+    render();
+    return;
+  }
+  const autoColId = defaultCollectionIdForMediaType(rawItem.mediaType);
+  const hasAutoCol = autoColId && state.customCollections.some((c) => c.id === autoColId);
+  const { item, col, alreadyPresent } = addItemToCollection(hasAutoCol ? autoColId : null, rawItem, 'plan_to_watch');
+  if (col) {
+    showToast(alreadyPresent ? `"${item.title}" is already in ${col.name}` : `Added "${item.title}" to ${col.name}`);
+  } else {
+    showToast(`Added "${item.title}" to Library`);
+  }
+  updateSearchRegionIfActive();
+}
+
+function toggleMediaInCollection(collectionId, rawItem) {
+  const col = state.customCollections.find((c) => c.id === collectionId);
+  if (!col) return;
+  const item = ensureInCatalog(rawItem, 'plan_to_watch');
+  if (!Array.isArray(col.mediaIds)) col.mediaIds = [];
+  const exists = col.mediaIds.includes(item.id);
+  if (exists) {
+    col.mediaIds = col.mediaIds.filter((id) => id !== item.id);
+    showToast(`Removed from ${col.name}`);
+  } else {
+    col.mediaIds.unshift(item.id);
+    showToast(`Added to ${col.name}`);
+  }
+  col.updatedAtMillis = Math.max(Date.now(), (col.updatedAtMillis || 0) + 1);
+  adapter.saveCatalog(state.catalog, item);
+  if (typeof adapter.toggleMediaInCollection === 'function') {
+    adapter.toggleMediaInCollection(col, item.id, state.customCollections);
+  } else {
+    adapter.saveCustomCollections(state.customCollections);
+  }
+  render();
+}
+
+function createCustomCollection(name, emoji = '🎬', accentIndex = 0) {
+  const trimmed = String(name || '').trim();
+  if (!trimmed) return null;
+  const fresh = {
+    id: `col_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    name: trimmed,
+    emoji: emoji || '🎬',
+    accentIndex: Number(accentIndex) % 5,
+    mediaIds: [],
+    updatedAtMillis: Date.now(),
+  };
+  state.customCollections.push(fresh);
+  if (typeof adapter.createCollection === 'function') {
+    adapter.createCollection(fresh, state.customCollections);
+  } else {
+    adapter.saveCustomCollections(state.customCollections);
+  }
+  return fresh;
+}
+
+// ============================================================================
+// Async Data Loaders (Detail Sheet, Search, Personalized AI Recs, Trending)
+// ============================================================================
+
+async function openDetailSheet(rawItem) {
+  const existing = findCatalogMatch(rawItem);
+  const item = existing ? { ...existing, ...rawItem, id: existing.id, watchStatus: existing.watchStatus, userRating: existing.userRating, personalNotes: existing.personalNotes, diaryDate: existing.diaryDate, seasons: existing.seasons?.length ? existing.seasons : (rawItem.seasons || []) } : normalizeToCatalogItem(rawItem, 'none');
+
+  state.detailItem = item;
+  state.detailAnimateOpen = true;
+  state.detailSeason = item.seasons?.[0]?.seasonNumber || 1;
+  state.detailEpisodesExpanded = false;
+  state.detailCast = [];
+  state.detailHydrating = Boolean(item.numericId && item.provider !== 'ai' && item.provider !== 'custom');
+  state.detailPickerOpen = false;
+  render();
+  state.detailAnimateOpen = false;
+
+  const numId = item.numericId;
+  if (!numId || !root.API || item.provider === 'custom') return;
+
+  try {
+    const [fullRes, creditsRes] = await Promise.allSettled([
+      root.API.fetchDetails(numId, item.mediaType, item.provider),
+      item.provider === 'tmdb' || item.mediaType !== 'anime' ? root.API.fetchCredits(numId, item.mediaType) : Promise.resolve([]),
     ]);
 
-    const t = trending.status === 'fulfilled' ? trending.value : [];
-    const top10List = top10.status === 'fulfilled' ? top10.value : [];
-    this.s.trendingList = t;
-    this.s.top10List = top10List;
+    if (state.detailItem?.id !== item.id) return;
 
-    if (wl.status === 'fulfilled') {
-        this.s.watchlist = wl.value;
-        if (!this.s.isGuest) {
-            localStorage.setItem('lastSyncTime', Date.now());
-            this._updateSyncTime();
-        }
+    if (fullRes.status === 'fulfilled' && fullRes.value) {
+      const f = fullRes.value;
+      if (f.title) item.title = f.title;
+      if (f.creator) item.creator = f.creator;
+      if (f.synopsis && f.synopsis !== 'No synopsis available.') item.synopsis = f.synopsis;
+      if (Array.isArray(f.genres) && f.genres.length) item.genres = f.genres;
+      if (f.posterUrl) item.poster = root.API.upgradePoster(f.posterUrl) || f.posterUrl;
+      if (f.backdropUrl) item.backdrop = f.backdropUrl;
+      if (f.score) item.communityScore = f.score;
+      if (f.year) item.releaseYear = parseInt(f.year, 10) || item.releaseYear;
+      if (f.runtime) item.runtimeMinutes = parseInt(String(f.runtime).replace(/\D/g, ''), 10) || item.runtimeMinutes;
+      if (f.totalSeasons) item.totalSeasons = f.totalSeasons;
+      if (f.totalEpisodes) item.totalEpisodes = f.totalEpisodes;
+      if (f.provider) item.provider = f.provider;
     }
 
-    this._reindexSearch();
-
-    const heroItems = t.filter(i => i.backdropUrl || i.posterUrl).slice(0, 5);
-    this._startHeroCarousel(heroItems);
-    if (t.length) {
-        const movieTrending = t.filter(i => (i.mediaType || 'movie') === 'movie');
-        UI.renderScrollRow('row-trending-movies', (movieTrending.length ? movieTrending : t).slice(0, 10));
-
-        const tvTrending = t.filter(i => i.mediaType === 'tv');
-        if (tvTrending.length && document.getElementById('row-trending-tv')) {
-            UI.renderScrollRow('row-trending-tv', tvTrending.slice(0, 10));
-        }
-    }
-    if (top10List.length) {
-        UI.renderTop10Row(top10List);
+    if (creditsRes.status === 'fulfilled' && Array.isArray(creditsRes.value)) {
+      state.detailCast = creditsRes.value;
     }
 
-    // ── Tier 2: Above-fold rows — fire shortly after hero renders ─────────
-    setTimeout(async () => {
-        document.getElementById('row-anime').innerHTML = UI.skeletonRow(6);
-        document.getElementById('row-movies').innerHTML = UI.skeletonRow(6);
-        document.getElementById('row-tv').innerHTML = UI.skeletonRow(6);
+    state.detailHydrating = false;
+    render();
 
-        const [anime, movies, tv] = await Promise.allSettled([
-            API.fetchTopAnime(),
-            API.fetchPopularMovies(),
-            API.fetchPopularTV(),
-        ]);
-
-        this.s.animeList = anime.status === 'fulfilled' ? anime.value : [];
-        this.s.moviesList = movies.status === 'fulfilled' ? movies.value : [];
-        this.s.tvList = tv.status === 'fulfilled' ? tv.value : [];
-
-        this._reindexSearch();
-
-        if (anime.status === 'fulfilled') UI.renderScrollRow('row-anime', anime.value.slice(0, 10));
-        if (movies.status === 'fulfilled') UI.renderScrollRow('row-movies', movies.value.slice(0, 10));
-        if (tv.status === 'fulfilled') UI.renderScrollRow('row-tv', tv.value.slice(0, 10));
-
-        this._saveDashboardCache();
-    }, 100);
-
-    // ── Tier 3: Below-fold — IntersectionObserver lazy-load ──────────────
-    this._attachTier3Observers();
-
-    // Mark as loaded and schedule auto-refresh
-    this.s.dashboardLoaded = true;
-    this._scheduleAutoRefresh();
-},
-
-_saveDashboardCache() {
-    try {
-        sessionStorage.setItem('loopa_dashboard', JSON.stringify({
-            trendingList: this.s.trendingList,
-            top10List: this.s.top10List,
-            animeList: this.s.animeList,
-            moviesList: this.s.moviesList,
-            tvList: this.s.tvList
-        }));
-    } catch (e) { }
-},
-
-// ── Hero Carousel Management ─────────────────────────────────────────────
-_startHeroCarousel(heroItems) {
-    clearInterval(this.s.heroInterval);
-    this.s.heroInterval = null;
-
-    if (!heroItems.length) return;
-
-    let heroIndex = 0;
-    UI.renderHero(heroItems[heroIndex], heroItems, heroIndex);
-
-    this.s.heroInterval = setInterval(() => {
-        // Don't advance carousel if hero is paused (modal open / tab hidden)
-        if (this.s.heroPaused) return;
-        heroIndex = (heroIndex + 1) % heroItems.length;
-        UI.renderHero(heroItems[heroIndex], heroItems, heroIndex);
-    }, 6000);  // Phase 2B: 6s — longer dwell time for cinematic hero
-
-    // Pause hero when page is hidden (user switches browser tab) or modal is open
-    if (!this.s._visibilityBound) {
-        this.s._visibilityBound = true;
-        document.addEventListener('visibilitychange', () => {
-            const isModalOpen = document.getElementById('detailModal')?.classList.contains('active');
-            this.s.heroPaused = document.hidden || isModalOpen;
-        });
+    if (item.mediaType !== 'movie') {
+      await loadSeasonForDetail(item, state.detailSeason);
     }
-
-    // Store ref to heroItems for jump method
-    this.s._heroItems = heroItems;
-    this.s._heroIndexRef = { value: heroIndex };
-
-    // Phase 2B: _jumpHero — jump to a specific slide from dot click
-    this._jumpHero = (idx) => {
-        if (idx < 0 || idx >= heroItems.length) return;
-        heroIndex = idx;
-        clearInterval(this.s.heroInterval);
-        UI.renderHero(heroItems[heroIndex], heroItems, heroIndex);
-        // Restart interval so the next auto-advance starts fresh from this slide
-        this.s.heroInterval = setInterval(() => {
-            if (this.s.heroPaused) return;
-            heroIndex = (heroIndex + 1) % heroItems.length;
-            UI.renderHero(heroItems[heroIndex], heroItems, heroIndex);
-        }, 6000);
-    };
-},
-
-// ── Tier-3 IntersectionObserver lazy rows ────────────────────────────────
-_attachTier3Observers() {
-    const tier3 = [
-        { rowId: 'row-top-movies', fetch: () => API.fetchTopRatedMovies() },
-        { rowId: 'row-upcoming-movies', fetch: () => API.fetchUpcomingMovies() },
-        { rowId: 'row-trending-tv', fetch: () => API.fetchPopularTV() },
-        { rowId: 'row-top-tv', fetch: () => API.fetchTopRatedTV() },
-        { rowId: 'row-airing-tv', fetch: () => API.fetchAiringTodayTV() },
-        { rowId: 'row-trending-anime', fetch: () => API.fetchTrendingAnime() },
-        { rowId: 'row-popular-anime', fetch: () => API.fetchPopularAnime() },
-        { rowId: 'row-upcoming-anime', fetch: () => API.fetchUpcomingAnime() },
-    ];
-
-    tier3.forEach(({ rowId, fetch }) => {
-        const rowEl = document.getElementById(rowId);
-        if (!rowEl) return;
-
-        // If already populated, skip
-        if (rowEl.children.length > 0 && !rowEl.querySelector('.skeleton')) return;
-
-        // Start with skeleton
-        rowEl.innerHTML = UI.skeletonRow(6);
-
-        const section = rowEl.closest('section') || rowEl;
-        const obs = new IntersectionObserver(async (entries) => {
-            if (!entries[0].isIntersecting) return;
-            obs.disconnect();
-            try {
-                const items = await fetch();
-                UI.renderScrollRow(rowId, items.slice(0, 10));
-            } catch (e) {
-                rowEl.innerHTML = '';
-            }
-        }, { rootMargin: '200px' }); // pre-load 200px before viewport
-
-        obs.observe(section);
-        this.s.rowObservers.push(obs);
-    });
-},
-
-// ── Dashboard Auto-Refresh (30 min) ──────────────────────────────────────
-_scheduleAutoRefresh() {
-    clearTimeout(this.s.dashboardRefreshTimer);
-    const THIRTY_MIN = 30 * 60 * 1000;
-    this.s.dashboardRefreshTimer = setTimeout(() => {
-        // Only auto-refresh if Radar tab is currently visible
-        if (this.s.view === 'search' && !document.hidden) {
-            this.refreshDashboard();
-        } else {
-            // Reset loaded flag so next visit to Radar triggers a fresh load
-            this.s.dashboardLoaded = false;
-            API.clearCache();
-        }
-    }, THIRTY_MIN);
-},
-
-    async refreshDashboard() {
-    this.s.dashboardLoaded = false;
-    API.clearCache();
-    await this._loadDashboard();
-    UI.toast('CONTENT REFRESHED');
-},
-
-
-    async _doSearch(q, allowAi = false) {
-    // Abort previous in-flight search requests and increment sequence ID
-    if (this.s.searchAbortController) {
-        this.s.searchAbortController.abort();
-    }
-    this.s.searchAbortController = new AbortController();
-    const signal = this.s.searchAbortController.signal;
-    const currentSeq = ++this.s.searchSeqId;
-
-    try {
-        let actualQuery = q;
-        const cached = LoopaSearchEngine.getCachedCorrection(q);
-        if (cached) {
-            actualQuery = cached;
-        }
-
-        // 1. Instant local hits first (< 1ms)
-        const localHits = LoopaSearchEngine.getSuggestions(q, 4);
-
-        // 2. Perform fast search with unified Edge API (~20-80ms)
-        const fastResults = await API.searchFast(actualQuery, signal);
-        if (currentSeq !== this.s.searchSeqId) return; // Stale query discarded
-
-        const renderResults = (remoteItems) => {
-            if (currentSeq !== this.s.searchSeqId) return; // Stale query discarded
-            const merged = [];
-            const seen = new Set();
-            const normalizedQ = q.toLowerCase().trim();
-            const normalizedAQ = actualQuery.toLowerCase().trim();
-
-            // 1. Exact local matches first
-            localHits.forEach(item => {
-                const title = (item.title || '').toLowerCase().trim();
-                if (title === normalizedQ || title === normalizedAQ) {
-                    const key = item.id + '_' + (item.mediaType || item.media_type);
-                    if (!seen.has(key)) {
-                        merged.push(item);
-                        seen.add(key);
-                    }
-                }
-            });
-
-            // 2. Remote API results
-            remoteItems.forEach(item => {
-                const key = item.id + '_' + (item.mediaType || item.media_type);
-                if (!seen.has(key)) {
-                    merged.push(item);
-                    seen.add(key);
-                }
-            });
-
-            // 3. Other local fuzzy matches
-            localHits.forEach(item => {
-                const key = item.id + '_' + (item.mediaType || item.media_type);
-                if (!seen.has(key)) {
-                    merged.push(item);
-                    seen.add(key);
-                }
-            });
-
-            this.s.searchResults = merged;
-            const filter = this.s.searchFilter || 'all';
-            const list = filter === 'all' ? merged : merged.filter(i => (i.mediaType || i.media_type) === filter);
-            UI.renderSearchGrid(list);
-        };
-
-        // RENDER INSTANTLY NOW (< 50ms)!
-        renderResults(fastResults);
-
-        // 3. Asynchronously run AI Semantic Smart Search ONLY if allowed (explicit Enter or idle trigger)
-        if (allowAi) {
-            const isNaturalLanguage = q.split(/\s+/).length >= 3 || /(like|about|vibe|dystopian|cyberpunk|anime|movie|show|recommend|similar|dark|funny|robot|car|cook)/i.test(q);
-            if (isNaturalLanguage || (fastResults.length < 3 && q.length >= 4)) {
-                (async () => {
-                    try {
-                        const semanticResults = await API.searchSemantic(q, signal);
-                        if (currentSeq !== this.s.searchSeqId) return;
-                        if (semanticResults && semanticResults.length > 0) {
-                            renderResults([...semanticResults, ...fastResults]);
-                            return;
-                        }
-                    } catch (err) {
-                        if (err.name === 'AbortError') return;
-                    }
-
-                    // Fallback to spelling correction if semantic returned no extra results
-                    if (!cached && fastResults.length < 3 && CONFIG.RECOMMENDATIONS_URL) {
-                        try {
-                            const prompt = `Correct any typos or spelling errors in this media search query: '${q}'. Return ONLY a raw JSON object: {"correctedQuery":"<corrected title>"}. Example: "Moha" -> {"correctedQuery":"Mohabbatein"}.`;
-                            const aiRes = await fetch(CONFIG.RECOMMENDATIONS_URL, {
-                                method: 'POST',
-                                signal: signal,
-                                headers: {
-                                    'Content-Type': 'application/json',
-                                    'X-Loopa-Client-Key': CONFIG.CLIENT_KEY
-                                },
-                                body: JSON.stringify({ prompt })
-                            });
-                            if (currentSeq !== this.s.searchSeqId) return;
-                            if (aiRes.ok) {
-                                let text = await aiRes.text();
-                                text = text.replace(/```json?/g, '').replace(/```/g, '').trim();
-                                const parsed = JSON.parse(text);
-                                if (parsed.correctedQuery && parsed.correctedQuery.toLowerCase() !== q.toLowerCase()) {
-                                    LoopaSearchEngine.cacheCorrection(q, parsed.correctedQuery);
-                                    const extraRes = await API.searchFast(parsed.correctedQuery, signal);
-                                    if (currentSeq !== this.s.searchSeqId) return;
-                                    if (extraRes.length > 0) {
-                                        renderResults([...fastResults, ...extraRes]);
-                                    }
-                                }
-                            }
-                        } catch (err) {
-                            if (err.name === 'AbortError') return;
-                        }
-                    }
-                })();
-            }
-        }
-    } catch (err) {
-        if (err.name === 'AbortError') return;
-        if (currentSeq !== this.s.searchSeqId) return;
-        document.getElementById('searchResults').innerHTML = `
-                <div class="col-span-full py-16 text-center">
-                    <p class="font-headers text-base text-red-400">ERROR: ${err.message}</p>
-                </div>
-            `;
-    }
-},
-
-    async _loadTerminal() {
-    if (this.s.isGuest) return this._updateWLUI();
-    document.getElementById('watchlistGrid').innerHTML = UI.skeletonGrid(6);
-    try {
-        this.s.watchlist = await SBList.getAll(this.s.user.id);
-        localStorage.setItem('lastSyncTime', Date.now());
-        this._updateSyncTime();
-        this._reindexSearch();
-        this._updateWLUI();
-    } catch (err) {
-        UI.toast('SYNC FAILED', 'error');
-    }
-},
-
-_updateWLUI() {
-    document.getElementById('watchlistCount').textContent = `${this.s.watchlist.length} Titles`;
-    const filter = this.s.wlFilter || 'all';
-    const list = filter === 'all'
-        ? this.s.watchlist
-        : this.s.watchlist.filter(i => (i.media_type || i.mediaType) === filter);
-    UI.renderWatchlistGrid(list, this.s.watchlist);
-},
-
-_reindexSearch() {
-    if (!window.LoopaSearchEngine) return;
-    LoopaSearchEngine.clearIndex();
-
-    if (this.s.trendingList) LoopaSearchEngine.indexMediaItems(this.s.trendingList);
-    if (this.s.top10List) LoopaSearchEngine.indexMediaItems(this.s.top10List);
-    if (this.s.animeList) LoopaSearchEngine.indexMediaItems(this.s.animeList);
-    if (this.s.moviesList) LoopaSearchEngine.indexMediaItems(this.s.moviesList);
-    if (this.s.tvList) LoopaSearchEngine.indexMediaItems(this.s.tvList);
-
-    if (this.s.watchlist && this.s.watchlist.length > 0) {
-        const normalizedWL = this.s.watchlist.map(dbItem => ({
-            id: dbItem.id,
-            mediaType: dbItem.media_type,
-            title: dbItem.title,
-            posterUrl: dbItem.image_url,
-            backdropUrl: dbItem.image_url,
-            year: dbItem.date ? String(dbItem.date).substring(0, 4) : '',
-            score: dbItem.score,
-            synopsis: dbItem.personal_notes || '',
-            genres: [],
-            totalEpisodes: dbItem.total_episodes || 0,
-            totalSeasons: dbItem.total_seasons || 0,
-            status: dbItem.list_name,
-            inWatchlist: true
-        }));
-        LoopaSearchEngine.indexMediaItems(normalizedWL);
-    }
-},
-
-_selectSuggestion(item) {
-    const searchInput = document.getElementById('searchInput');
-    const suggestionsDropdown = document.getElementById('searchSuggestionsDropdown');
-    if (searchInput) searchInput.value = item.title;
-    if (suggestionsDropdown) suggestionsDropdown.classList.add('hidden');
-
-    // Populate view-search state
-    const browseContent = document.getElementById('radar-browse-content');
-    const resultsContainer = document.getElementById('search-results-container');
-    if (browseContent) browseContent.classList.add('hidden');
-    if (resultsContainer) resultsContainer.classList.remove('hidden');
-
-    this.openDrawer(item);
-},
-
-    async _loadAI() {
-    if (this.s.aiLoaded) return;
-    this.s.aiLoaded = true;
-
-    // Initialize state
-    this.s.chatHistory = [];
-    this.s.isAiThinking = false;
-
-    // Bind events
-    const btnSend = document.getElementById('btnAiSend');
-    const input = document.getElementById('aiChatInput');
-
-    const sendMsg = () => {
-        const msg = input.value.trim();
-        if (msg) this._handleAiChat(msg);
-        input.value = '';
-    };
-
-    if (btnSend) btnSend.addEventListener('click', sendMsg);
-    if (input) {
-        input.addEventListener('keypress', (e) => {
-            if (e.key === 'Enter') sendMsg();
-        });
-    }
-
-    // Bind Mood / Vibe Starter Chips
-    document.querySelectorAll('#aiMoodChips .ai-chip').forEach(btn => {
-        btn.addEventListener('click', () => {
-            const prompt = btn.dataset.prompt;
-            if (prompt) this._handleAiChat(prompt);
-        });
-    });
-
-    const btnClear = document.getElementById('btnAiClearChat');
-    if (btnClear) {
-        btnClear.addEventListener('click', () => {
-            this.s.chatHistory = [];
-            const chatLog = document.getElementById('aiChatLog');
-            if (chatLog) chatLog.innerHTML = '';
-            this._handleAiChat('Give me an exciting, unexpected masterpiece to surprise me tonight', true);
-        });
-    }
-
-    // Auto-fetch initial curated daily mix on first load
-    const chatLog = document.getElementById('aiChatLog');
-    if (chatLog) chatLog.innerHTML = '';
-    this._handleAiChat('Curated picks for you tonight', true);
-},
-
-    async _handleAiChat(message, isInitialAuto = false) {
-    if (this.s.isAiThinking) return;
-    this.s.isAiThinking = true;
-
-    const chatLog = document.getElementById('aiChatLog');
-
-    // Render User Message if not an automatic background greeting
-    if (!isInitialAuto) {
-        chatLog.appendChild(UI.renderAiMessage('user', message));
-        chatLog.scrollTop = chatLog.scrollHeight;
-    }
-
-    // Add loading state
-    const loadingDiv = document.createElement('div');
-    loadingDiv.className = 'flex items-center gap-3 self-start max-w-4xl animate-fade-in-up mt-2 mb-2';
-    loadingDiv.innerHTML = `
-            <div class="w-8 h-8 rounded-full bg-loopSurface border border-loopAmber/20 flex items-center justify-center text-loopAmber"><i class="fa-solid fa-wand-magic-sparkles text-[10px]"></i></div>
-            <div class="flex items-center gap-1 bg-loopSurface/60 rounded-2xl rounded-tl-none px-4 py-3 h-[42px]">
-                <div class="w-2 h-2 bg-loopAmber/50 rounded-full animate-bounce"></div>
-                <div class="w-2 h-2 bg-loopAmber/50 rounded-full animate-bounce" style="animation-delay: 0.1s"></div>
-                <div class="w-2 h-2 bg-loopAmber/50 rounded-full animate-bounce" style="animation-delay: 0.2s"></div>
-            </div>
-        `;
-    chatLog.appendChild(loadingDiv);
-    chatLog.scrollTop = chatLog.scrollHeight;
-
-    try {
-        if (!this.s.watchlist.length && !this.s.isGuest && this.s.user) {
-            this.s.watchlist = await SBList.getAll(this.s.user.id);
-        }
-        let targets = this.s.watchlist.filter(i => i.list_name === 'Watched');
-        if (targets.length === 0) targets = this.s.watchlist;
-        if (targets.length === 0 && this.s.trendingList?.length > 0) {
-            targets = this.s.trendingList.slice(0, 5).map(t => ({
-                title: t.title,
-                media_type: t.mediaType || 'movie',
-                list_name: 'Watched'
-            }));
-        }
-
-        const liked = JSON.parse(localStorage.getItem('oracle_liked_titles') || '[]');
-        const disliked = JSON.parse(localStorage.getItem('oracle_disliked_titles') || '[]');
-
-        // Push to history if user prompt
-        if (!isInitialAuto) {
-            this.s.chatHistory.push({ role: 'user', content: message });
-        }
-
-        const recs = await API.getAIRecommendations(targets, liked, disliked, this.s.chatHistory);
-
-        // Enrich results
-        const enriched = await Promise.allSettled(recs.map(async rec => {
-            let r;
-            if (rec.mediaType === 'anime') r = await API.searchAnime(rec.title);
-            else if (rec.mediaType === 'movie') r = await API.searchMovies(rec.title);
-            else r = await API.searchTV(rec.title);
-            return r && r[0]
-                ? {
-                    ...r[0], reason: rec.reasoning, reasoning: rec.reasoning,
-                    genre: rec.genre, releaseYear: rec.releaseYear
-                }
-                : null;
-        }));
-
-        const valid = enriched.filter(r => r.status === 'fulfilled' && r.value).map(r => r.value);
-
-        // Generate response text
-        let responseText = isInitialAuto
-            ? (targets.length > 0
-                ? "Welcome back! Based on your watchlist history, here is your curated daily mix:"
-                : "Hello! Here are top curated picks across Movies, TV Shows, and Anime to kickstart your journey:")
-            : "Here are some recommendations based on what you asked:";
-
-        if (valid.length === 0) {
-            responseText = "I couldn't find any good matches for that. Could you try asking in a different way?";
-        }
-
-        this.s.chatHistory.push({ role: 'model', content: responseText });
-
-        // Remove loading
-        if (chatLog.contains(loadingDiv)) {
-            chatLog.removeChild(loadingDiv);
-        }
-
-        // Render Model Message
-        chatLog.appendChild(UI.renderAiMessage('model', responseText));
-
-        if (valid.length > 0) {
-            // Render grid inside chat
-            const gridDiv = document.createElement('div');
-            gridDiv.className = 'grid grid-cols-2 sm:grid-cols-4 gap-4 mt-2 max-w-4xl w-full self-start';
-            valid.slice(0, 4).forEach(item => {
-                gridDiv.appendChild(UI.posterCardGrid(item, false, i => this.openDrawer(i), true));
-            });
-            chatLog.appendChild(gridDiv);
-        }
-
-        chatLog.scrollTop = chatLog.scrollHeight;
-
-    } catch (err) {
-        if (chatLog.contains(loadingDiv)) {
-            chatLog.removeChild(loadingDiv);
-        }
-        chatLog.appendChild(UI.renderAiMessage('model', `Sorry, I encountered an error: ${err.message}`));
-        chatLog.scrollTop = chatLog.scrollHeight;
-    } finally {
-        this.s.isAiThinking = false;
-    }
-},
-
-    // ── Drawer & Watchlist Actions ────────────────────────────────────────────
-    async openDrawer(item) {
-    this.s.heroPaused = true; // Pause hero carousel while modal is open
-    this.s.drawerItem = item;
-    this.s.drawerDBEntry = this.s.watchlist.find(w => w.id === item.id && w.media_type === item.mediaType) || null;
-    UI.renderDrawer(item, this.s.drawerDBEntry);
-    document.getElementById('detailModal').classList.add('active');
-    document.body.style.overflow = 'hidden'; // prevent background scroll
-
-    try {
-        if (item.id > 0) {
-            const full = await API.fetchDetails(item.id, item.mediaType || item.media_type, item.provider);
-            if (full) {
-                this.s.drawerItem = { ...item, ...full };
-                UI.renderDrawer(this.s.drawerItem, this.s.drawerDBEntry);
-            }
-        }
-    } catch { }
-
-    // Phase 3C: Fetch and render More Like This row after details load
-    UI._fetchAndRenderSimilar(item.id, item.mediaType || item.media_type);
-},
-
-    async openDrawerFromDB(dbItem) {
-    const basic = {
-        id: dbItem.id, mediaType: dbItem.media_type, title: dbItem.title, posterUrl: dbItem.image_url,
-        year: dbItem.date, score: dbItem.score, totalEpisodes: dbItem.total_episodes, totalSeasons: dbItem.total_seasons,
-        provider: dbItem.director_studio ? 'tmdb' : null
-    };
-    this.s.heroPaused = true; // Pause hero carousel while modal is open
-    this.s.drawerItem = basic;
-    this.s.drawerDBEntry = dbItem;
-    UI.renderDrawer(basic, dbItem);
-    document.getElementById('detailModal').classList.add('active');
-    document.body.style.overflow = 'hidden'; // prevent background scroll
-
-    try {
-        if (dbItem.id > 0) {
-            const full = await API.fetchDetails(dbItem.id, dbItem.media_type, basic.provider);
-            if (full) {
-                this.s.drawerItem = { ...basic, ...full };
-                UI.renderDrawer(this.s.drawerItem, this.s.drawerDBEntry);
-            }
-        }
-    } catch { }
-
-    // Phase 3C: Fetch and render More Like This row after details load
-    UI._fetchAndRenderSimilar(dbItem.id, dbItem.media_type);
-},
-
-closeDrawer() {
-    document.getElementById('detailModal').classList.remove('active');
-    document.body.style.overflow = ''; // restore scroll
-    // Resume hero carousel (only if not hidden by tab switch)
-    if (!document.hidden) {
-        this.s.heroPaused = false;
-    }
-},
-
-    async addToWatchlist(item, listName) {
-    if (this.s.isGuest) return UI.toast('AUTH REQUIRED', 'error');
-    try {
-        // Ensure full details (runtime, genres, etc.) are fetched for stats before saving
-        if (!item.runtime && item.id) {
-            const full = await API.fetchDetails(item.id, item.mediaType || item.media_type, item.provider);
-            if (full) item = { ...item, ...full };
-        }
-        const [row] = await SBList.add(this.s.user.id, item, listName);
-        const idx = this.s.watchlist.findIndex(w => w.id === row.id && w.media_type === row.media_type);
-        if (idx >= 0) this.s.watchlist[idx] = row;
-        else this.s.watchlist.unshift(row);
-
-        if (listName === 'Watched') {
-            await this.markAllEpisodesWatched(item, row);
-        }
-
-        this.s.drawerItem = item;
-        this.s.drawerDBEntry = row;
-        UI.renderDrawer(this.s.drawerItem, this.s.drawerDBEntry, this.s.drawerWatchedEpisodes);
-        this._updateWLUI();
-        this._reindexSearch();
-        UI.toast('TARGET ACQUIRED');
-    } catch (e) {
-        console.error('addToWatchlist failed:', e);
-        UI.toast('SYSTEM ERROR', 'error');
-    }
-},
-
-    async removeFromWatchlist(id, type) {
-    if (this.s.isGuest) return;
-    try {
-        await SBList.remove(this.s.user.id, id, type);
-        this.s.watchlist = this.s.watchlist.filter(w => !(w.id === id && w.media_type === type));
-        this.s.drawerDBEntry = null;
-        UI.renderDrawer(this.s.drawerItem, null);
-        this._updateWLUI();
-        this._reindexSearch();
-        UI.toast('TARGET PURGED');
-    } catch (e) { UI.toast('SYSTEM ERROR', 'error'); }
-},
-
-    async updateStatus(status) {
-    const e = this.s.drawerDBEntry;
-    if (!e || this.s.isGuest) return;
-    try {
-        await SBList.update(this.s.user.id, e.id, e.media_type, { list_name: status });
-        e.list_name = status;
-        const idx = this.s.watchlist.findIndex(w => w.id === e.id && w.media_type === e.media_type);
-        if (idx >= 0) this.s.watchlist[idx].list_name = status;
-
-        UI.renderDrawer(this.s.drawerItem, e);
-        UI.toast('STATUS UPDATED');
-    } catch (err) { }
-},
-
-    async setRating(rating) {
-    const e = this.s.drawerDBEntry;
-    if (!e || this.s.isGuest) return;
-    e.user_rating = rating;
-
-    const stars = document.getElementById('starRating').children;
-    Array.from(stars).forEach((star, i) => {
-        const val = (i + 1) * 2;
-        const active = rating >= val - 1;
-        star.className = `fa-solid fa-star cursor-pointer transition-colors ${active ? 'text-neonOrange drop-shadow-[0_0_8px_rgba(255,69,0,0.8)]' : 'text-gray-700 hover:text-gray-400'}`;
-    });
-
-    try {
-        await SBList.update(this.s.user.id, e.id, e.media_type, { user_rating: rating });
-        UI.toast(`RATED ${rating}/10`);
-    } catch { }
-},
-
-    async updateNotes(notes) {
-    const e = this.s.drawerDBEntry;
-    if (!e || this.s.isGuest) return;
-    try {
-        await SBList.update(this.s.user.id, e.id, e.media_type, { personal_notes: notes });
-        e.personal_notes = notes;
-        const idx = this.s.watchlist.findIndex(w => w.id === e.id && w.media_type === e.media_type);
-        if (idx >= 0) this.s.watchlist[idx].personal_notes = notes;
-        UI.toast('NOTES SAVED');
-    } catch (err) {
-        UI.toast('FAILED TO SAVE NOTES', 'error');
-    }
-},
-
-likeRecommendation(title) {
-    const liked = JSON.parse(localStorage.getItem('oracle_liked_titles') || '[]');
-    if (!liked.includes(title)) {
-        liked.push(title);
-        localStorage.setItem('oracle_liked_titles', JSON.stringify(liked));
-    }
-    UI.toast('LOGGED TO ORACLE CORE');
-},
-
-dislikeRecommendation(title) {
-    const disliked = JSON.parse(localStorage.getItem('oracle_disliked_titles') || '[]');
-    if (!disliked.includes(title)) {
-        disliked.push(title);
-        localStorage.setItem('oracle_disliked_titles', JSON.stringify(disliked));
-    }
-    UI.toast('Removed from recommendations');
-},
-
-showContextMenu(e, item, inList) {
-    const cm = document.getElementById('contextMenu');
-    if (!cm) return;
-
-    cm.innerHTML = '';
-
-    const dbItem = this.s.watchlist.find(d => String(d.tmdb_id) === String(item.id) || String(d.id) === String(item.id));
-    const actualInList = inList || !!dbItem;
-    const actualItem = dbItem || item;
-    const listName = actualItem.list_name || '';
-    const title = actualItem.title || item.title || 'Untitled';
-    const rawType = (actualItem.media_type || actualItem.mediaType || item.mediaType || 'movie').toUpperCase();
-    const year = (actualItem.year || item.year || item.releaseDate || item.release_date || '').toString().slice(0, 4);
-
-    // Header tile with tactical category beacon
-    const header = document.createElement('div');
-    header.className = 'px-4 py-2.5 border-b-2 border-[#2C2C35] bg-[#121318] flex items-center justify-between gap-2';
-    const beaconColor = rawType === 'TV' ? 'bg-[#DFFF5E]' : rawType === 'ANIME' ? 'bg-[#7FD4FF]' : 'bg-[#FF6A2B]';
-    header.innerHTML = `
-            <div class="flex items-center gap-2 min-w-0">
-                <span class="w-2 h-2 rounded-full ${beaconColor} shrink-0"></span>
-                <span class="text-[11px] font-black text-[#F3F0E8] truncate font-display">${UI._escapeHTML(title)}</span>
-            </div>
-            <span class="text-[8px] font-mono font-black uppercase text-[#8E8A82] shrink-0 border border-[#2C2C35] px-1 rounded">${rawType}</span>
-        `;
-    cm.appendChild(header);
-
-    // 1. Inspect Intel (Details)
-    const btnDetails = document.createElement('div');
-    btnDetails.className = 'px-4 py-2 hover:bg-[#1F1F24] hover:text-[#FF6A2B] cursor-pointer flex items-center gap-2.5 transition-colors text-xs font-bold text-[#F3F0E8]';
-    btnDetails.innerHTML = '<i class="fa-solid fa-circle-info w-4 text-center text-[#FF6A2B]"></i> <span>Inspect Intel</span>';
-    btnDetails.onclick = () => { this.closeContextMenu(); actualInList ? this.openDrawerFromDB(actualItem) : this.openDrawer(item); };
-    cm.appendChild(btnDetails);
-
-    // 2. Watchlist actions
-    if (!actualInList && !this.s.isGuest) {
-        const btnAdd = document.createElement('div');
-        btnAdd.className = 'px-4 py-2 hover:bg-[#1F1F24] hover:text-[#FF6A2B] cursor-pointer flex items-center gap-2.5 transition-colors text-xs font-bold text-[#F3F0E8]';
-        btnAdd.innerHTML = '<i class="fa-solid fa-plus w-4 text-center text-[#FF6A2B]"></i> <span>Add to Watchlist</span>';
-        btnAdd.onclick = () => { this.closeContextMenu(); this.addToWatchlist(item, 'Watching'); };
-        cm.appendChild(btnAdd);
-    } else if (actualInList && !this.s.isGuest) {
-        if (listName !== 'Watched') {
-            const btnWatched = document.createElement('div');
-            btnWatched.className = 'px-4 py-2 hover:bg-[#1F1F24] hover:text-[#DFFF5E] cursor-pointer flex items-center gap-2.5 transition-colors text-xs font-bold text-[#F3F0E8]';
-            btnWatched.innerHTML = '<i class="fa-solid fa-check w-4 text-center text-[#DFFF5E]"></i> <span>Mark as Watched</span>';
-            btnWatched.onclick = () => {
-                this.closeContextMenu();
-                this.s.drawerDBEntry = actualItem;
-                this.updateStatus('Watched');
-                this.s.drawerDBEntry = null;
-            };
-            cm.appendChild(btnWatched);
-        }
-
-        const btnRemove = document.createElement('div');
-        btnRemove.className = 'px-4 py-2 hover:bg-[#1F1F24] hover:text-red-400 cursor-pointer flex items-center gap-2.5 transition-colors text-xs font-bold text-red-400';
-        btnRemove.innerHTML = '<i class="fa-solid fa-trash-can w-4 text-center"></i> <span>Remove from List</span>';
-        btnRemove.onclick = () => { this.closeContextMenu(); this.removeFromWatchlist(actualItem.id, actualItem.media_type || actualItem.mediaType); };
-        cm.appendChild(btnRemove);
-    }
-
-    // 3. Share / Copy Link
-    const btnShare = document.createElement('div');
-    btnShare.className = 'px-4 py-2 hover:bg-[#1F1F24] hover:text-[#7FD4FF] cursor-pointer flex items-center gap-2.5 transition-colors text-xs font-bold text-[#F3F0E8]';
-    btnShare.innerHTML = '<i class="fa-solid fa-share-nodes w-4 text-center text-[#7FD4FF]"></i> <span>Copy Share Info</span>';
-    btnShare.onclick = () => {
-        this.closeContextMenu();
-        const shareText = `${title}${year ? ' (' + year + ')' : ''} - Watch on Loopa OS`;
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(shareText).then(() => UI.toast('Copied title to clipboard'));
-        } else {
-            UI.toast('Shared: ' + title);
-        }
-    };
-    cm.appendChild(btnShare);
-
-    // 4. Search in Loopa
-    const btnSearch = document.createElement('div');
-    btnSearch.className = 'px-4 py-2 hover:bg-[#1F1F24] hover:text-[#DFFF5E] cursor-pointer flex items-center gap-2.5 transition-colors text-xs font-bold text-[#F3F0E8] border-t-2 border-[#2C2C35]';
-    btnSearch.innerHTML = '<i class="fa-solid fa-magnifying-glass w-4 text-center text-[#DFFF5E]"></i> <span>Search in Loopa</span>';
-    btnSearch.onclick = () => {
-        this.closeContextMenu();
-        const searchNav = document.querySelector('[data-nav="search"]');
-        if (searchNav) searchNav.click();
-        const searchInput = document.getElementById('searchInput');
-        if (searchInput) {
-            searchInput.value = title;
-            searchInput.dispatchEvent(new Event('input'));
-        }
-    };
-    cm.appendChild(btnSearch);
-
-    cm.classList.remove('hidden');
-
-    // Calculate position with viewport clamping
-    const width = 240;
-    let x = e.clientX;
-    let y = e.clientY;
-
-    if (x + width > window.innerWidth) x = window.innerWidth - width - 12;
-    if (y + 220 > window.innerHeight) y = window.innerHeight - 220 - 12;
-    if (x < 12) x = 12;
-    if (y < 12) y = 12;
-
-    cm.style.left = `${x}px`;
-    cm.style.top = `${y}px`;
-
-    void cm.offsetWidth;
-    cm.classList.remove('opacity-0', 'pointer-events-none');
-    cm.classList.add('opacity-100');
-},
-
-closeContextMenu() {
-    const cm = document.getElementById('contextMenu');
-    if (cm && !cm.classList.contains('hidden')) {
-        cm.classList.remove('opacity-100');
-        cm.classList.add('opacity-0', 'pointer-events-none');
-        setTimeout(() => cm.classList.add('hidden'), 200);
-    }
-},
-
-_escapeHTML(str) {
-    return (typeof UI !== 'undefined' && UI._escapeHTML) ? UI._escapeHTML(str) : String(str || '');
-},
-
-scrollRow(id, dir) {
-    const row = document.getElementById(id);
-    if (row) {
-        const amount = row.clientWidth * 0.75;
-        row.scrollBy({
-            left: dir === 'left' ? -amount : amount,
-            behavior: 'smooth'
-        });
-    }
+  } catch {
+    state.detailHydrating = false;
+    render();
+  }
 }
-};
 
-/**
- * PWA Installation Controller
- * Handles manual PWA installation triggers from settings and native browser integration.
- */
-const PWAInstaller = {
-    deferredPrompt: null,
-    isStandalone: false,
-    isIOS: false,
+async function loadSeasonForDetail(item, seasonNumber) {
+  state.detailSeason = seasonNumber;
+  if (!item || item.mediaType === 'movie') return;
 
-    init() {
-        this.isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
-        this.isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+  const existingSeason = (item.seasons || []).find((s) => s.seasonNumber === seasonNumber);
+  const alreadyFetched = existingSeason && (existingSeason._hydrated || item.provider === 'custom');
+  if (alreadyFetched || item.provider === 'custom') {
+    render();
+    return;
+  }
 
-        // If already installed and running standalone, suppress prompts
-        if (this.isStandalone) {
-            console.log('[PWA] Running in standalone mode');
-            this.hideAll();
-            return;
-        }
+  state.detailSeasonLoading = true;
+  render();
 
-        // 1. Capture beforeinstallprompt event
-        window.addEventListener('beforeinstallprompt', (e) => {
-            e.preventDefault();
-            this.deferredPrompt = e;
-            console.log('[PWA] beforeinstallprompt captured');
+  try {
+    const eps = await root.API.fetchSeasonEpisodes(
+      item.numericId,
+      item.mediaType,
+      item.provider,
+      seasonNumber,
+      existingSeason?.episodes?.length || item.totalEpisodes || 12
+    );
+    if (state.detailItem?.id !== item.id) return;
 
-            // Show install option in settings dropdown
-            const btnDropdownInstall = document.getElementById('btnInstallApp');
-            if (btnDropdownInstall) {
-                btnDropdownInstall.classList.remove('hidden');
-            }
-        });
-
-        // 2. Listen for appinstalled
-        window.addEventListener('appinstalled', () => {
-            this.deferredPrompt = null;
-            this.hideAll();
-            UI.toast('LOOPA INSTALLED SUCCESSFULLY!');
-            console.log('[PWA] App installed successfully');
-        });
-
-        this.bindEvents();
-    },
-
-    bindEvents() {
-        const btnDropdownInstall = document.getElementById('btnInstallApp');
-        const btnCloseIos = document.getElementById('btnCloseIosInstall');
-        const modalIos = document.getElementById('iosInstallModal');
-
-        if (btnDropdownInstall) {
-            btnDropdownInstall.addEventListener('click', () => {
-                const settingsDropdown = document.getElementById('settingsDropdown');
-                if (settingsDropdown) settingsDropdown.classList.add('hidden');
-                this.triggerInstall();
-            });
-        }
-
-        if (btnCloseIos) {
-            btnCloseIos.addEventListener('click', () => this.hideIosModal());
-        }
-
-        if (modalIos) {
-            modalIos.addEventListener('click', (e) => {
-                if (e.target === modalIos) this.hideIosModal();
-            });
-        }
-    },
-
-    showIosModal() {
-        const modal = document.getElementById('iosInstallModal');
-        if (modal) {
-            modal.classList.remove('opacity-0', 'pointer-events-none');
-            modal.classList.add('opacity-100');
-        }
-    },
-
-    hideIosModal() {
-        const modal = document.getElementById('iosInstallModal');
-        if (modal) {
-            modal.classList.remove('opacity-100');
-            modal.classList.add('opacity-0', 'pointer-events-none');
-        }
-    },
-
-    async triggerInstall() {
-        if (this.isStandalone) {
-            UI.toast('LOOPA IS ALREADY INSTALLED');
-            return;
-        }
-
-        if (this.deferredPrompt) {
-            try {
-                this.deferredPrompt.prompt();
-                const { outcome } = await this.deferredPrompt.userChoice;
-                if (outcome === 'accepted') {
-                    UI.toast('INSTALLING LOOPA...');
-                } else {
-                    console.log('[PWA] User dismissed prompt');
-                }
-                this.deferredPrompt = null;
-            } catch (err) {
-                console.warn('[PWA] Prompt error:', err);
-            }
-        } else if (this.isIOS) {
-            this.showIosModal();
-        } else {
-            // For desktop/android browsers before or without beforeinstallprompt
-            UI.toast('USE BROWSER MENU (⋮) > "INSTALL APP"');
-        }
-    },
-
-    hideAll() {
-        const settingsBtn = document.getElementById('btnInstallApp');
-        if (settingsBtn && this.isStandalone) {
-            settingsBtn.parentElement?.parentElement?.classList.add('hidden');
-        }
-        this.hideIosModal();
+    if (Array.isArray(eps) && eps.length > 0) {
+      const prevWatched = new Set(
+        (existingSeason?.episodes || []).filter((e) => e.watched).map((e) => e.number)
+      );
+      const mergedEps = eps.map((ep) => ({
+        ...ep,
+        watched: prevWatched.has(ep.number),
+      }));
+      if (!Array.isArray(item.seasons)) item.seasons = [];
+      const sIdx = item.seasons.findIndex((s) => s.seasonNumber === seasonNumber);
+      if (sIdx >= 0) {
+        item.seasons[sIdx] = { seasonNumber, episodes: mergedEps, _hydrated: true };
+      } else {
+        item.seasons.push({ seasonNumber, episodes: mergedEps, _hydrated: true });
+        item.seasons.sort((a, b) => a.seasonNumber - b.seasonNumber);
+      }
+      const catMatch = findCatalogMatch(item);
+      if (catMatch) {
+        catMatch.seasons = item.seasons;
+        adapter.saveCatalogLocalOnly(state.catalog);
+      }
     }
-};
+  } catch {}
+  state.detailSeasonLoading = false;
+  render();
+}
 
-document.addEventListener('DOMContentLoaded', () => App.init());
+const BUILTIN_CURATED_PICKS = [
+  { id: 'curated_dune2', provider: 'tmdb', numericId: 693134, mediaType: 'movie', title: 'Dune: Part Two', releaseYear: 2024, communityScore: 8.3, poster: './assets/poster-odyssey.jpg', aiReasoning: 'Grand desert sci-fi epic with sweeping cinematography.' },
+  { id: 'curated_severance', provider: 'tmdb', numericId: 95396, mediaType: 'tv', title: 'Severance', releaseYear: 2022, communityScore: 8.7, poster: './assets/poster-thriller.jpg', aiReasoning: 'Mind-bending workplace mystery thriller.' },
+  { id: 'curated_frieren', provider: 'anilist', numericId: 154587, mediaType: 'anime', title: 'Frieren: Beyond Journey\'s End', releaseYear: 2023, communityScore: 9.1, poster: './assets/poster-anime.jpg', aiReasoning: 'Cozy bittersweet fantasy journey.' },
+  { id: 'curated_bladerunner', provider: 'tmdb', numericId: 335984, mediaType: 'movie', title: 'Blade Runner 2049', releaseYear: 2017, communityScore: 8.0, poster: './assets/hero-synthwave.jpg', aiReasoning: 'Dystopian neon city with synthwave rain.' },
+  { id: 'curated_aot', provider: 'anilist', numericId: 16498, mediaType: 'anime', title: 'Attack on Titan', releaseYear: 2013, communityScore: 8.9, poster: './assets/poster-anime.jpg', aiReasoning: 'High-stakes dark fantasy action epic.' },
+  { id: 'curated_dark', provider: 'tmdb', numericId: 70523, mediaType: 'tv', title: 'Dark', releaseYear: 2017, communityScore: 8.7, poster: './assets/poster-thriller.jpg', aiReasoning: 'Atmospheric time-looping mystery series.' },
+];
 
+function getLocalFallbackRecommendations() {
+  const dislikedSet = new Set((state.dislikedTitles || []).map((t) => String(t).toLowerCase()));
+  const guestPool = adapter.getGuestCatalog ? adapter.getGuestCatalog() : [];
+  const combined = [...guestPool, ...(state.trendingFeed || []), ...BUILTIN_CURATED_PICKS];
+  const seen = new Set();
+  const picks = [];
+  for (const raw of combined) {
+    const item = normalizeToCatalogItem(raw, 'none');
+    const key = String(item.title || '').toLowerCase();
+    if (!key || seen.has(key) || dislikedSet.has(key)) continue;
+    seen.add(key);
+    if (!item.aiReasoning) {
+      item.aiReasoning = 'Curated pick matching your visual collection tastes.';
+    }
+    picks.push(item);
+    if (picks.length >= 6) break;
+  }
+  return picks;
+}
+
+async function fetchPersonalizedRecommendations(force = false) {
+  if (state.personalizedLoading || (state.personalizedLoaded && !force)) return;
+
+  if (!force && state.personalizedRecs.length === 0) {
+    state.personalizedRecs = getLocalFallbackRecommendations();
+  }
+
+  state.personalizedLoading = state.personalizedRecs.length === 0;
+  state.personalizedError = '';
+  updateSearchRegionIfActive();
+
+  try {
+    if (!root.API?.getPersonalizedRecommendations) {
+      state.personalizedRecs = getLocalFallbackRecommendations();
+      state.personalizedLoaded = true;
+      return;
+    }
+    const tracked = state.catalog.filter((i) => i.watchStatus !== 'none');
+    const history = tracked.length > 0 ? tracked : state.catalog;
+    const recs = await Promise.race([
+      root.API.getPersonalizedRecommendations({
+        history,
+        likedTitles: state.likedTitles,
+        dislikedTitles: state.dislikedTitles,
+      }),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('Recommendation timeout')), 5000)),
+    ]);
+    const normalized = Array.isArray(recs) ? recs.map((r) => normalizeToCatalogItem(r, 'none')) : [];
+    if (normalized.length > 0) {
+      state.personalizedRecs = normalized;
+    } else if (state.personalizedRecs.length === 0) {
+      state.personalizedRecs = getLocalFallbackRecommendations();
+    }
+    state.personalizedLoaded = true;
+  } catch {
+    if (state.personalizedRecs.length === 0) {
+      state.personalizedRecs = getLocalFallbackRecommendations();
+    }
+    state.personalizedError = state.personalizedRecs.length === 0 ? 'Unable to load AI recommendations right now.' : '';
+    state.personalizedLoaded = state.personalizedRecs.length > 0;
+  } finally {
+    state.personalizedLoading = false;
+    updateSearchRegionIfActive();
+  }
+}
+
+async function fetchTrendingIfNeeded() {
+  if (state.trendingLoaded || !root.API?.fetchTrending) return;
+  state.trendingLoaded = true;
+  try {
+    const items = await root.API.fetchTrending();
+    state.trendingFeed = (items || []).slice(0, 12).map((r) => normalizeToCatalogItem(r, 'none'));
+    updateSearchRegionIfActive();
+  } catch {}
+}
+
+async function executeLiveSearch(queryOverride = null) {
+  const q = (queryOverride !== null ? queryOverride : state.searchQuery).trim();
+  if (!q) {
+    state.searchResults = [];
+    state.searchExecutedQuery = '';
+    state.searchLoading = false;
+    state.searchError = '';
+    updateSearchRegionIfActive();
+    return;
+  }
+
+  if (_searchAbort) _searchAbort.abort();
+  _searchAbort = new AbortController();
+  const signal = _searchAbort.signal;
+  const seq = ++_searchSeq;
+
+  state.searchExecutedQuery = q;
+  state.searchLoading = true;
+  state.searchError = '';
+  updateSearchRegionIfActive();
+
+  try {
+    if (state.searchMode === 'ai') {
+      const matches = await adapter.semanticVibeSearch(
+        state.catalog,
+        q,
+        state.searchFilter === 'all' ? null : state.searchFilter,
+        signal
+      );
+      if (seq !== _searchSeq) return;
+      state.searchResults = (matches || []).map((m) => ({
+        ...normalizeToCatalogItem(m.item, 'none'),
+        aiReason: m.reasoning || m.item.aiReason || m.item.aiReasoning,
+        aiMatchPercent: m.matchPercent,
+        isAiMatch: true,
+      }));
+    } else {
+      const raw = await root.API.searchFast(q, signal);
+      if (seq !== _searchSeq) return;
+      state.searchResults = (raw || []).map((r) => normalizeToCatalogItem(r, 'none'));
+    }
+  } catch (e) {
+    if (e?.name === 'AbortError') return;
+    if (seq !== _searchSeq) return;
+    state.searchError = e?.message || 'Search failed. Please check your connection.';
+    state.searchResults = [];
+  } finally {
+    if (seq === _searchSeq) {
+      state.searchLoading = false;
+      updateSearchRegionIfActive();
+    }
+  }
+}
+
+function updateSearchRegionIfActive() {
+  const region = document.getElementById('searchResultsRegion');
+  if (region && state.tab === 'search') {
+    region.innerHTML = renderSearchResultsBody();
+    bindActionEvents(region);
+  } else {
+    render();
+  }
+}
+
+// ============================================================================
+// Rendering: Reusable Card Builders
+// ============================================================================
+
+function renderMediaGridCard(rawItem, options = {}) {
+  const item = findCatalogMatch(rawItem) || rawItem;
+  const inLib = item.watchStatus && item.watchStatus !== 'none';
+  const isWatched = item.watchStatus === 'completed';
+  const showAiReason = Boolean(options.showAiReason);
+  const showLikeDislike = options.showLikeDislike;
+  const isLiked = showLikeDislike && state.likedTitles.includes(item.title);
+  const showCollectionRemove = options.collectionId && options.isCustomCollection;
+  const frac = progressFrac(item);
+  const posterUrl = cleanImageUrl(item.poster);
+
+  return `
+    <article class="poster-grid-card" data-open-item="${esc(item.id)}" data-item-json="${esc(JSON.stringify({
+      id: item.id,
+      numericId: item.numericId,
+      provider: item.provider,
+      title: item.title,
+      mediaType: item.mediaType,
+      releaseYear: item.releaseYear,
+      posterUrl,
+      backdropUrl: cleanImageUrl(item.backdrop),
+      score: item.communityScore,
+      aiReason: item.aiReason || item.aiReasoning,
+      genres: item.genres,
+    }))}">
+      <div class="poster-2x3 ${state.duotone ? 'duotone' : ''} ${posterUrl ? '' : 'poster-fallback-active'}">
+        ${renderPosterMedia(posterUrl, item.title)}
+        <span class="poster-format-tag">${esc(item.mediaType)}</span>
+        ${item.communityScore ? `<span class="poster-score-tag tabular">★ ${Number(item.communityScore).toFixed(1)}</span>` : ''}
+      </div>
+      <div class="card-meta-title">${esc(item.title)}</div>
+      <div class="card-meta-sub tabular">
+        <span>${esc(item.releaseYear || '—')}</span>
+        ${isWatched
+          ? '<span class="watched-pill">Watched</span>'
+          : (item.userRating ? `<span>★ ${item.userRating}/10</span>` : '')}
+      </div>
+      ${item.mediaType !== 'movie' && totalEps(item) > 0 && inLib ? `
+        <div class="ep-progress-track" aria-hidden="true"><div class="ep-progress-fill" style="width:${Math.round(frac * 100)}%"></div></div>
+      ` : ''}
+      ${showAiReason && (item.aiReason || item.aiReasoning) ? `
+        <p class="ai-reason-blurb text-pretty">${esc(item.aiReason || item.aiReasoning)}</p>
+      ` : ''}
+      <div class="card-actions-row ${showLikeDislike ? 'compact' : ''}">
+        ${showLikeDislike ? `
+          <button type="button" class="rec-action-btn" data-action="like-rec" data-title="${esc(item.title)}" aria-label="Like recommendation" aria-pressed="${isLiked}">
+            <span class="material-symbols-rounded" style="font-size:18px; color:${isLiked ? 'var(--active-pill-bg)' : 'inherit'};">thumb_up</span>
+          </button>
+          <button type="button" class="rec-action-btn" data-action="dislike-rec" data-title="${esc(item.title)}" aria-label="Not interested">
+            <span class="material-symbols-rounded" style="font-size:18px;">thumb_down</span>
+          </button>
+          <button type="button" class="rec-add-pill ${inLib ? 'in-lib' : ''}" data-action="quick-add-lib" data-item-id="${esc(item.id)}" aria-label="${inLib ? 'In Library' : 'Add to Collection'}" title="${inLib ? 'In Library' : 'Add to Collection'}">
+            <span class="material-symbols-rounded" style="font-size:18px;">${inLib ? 'check' : 'add'}</span>
+          </button>
+        ` : options.showQuickProgress && inLib ? (
+          isWatched ? `
+            <button type="button" class="tap-advance-btn" style="background:var(--surface-container-high); color:var(--on-surface);" data-action="toggle-watched" data-id="${esc(item.id)}">
+              <span class="material-symbols-rounded" style="font-size:18px">check_circle</span>
+              Watched
+            </button>
+          ` : item.mediaType === 'movie' ? `
+            <button type="button" class="tap-advance-btn" data-action="toggle-watched" data-id="${esc(item.id)}">
+              <span class="material-symbols-rounded" style="font-size:18px">task_alt</span>
+              Mark Watched
+            </button>
+          ` : `
+            <button type="button" class="tap-advance-btn" data-action="inc-ep" data-id="${esc(item.id)}">
+              <span class="material-symbols-rounded" style="font-size:18px">add_circle</span>
+              +1 Ep
+            </button>
+            <button type="button" class="icon-btn-48" style="background:var(--surface-container-high);" data-action="toggle-watched" data-id="${esc(item.id)}" aria-label="Mark watched" title="Mark Watched">
+              <span class="material-symbols-rounded" style="font-size:18px">task_alt</span>
+            </button>
+          `
+        ) : `
+          <button type="button" class="tap-advance-btn" data-action="quick-add-lib" data-item-id="${esc(item.id)}" style="${inLib ? 'background:var(--surface-container-high); color:var(--on-surface);' : ''}">
+            <span class="material-symbols-rounded" style="font-size:18px">${inLib ? 'check' : 'add'}</span>
+            ${inLib ? 'In Library' : 'Add to Collection'}
+          </button>
+        `}
+        ${showCollectionRemove ? `
+          <button type="button" class="icon-btn-48" style="background:var(--surface-container-high);" data-action="toggle-col-item" data-col-id="${esc(options.collectionId)}" data-id="${esc(item.id)}" aria-label="Remove from collection" title="Remove from collection">
+            <span class="material-symbols-rounded" style="font-size:18px">bookmark_remove</span>
+          </button>
+        ` : ''}
+      </div>
+    </article>
+  `;
+}
+
+// ============================================================================
+// View 1: Home = Format Breakdown Metrics + Listy Visual Collections Hub
+// ============================================================================
+
+function renderCollectionDetail(collection) {
+  let items = [...collection.items];
+
+  if (state.collectionFormatFilter !== 'all') {
+    items = items.filter((i) => i.mediaType === state.collectionFormatFilter);
+  }
+  if (state.collectionWatchedFilter === 'watched') {
+    items = items.filter((i) => i.watchStatus === 'completed');
+  }
+  const availableGenres = Array.from(
+    new Set(collection.items.flatMap((i) => i.genres || []).filter(Boolean))
+  ).sort();
+  if (state.collectionGenreFilter !== 'all') {
+    items = items.filter((i) => (i.genres || []).includes(state.collectionGenreFilter));
+  }
+
+  items.sort((a, b) => {
+    if (state.collectionSort === 'score') return (b.communityScore || 0) - (a.communityScore || 0);
+    if (state.collectionSort === 'rating') return (b.userRating || 0) - (a.userRating || 0);
+    if (state.collectionSort === 'year') return (b.releaseYear || 0) - (a.releaseYear || 0);
+    if (state.collectionSort === 'title') return String(a.title).localeCompare(String(b.title));
+    return (b.updatedAt || 0) - (a.updatedAt || 0);
+  });
+
+  const colMorphClass = state.collectionAnimateOpen ? 'morph-emerge' : '';
+  const colMorphStyle = state.collectionAnimateOpen
+    ? `style="--morph-x:${state.morphOrigin.x}; --morph-y:${state.morphOrigin.y};"`
+    : '';
+
+  return `
+    <div class="stage-container ${colMorphClass}" ${colMorphStyle}>
+      <section class="top-header-band">
+        <div class="top-header-row">
+          <button type="button" class="pill-toggle-btn" data-action="close-collection">
+            <span class="material-symbols-rounded rtl-flip" style="font-size:18px">arrow_back</span>
+            Back
+          </button>
+          <div class="header-actions">
+            <button type="button" class="pill-toggle-btn primary" data-action="open-quick-add">
+              <span class="material-symbols-rounded" style="font-size:18px">add</span>
+              Quick Log
+            </button>
+            <div class="pill-in-pill">
+              <button type="button" class="${state.collectionViewMode === 'grid' ? 'active' : ''}" data-action="col-view-mode" data-val="grid">Grid</button>
+              <button type="button" class="${state.collectionViewMode === 'list' ? 'active' : ''}" data-action="col-view-mode" data-val="list">List</button>
+            </div>
+            ${collection.isCustom ? `
+              <button type="button" class="pill-toggle-btn" data-action="delete-col" data-col-id="${esc(collection.id)}" aria-label="Delete collection">
+                <span class="material-symbols-rounded" style="font-size:18px">delete</span>
+                Delete
+              </button>
+            ` : ''}
+          </div>
+        </div>
+        <div style="display:flex; align-items:center; gap:14px;">
+          <span class="collection-emoji" style="width:54px; height:54px; font-size:26px; background:var(--inactive-pill-bg);">${collection.emoji}</span>
+          <div>
+            <h1 style="margin:0; font-family:var(--font-wide); font-weight:700; font-size:clamp(1.5rem, 3.5vw, 2.2rem);">My Lists · ${esc(collection.name)}</h1>
+            <div class="tabular" style="font-family:var(--font-mono); font-size:12px; font-weight:700; opacity:0.85;">${formatTitlesCount(items.length)}</div>
+          </div>
+        </div>
+      </section>
+
+      <section style="display:flex; flex-wrap:wrap; justify-content:space-between; gap:12px; align-items:center;">
+        <div class="pill-strip">
+          ${['all', 'movie', 'tv', 'anime'].map((fmt) => `
+            <button type="button" class="filter-chip ${state.collectionFormatFilter === fmt ? 'active' : ''}" data-action="col-format" data-val="${fmt}">
+              ${t('media_' + fmt)}
+            </button>
+          `).join('')}
+          <button type="button" class="filter-chip ${state.collectionWatchedFilter === 'all' ? 'active' : ''}" data-action="col-watched-filter" data-val="all">
+            All Status
+          </button>
+          <button type="button" class="filter-chip ${state.collectionWatchedFilter === 'watched' ? 'active' : ''}" data-action="col-watched-filter" data-val="watched">
+            Watched
+          </button>
+        </div>
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+          <select class="m3-select" id="colGenreSelect" aria-label="Filter by genre">
+            <option value="all" ${state.collectionGenreFilter === 'all' ? 'selected' : ''}>All Genres</option>
+            ${availableGenres.map((g) => `<option value="${esc(g)}" ${state.collectionGenreFilter === g ? 'selected' : ''}>${esc(g)}</option>`).join('')}
+          </select>
+          <select class="m3-select" id="colSortSelect" aria-label="Sort collection">
+            <option value="recent" ${state.collectionSort === 'recent' ? 'selected' : ''}>Sort: Recently Updated</option>
+            <option value="score" ${state.collectionSort === 'score' ? 'selected' : ''}>Sort: Highest Score</option>
+            <option value="rating" ${state.collectionSort === 'rating' ? 'selected' : ''}>Sort: My Rating</option>
+            <option value="year" ${state.collectionSort === 'year' ? 'selected' : ''}>Sort: Release Year</option>
+            <option value="title" ${state.collectionSort === 'title' ? 'selected' : ''}>Sort: Title A–Z</option>
+          </select>
+        </div>
+      </section>
+
+      ${items.length === 0 ? `
+        <div class="empty-state-box">
+          <div style="font-size:32px;">${collection.emoji}</div>
+          <h3 style="margin:0; font-family:var(--font-wide); font-size:18px;">No matching titles in ${esc(collection.name)}</h3>
+          <p class="text-pretty" style="margin:0; color:var(--on-surface-variant); max-width:42ch;">Search TMDB, Jikan, or Gemini AI—or tap + to quick-add movies, series, and anime to this collection.</p>
+          <div style="display:flex; gap:10px; flex-wrap:wrap; justify-content:center; margin-top:6px;">
+            <button type="button" class="pill-toggle-btn primary" data-nav="search">
+              <span class="material-symbols-rounded" style="font-size:18px">search</span>
+              Browse Search &amp; AI
+            </button>
+            <button type="button" class="pill-toggle-btn" data-action="open-quick-add">
+              <span class="material-symbols-rounded" style="font-size:18px">add_circle</span>
+              Quick Log
+            </button>
+          </div>
+        </div>
+      ` : state.collectionViewMode === 'grid' ? `
+        <div class="poster-grid">
+          ${items.map((item) => renderMediaGridCard(item, {
+            showQuickProgress: true,
+            collectionId: collection.id,
+            isCustomCollection: collection.isCustom,
+          })).join('')}
+        </div>
+      ` : `
+        <div class="segmented-list">
+          ${items.map((item) => {
+            const prog = currentSeasonProgress(item);
+            const isWatched = item.watchStatus === 'completed';
+            return `
+              <article class="seg-row" data-open-item="${esc(item.id)}">
+                <div class="list-poster-2x3 ${cleanImageUrl(item.poster) ? '' : 'poster-fallback-active'}">
+                  ${renderPosterMedia(item.poster, item.title, { fallbackClass: 'micro' })}
+                </div>
+                <div style="flex:1; min-width:0;">
+                  <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                    <span style="font-weight:600; font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(item.title)}</span>
+                    ${isWatched ? '<span class="watched-pill">Watched</span>' : ''}
+                  </div>
+                  <div class="tabular" style="font-family:var(--font-mono); font-size:11.5px; color:var(--on-surface-variant);">
+                    ${esc(item.mediaType.toUpperCase())} · ${esc(item.releaseYear)}${item.communityScore ? ` · ★ ${Number(item.communityScore).toFixed(1)}` : ''}
+                    ${item.mediaType !== 'movie' && prog.total > 0 ? ` · S${String(prog.seasonNumber).padStart(2, '0')} E${String(prog.watched).padStart(2, '0')}/${String(prog.total).padStart(2, '0')}` : ''}
+                  </div>
+                </div>
+                <div style="display:flex; gap:6px; align-items:center;">
+                  ${item.mediaType !== 'movie' && !isWatched ? `
+                    <button type="button" class="pill-toggle-btn primary" data-action="inc-ep" data-id="${esc(item.id)}">
+                      +1 Ep
+                    </button>
+                  ` : ''}
+                  <button type="button" class="pill-toggle-btn ${isWatched ? '' : 'primary'}" data-action="toggle-watched" data-id="${esc(item.id)}">
+                    ${isWatched ? 'Watched' : 'Mark Watched'}
+                  </button>
+                </div>
+              </article>
+            `;
+          }).join('')}
+        </div>
+      `}
+    </div>
+  `;
+}
+
+function renderLoopaBrandMark(size = 36, { stroke = 'var(--on-stage)', cutout = 'var(--stage-bg)' } = {}) {
+  return `<svg width="${size}" height="${size}" viewBox="19 19 70 70" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <path d="M36,41 C24,41 24,67 36,67 C45,67 51,58 54,54 C57,50 63,41 72,41 C84,41 84,67 72,67"
+          fill="none" stroke="${stroke}" stroke-width="9.5" stroke-linecap="round"/>
+    <path d="M36,41 C45,41 51,50 54,54 C57,58 63,67 72,67"
+          fill="none" stroke="${stroke}" stroke-width="9.5" stroke-linecap="round"/>
+    <path d="M51.07,50.55 L57.97,54 L51.07,57.45 Z"
+          fill="${cutout}" stroke="${cutout}" stroke-width="7.54" stroke-linejoin="round"/>
+    <path d="M51.07,50.55 L57.97,54 L51.07,57.45 Z"
+          fill="var(--coral-fab)" stroke="var(--coral-fab)" stroke-width="2.6" stroke-linejoin="round"/>
+  </svg>`;
+}
+
+function renderHome() {
+  const allCollections = getAllCollections();
+  if (state.activeCollectionId) {
+    const activeCol = allCollections.find((c) => c.id === state.activeCollectionId);
+    if (activeCol) return renderCollectionDetail(activeCol);
+    state.activeCollectionId = null;
+  }
+
+  const moviesWatched = state.catalog.filter((i) => i.mediaType === 'movie' && i.watchStatus === 'completed').length;
+  const seriesWatched = state.catalog.filter((i) => i.mediaType === 'tv' && i.watchStatus === 'completed').length;
+  const animeWatched = state.catalog.filter((i) => i.mediaType === 'anime' && i.watchStatus === 'completed').length;
+  const totalHours = Math.round(
+    state.catalog.reduce((acc, item) => {
+      if (item.mediaType === 'movie') {
+        return acc + (item.watchStatus === 'completed' ? (item.runtimeMinutes || 120) : 0);
+      }
+      const epRuntime = item.runtimeMinutes || (item.mediaType === 'anime' ? 24 : 45);
+      const checkedEps = watchedEps(item);
+      const effectiveEps = item.watchStatus === 'completed'
+        ? Math.max(checkedEps, totalEps(item))
+        : checkedEps;
+      return acc + effectiveEps * epRuntime;
+    }, 0) / 60
+  );
+
+  const stats = [
+    { val: String(moviesWatched).padStart(2, '0'), lbl: t('stat_movies_watched', 'Movies Watched') },
+    { val: String(seriesWatched).padStart(2, '0'), lbl: t('stat_series_watched', 'Series Watched') },
+    { val: String(animeWatched).padStart(2, '0'), lbl: t('stat_anime_watched', 'Anime Watched') },
+    { val: `${totalHours}H`, lbl: t('stat_total_hours', 'Total Hours') },
+  ];
+
+  const effectiveTheme = resolveEffectiveTheme(state.theme);
+
+  return `
+    <div class="stage-container">
+      <!-- Open Page Header (De-boxed, sits cleanly on --surface) -->
+      <section class="page-header-open">
+        <div class="top-header-row">
+          <div class="brand-cluster">
+            ${renderLoopaBrandMark(34, { stroke: 'var(--on-surface)', cutout: 'var(--surface)' })}
+            <h1 class="brand-title">LOOPA</h1>
+          </div>
+        </div>
+      </section>
+
+      <!-- 1. Format Breakdown Metrics (Top of Home) -->
+      <section aria-labelledby="formatBreakdownHeading">
+        <div class="section-heading">
+          <h2 id="formatBreakdownHeading">${t('home_format_breakdown', 'Format Breakdown')}</h2>
+        </div>
+        <div class="stats-2x2">
+          ${stats.map((st, idx) => `
+            <button type="button" class="morph-stat-tile ${state.activeStat === idx ? 'active' : ''}" data-action="stat-tile" data-idx="${idx}">
+              <div class="num tabular">${esc(st.val)}</div>
+              <div class="lbl">${esc(st.lbl)}</div>
+            </button>
+          `).join('')}
+        </div>
+      </section>
+
+      <!-- 2. Visual Collections + New Collection -->
+      <section aria-labelledby="collectionsHeading">
+        <div class="section-heading">
+          <h2 id="collectionsHeading">${t('home_collections')}</h2>
+          <button type="button" class="pill-toggle-btn primary" data-action="toggle-new-col">
+            ${state.newColOpen ? '<span class="material-symbols-rounded" style="font-size:18px">close</span> Cancel' : esc(t('home_new_collection'))}
+          </button>
+        </div>
+
+        ${state.newColOpen ? `
+          <div class="new-collection-creator" id="newColCreator">
+            <div class="detail-label">Create Custom Visual Collection</div>
+            <div class="emoji-picker-row">
+              ${COLLECTION_EMOJIS.map((em) => `
+                <button type="button" class="emoji-opt ${state.newColEmoji === em ? 'active' : ''}" data-action="pick-col-emoji" data-val="${em}" aria-label="Select emoji ${em}">${em}</button>
+              `).join('')}
+            </div>
+            <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+              <input id="newColNameInput" class="m3-input" style="flex:1; min-width:220px;" type="text" placeholder="Collection name (e.g. Cyberpunk Weekend, Studio Ghibli)" value="${esc(state.newColName)}" />
+              <div class="pill-strip">
+                ${COLLECTION_ACCENTS.map((acc, idx) => `
+                  <button type="button" class="icon-btn-48" style="background:${acc.bg}; border:${state.newColAccent === idx ? '3px solid var(--active-pill-bg)' : '1px solid var(--outline-variant)'};" data-action="pick-col-accent" data-idx="${idx}" aria-label="Accent ${idx + 1}"></button>
+                `).join('')}
+              </div>
+              <button type="button" class="pill-toggle-btn primary" data-action="create-col">Create Collection</button>
+            </div>
+            ${state.newColError ? `<p class="inline-error">${esc(state.newColError)}</p>` : ''}
+          </div>
+        ` : ''}
+
+        ${allCollections.length === 0 ? `
+          <div class="empty-state-box">
+            <div style="font-size:30px;">🎬</div>
+            <h3 style="margin:0; font-family:var(--font-wide); font-size:18px;">No collections yet</h3>
+            <p class="text-pretty" style="margin:0; color:var(--on-surface-variant); max-width:42ch;">Create a visual collection to organize your movies, series, and anime.</p>
+            <button type="button" class="pill-toggle-btn primary" data-action="toggle-new-col" style="margin-top:6px;">
+              ${esc(t('home_new_collection'))}
+            </button>
+          </div>
+        ` : `
+          <div class="collections-grid">
+            ${allCollections.map((col) => {
+              const acc = COLLECTION_ACCENTS[col.accentIndex % COLLECTION_ACCENTS.length];
+              const deckLayers = [2, 1, 0];
+              return `
+                <button type="button" class="collection-card" style="--col-accent:${acc.bg}; --col-on-accent:${acc.fg};" data-action="open-collection" data-col-id="${esc(col.id)}">
+                  ${col.items.length === 0 ? `
+                    <div class="collection-empty-collage">
+                      <span class="material-symbols-rounded collection-empty-icon" aria-hidden="true">movie_filter</span>
+                      <span class="collection-empty-cta">Add your first title</span>
+                    </div>
+                  ` : `
+                    <div class="collection-stack" aria-hidden="true">
+                      ${deckLayers.map((layerIdx) => {
+                        const it = col.items[layerIdx] || null;
+                        if (it) {
+                          const hasPoster = Boolean(cleanImageUrl(it.poster));
+                          return `
+                            <div class="stack-card layer-${layerIdx} ${hasPoster ? 'has-poster' : 'poster-fallback-active'}">
+                              ${renderPosterMedia(it.poster, it.title, { fallbackClass: 'compact', loadingAttr: 'lazy' })}
+                            </div>
+                          `;
+                        }
+                        return `<div class="stack-card layer-${layerIdx} stack-empty-slot"></div>`;
+                      }).join('')}
+                    </div>
+                  `}
+                  <div class="collection-footer">
+                    <div class="collection-title-row">
+                      <span class="collection-emoji">${col.emoji}</span>
+                      <div style="min-width:0;">
+                        <div class="collection-name">${esc(col.name)}</div>
+                        <div class="collection-count tabular">${formatTitlesCount(col.items.length)}</div>
+                      </div>
+                    </div>
+                    <span class="material-symbols-rounded rtl-flip" style="color:var(--on-surface-variant);">chevron_right</span>
+                  </div>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        `}
+      </section>
+    </div>
+  `;
+}
+
+// ============================================================================
+// View 2: Search & AI Discovery Hub
+// ============================================================================
+
+function renderSearchResultsBody() {
+  const q = state.searchQuery.trim();
+  const isAi = state.searchMode === 'ai';
+  const hasExecutedCurrentQuery = q && (
+    state.searchLoading ||
+    Boolean(state.searchError) ||
+    state.searchExecutedQuery === q ||
+    state.searchResults.length > 0
+  );
+
+  if (q && hasExecutedCurrentQuery) {
+    if (state.searchLoading) {
+      return `
+        <div class="poster-grid" aria-busy="true" aria-label="Loading search results">
+          ${Array.from({ length: 6 }, () => '<div class="skeleton-poster"></div>').join('')}
+        </div>
+      `;
+    }
+
+    if (state.searchError) {
+      return `
+        <div class="empty-state-box">
+          <span class="material-symbols-rounded" style="font-size:34px;">wifi_off</span>
+          <h3 style="margin:0; font-family:var(--font-wide);">Search Error</h3>
+          <p class="inline-error">${esc(state.searchError)}</p>
+          <button type="button" class="pill-toggle-btn primary" data-action="run-search">Retry Search</button>
+        </div>
+      `;
+    }
+
+    const filtered = state.searchFilter === 'all'
+      ? state.searchResults
+      : state.searchResults.filter((i) => i.mediaType === state.searchFilter);
+
+    if (filtered.length === 0) {
+      return `
+        <div class="empty-state-box">
+          <span class="material-symbols-rounded" style="font-size:36px;">search_off</span>
+          <h3 style="margin:0; font-family:var(--font-wide);">No matches for "${esc(q)}"</h3>
+          <p class="text-pretty" style="margin:0; color:var(--on-surface-variant); max-width:46ch;">
+            ${isAi
+              ? 'Try broader vibe keywords or switch the format filter to All.'
+              : 'Try another title or switch to Gemini AI Vibe search for natural-language discovery.'}
+          </p>
+          <div style="display:flex; gap:10px; flex-wrap:wrap; justify-content:center; margin-top:6px;">
+            ${!isAi ? `<button type="button" class="pill-toggle-btn primary" data-action="switch-to-ai-search">Try Gemini AI Vibe</button>` : ''}
+            <button type="button" class="pill-toggle-btn" data-action="clear-search">Clear Search</button>
+          </div>
+        </div>
+      `;
+    }
+
+    const matchWord = filtered.length === 1 ? 'match' : 'matches';
+    return `
+      <div>
+        <div class="section-heading">
+          <h2>${isAi ? 'Gemini AI Vibe Matches' : 'Live Search Results'}</h2>
+          <span class="tabular" style="font-family:var(--font-mono); font-size:12px; font-weight:700; color:var(--on-surface-variant);">${filtered.length} ${matchWord} · ${isAi ? 'Vibe' : 'Exact'}</span>
+        </div>
+        <div class="poster-grid">
+          ${filtered.map((item) => renderMediaGridCard(item, { showAiReason: false })).join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  // Empty Query (or pending Vibe prompt draft): Personalized For You + Trending
+  const filteredRecs = state.searchFilter === 'all'
+    ? state.personalizedRecs
+    : state.personalizedRecs.filter((i) => i.mediaType === state.searchFilter);
+
+  const filteredTrending = state.searchFilter === 'all'
+    ? state.trendingFeed
+    : state.trendingFeed.filter((i) => i.mediaType === state.searchFilter);
+
+  return `
+    <div style="display:flex; flex-direction:column; gap:26px;">
+      <!-- Personalized For You (Live POST CONFIG.RECOMMENDATIONS_URL) -->
+      <section aria-labelledby="personalizedHeading">
+        <div class="section-heading">
+          <div>
+            <h2 id="personalizedHeading">${t('search_for_you')}</h2>
+            <p style="margin:3px 0 0; font-family:var(--font-mono); font-size:12px; color:var(--on-surface-variant);">Tailored to your watch history and ratings</p>
+          </div>
+          <button type="button" class="pill-toggle-btn" data-action="refresh-recs">
+            <span class="material-symbols-rounded" style="font-size:18px;">refresh</span>
+            Refresh Picks
+          </button>
+        </div>
+
+        ${state.personalizedLoading ? `
+          <div class="poster-grid" aria-busy="true">
+            ${Array.from({ length: 4 }, () => '<div class="skeleton-poster"></div>').join('')}
+          </div>
+        ` : state.personalizedError ? `
+          <div class="empty-state-box">
+            <p class="inline-error">${esc(state.personalizedError)}</p>
+            <button type="button" class="pill-toggle-btn primary" data-action="refresh-recs">Retry AI Recommendations</button>
+          </div>
+        ` : filteredRecs.length === 0 ? `
+          <div class="empty-state-box">
+            <p style="margin:0; color:var(--on-surface-variant);">No personalized picks match the current format filter.</p>
+            <button type="button" class="pill-toggle-btn primary" data-action="refresh-recs">Generate Picks</button>
+          </div>
+        ` : `
+          <div class="poster-grid">
+            ${filteredRecs.map((item) => renderMediaGridCard(item, { showAiReason: false, showLikeDislike: true })).join('')}
+          </div>
+        `}
+      </section>
+
+      <!-- Trending Now -->
+      ${filteredTrending.length > 0 ? `
+        <section aria-labelledby="trendingHeading">
+          <div class="section-heading">
+            <h2 id="trendingHeading">${t('search_trending')}</h2>
+          </div>
+          <div class="poster-grid">
+            ${filteredTrending.map((item) => renderMediaGridCard(item, { showAiReason: false })).join('')}
+          </div>
+        </section>
+      ` : ''}
+    </div>
+  `;
+}
+
+function renderSearch() {
+  const isAi = state.searchMode === 'ai';
+  const hasQuery = Boolean(state.searchQuery.trim());
+
+  return `
+    <div class="stage-container">
+      <section class="page-header-open">
+        <div class="top-header-row">
+          <div>
+            <h1 class="brand-title">${t('search_title')}</h1>
+          </div>
+        </div>
+
+        <!-- Android-Matching M3 Tonal Search Capsule -->
+        <div class="vivid-search-capsule ${isAi ? 'vibe-active' : ''}">
+          <button
+            type="button"
+            class="icon-btn-48"
+            data-action="toggle-search-mode"
+            aria-label="${isAi ? 'Vibe AI search mode (click for Fast search)' : 'Fast search mode (click for Vibe AI search)'}"
+            title="${isAi ? 'Vibe AI Mode — click to switch to Fast' : 'Fast Mode — click to switch to Gemini AI Vibe'}"
+          >
+            <span class="material-symbols-rounded" style="font-size:22px;">${isAi ? 'auto_awesome' : 'search'}</span>
+          </button>
+          <div class="white-inner-input">
+            <input id="searchInput" type="text" value="${esc(state.searchQuery)}" placeholder="${isAi ? 'Describe a mood, vibe, or era...' : 'Search title, genre, actor, or vibe...'}" aria-label="Search movies, series, and anime" />
+            <button id="searchClearBtn" type="button" class="icon-btn-48" style="color:var(--on-surface); display:${state.searchQuery ? 'grid' : 'none'};" data-action="clear-search" aria-label="Clear search">
+              <span class="material-symbols-rounded" style="font-size:20px">close</span>
+            </button>
+          </div>
+          ${isAi ? `
+            <button type="button" class="icon-btn-48" data-action="run-search" aria-label="Submit AI vibe search">
+              <span class="material-symbols-rounded rtl-flip" style="font-size:22px;">send</span>
+            </button>
+          ` : ''}
+        </div>
+      </section>
+
+      <div class="pill-strip search-filter-strip">
+        ${['all', 'movie', 'tv', 'anime'].map((fmt) => `
+          <button type="button" class="filter-chip ${state.searchFilter === fmt ? 'active' : ''}" data-action="search-filter" data-val="${fmt}">
+            ${esc(t('media_' + fmt).toUpperCase())}
+          </button>
+        `).join('')}
+      </div>
+
+      <!-- Clickable Vibe Prompt Chips (Hidden whenever searchQuery is non-empty) -->
+      <div id="vibePromptsContainer" style="display:${hasQuery ? 'none' : 'flex'}; flex-direction:column; gap:10px;">
+        <div style="font-family:var(--font-body); font-size:15.5px; font-weight:600; color:var(--on-surface);">Try a Mood Prompt</div>
+        <div id="vibePromptsStrip" class="pill-strip" aria-label="Suggested Gemini vibe prompts">
+          ${adapter.suggestedVibePrompts.map((p) => `
+            <button type="button" class="vibe-chip" data-action="vibe-chip" data-val="${esc(p)}">
+              <span class="material-symbols-rounded" style="font-size:18px;">auto_awesome</span>
+              <span>${esc(p)}</span>
+            </button>
+          `).join('')}
+        </div>
+      </div>
+
+      <div id="searchResultsRegion">
+        ${renderSearchResultsBody()}
+      </div>
+    </div>
+  `;
+}
+
+// ============================================================================
+// View 3: Full-Fidelity Media Detail Sheet (Modal / Slide-over Drawer)
+// ============================================================================
+
+function formatDiaryDisplayDate(isoDate) {
+  if (!isoDate) return '';
+  try {
+    const d = new Date(`${isoDate}T00:00:00`);
+    if (Number.isNaN(d.getTime())) return isoDate;
+    return d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+  } catch {
+    return isoDate;
+  }
+}
+
+function renderDetailSheet() {
+  const item = state.detailItem;
+  if (!item) return '';
+
+  const inLib = item.watchStatus && item.watchStatus !== 'none';
+  const isWatched = item.watchStatus === 'completed';
+  const isEpisodic = item.mediaType !== 'movie';
+  const seasonCount = isEpisodic ? Math.max(1, Number(item.totalSeasons) || item.seasons?.length || 1) : 0;
+  const activeSeasonObj = (item.seasons || []).find((s) => s.seasonNumber === state.detailSeason);
+  const seasonEps = activeSeasonObj?.episodes || [];
+  const seasonWatchedCount = seasonEps.filter((e) => e.watched).length;
+  const visibleEps = state.detailEpisodesExpanded ? seasonEps : seasonEps.slice(0, 5);
+  const includedCollectionsCount = (state.customCollections || []).filter(
+    (c) => Array.isArray(c.mediaIds) && c.mediaIds.includes(item.id)
+  ).length;
+  const sliderVal = Number(item.userRating || 1);
+  const sliderPct = Math.round(((sliderVal - 1) / 9) * 100);
+
+  const animClass = state.detailAnimateOpen ? 'animate-in' : '';
+  const backdropUrl = cleanImageUrl(item.backdrop || item.poster);
+  const typeLabel = item.mediaType === 'tv' ? 'SERIES' : String(item.mediaType || 'movie').toUpperCase();
+  const genreChipColors = [
+    { bg: 'var(--col-0-bg)', fg: 'var(--col-0-fg)' },
+    { bg: 'var(--col-1-bg)', fg: 'var(--col-1-fg)' },
+    { bg: 'var(--col-2-bg)', fg: 'var(--col-2-fg)' },
+  ];
+  const tags = Array.from(new Set([...(Array.isArray(item.genres) ? item.genres : []), ...(Array.isArray(item.vibeTags) ? item.vibeTags : [])].filter(Boolean))).slice(0, 6);
+
+  return `
+    <div class="detail-scrim ${animClass}" data-action="close-detail" aria-hidden="true"></div>
+    <aside class="detail-drawer ${animClass}" role="dialog" aria-modal="true" aria-labelledby="detailTitleHeading">
+      <div class="detail-hero">
+        ${backdropUrl ? `<img class="detail-backdrop ${state.duotone ? 'duotone' : ''}" src="${esc(backdropUrl)}" alt="" onerror="window.LoopaImgErr(this)" />` : ''}
+        <div class="detail-hero-scrim" aria-hidden="true"></div>
+
+        <div class="detail-hero-top">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="pill-toggle-btn" style="background:var(--inactive-pill-bg); color:var(--on-inactive-pill);" data-action="close-detail">
+              <span class="material-symbols-rounded rtl-flip" style="font-size:18px">arrow_back</span>
+              Close
+            </button>
+            <span class="detail-type-pill">${esc(typeLabel)} · ${esc(item.releaseYear || '—')}</span>
+          </div>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <button type="button" class="pill-toggle-btn" style="background:var(--surface-container-high); color:var(--on-surface);" data-action="detail-sync" aria-label="Sync metadata">
+              <span class="material-symbols-rounded" style="font-size:18px;">sync</span>
+              Sync
+            </button>
+            ${inLib ? `
+              <button type="button" class="icon-btn-48" style="background:var(--surface-container-high); color:var(--on-surface);" data-action="remove-lib" data-id="${esc(item.id)}" aria-label="Remove from Library" title="Remove from Library">
+                <span class="material-symbols-rounded" style="font-size:20px;">delete_outline</span>
+              </button>
+            ` : ''}
+          </div>
+        </div>
+
+        <div class="detail-hero-main">
+          <div class="detail-title-block">
+            <h2 id="detailTitleHeading">${esc(item.title)}</h2>
+            <div class="detail-meta-row">
+              <div class="detail-mono-grid">
+                <div class="detail-mono-cell">
+                  <span class="detail-mono-label">Creator</span>
+                  <span class="detail-mono-value">${esc(item.creator || 'Unknown')}</span>
+                </div>
+                <div class="detail-mono-cell">
+                  <span class="detail-mono-label">Release</span>
+                  <span class="detail-mono-value">${esc(item.releaseYear || '—')}${item.mediaType === 'movie' && item.runtimeMinutes ? ` · ${item.runtimeMinutes}m` : (isEpisodic && seasonCount ? ` · ${seasonCount}S` : '')}</span>
+                </div>
+                <div class="detail-mono-cell">
+                  <span class="detail-mono-label">Format</span>
+                  <span class="detail-mono-value">${esc(typeLabel)}${item.communityScore ? ` · ★ ${Number(item.communityScore).toFixed(1)}` : ''}</span>
+                </div>
+              </div>
+              <button type="button" class="pill-toggle-btn primary" style="min-height:42px; padding:0 14px; font-size:12px;" data-action="open-detail-collection-picker" data-id="${esc(item.id)}">
+                <span class="material-symbols-rounded" style="font-size:18px;">${includedCollectionsCount > 0 ? 'bookmark_added' : 'playlist_add'}</span>
+                ${includedCollectionsCount > 0 ? `In ${includedCollectionsCount} ${includedCollectionsCount === 1 ? 'List' : 'Lists'}` : '+ Add to Collection'}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="detail-body">
+        ${state.detailHydrating ? `<div class="detail-label">Hydrating live metadata via TMDB / AniList…</div>` : ''}
+
+        <!-- 1. Watched (Yes / No) Card -->
+        <div class="detail-section-card">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
+            <div>
+              <span class="detail-label">Watched</span>
+              <div style="font-size:13px; color:var(--on-surface-variant); margin-top:2px;">
+                ${isWatched ? 'Marked as Watched' : 'Not marked as watched'}
+              </div>
+            </div>
+            <div class="pill-in-pill" role="group" aria-label="Watched">
+              <button type="button" class="${isWatched ? 'active' : ''}" data-action="set-watched" data-id="${esc(item.id)}" data-val="yes" aria-pressed="${isWatched}">Yes</button>
+              <button type="button" class="${!isWatched ? 'active' : ''}" data-action="set-watched" data-id="${esc(item.id)}" data-val="no" aria-pressed="${!isWatched}">No</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. Your Rating (1–10) Slider -->
+        <div class="detail-section-card">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
+            <span class="detail-label">Your Rating (1–10)</span>
+            <div style="display:flex; align-items:center; gap:8px;">
+              <span id="detailRatingValueLabel" class="tabular" style="font-family:var(--font-mono); font-weight:700; font-size:13px; color:var(--active-pill-bg);">
+                ${item.userRating ? `★ ${item.userRating} / 10` : 'Unrated'}
+              </span>
+              ${item.userRating ? `
+                <button type="button" class="pill-toggle-btn" style="min-height:32px; padding:0 12px; font-size:11px; background:var(--surface-container-high); color:var(--on-surface);" data-action="clear-rating" data-id="${esc(item.id)}">Clear</button>
+              ` : ''}
+            </div>
+          </div>
+          <div class="rating-slider-wrap">
+            <input
+              id="detailRatingSlider"
+              class="m3-rating-slider"
+              type="range"
+              min="1"
+              max="10"
+              step="1"
+              value="${sliderVal}"
+              style="--slider-pct:${item.userRating ? sliderPct : 0}%;"
+              aria-label="Rate 1 to 10"
+            />
+            <div class="rating-slider-ticks tabular" aria-hidden="true">
+              ${Array.from({ length: 10 }, (_, idx) => `<span>${idx + 1}</span>`).join('')}
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. SYNOPSIS Card (Instrument Serif) + Colorful Tonal Genre/Source Chips -->
+        <div class="detail-synopsis-card">
+          <div class="detail-label">${t('detail_synopsis').toUpperCase()}</div>
+          <p class="detail-synopsis-text text-pretty">${esc(item.synopsis || 'No synopsis available.')}</p>
+          ${tags.length ? `
+            <div class="pill-strip">
+              ${tags.map((g, idx) => {
+                const c = genreChipColors[idx % genreChipColors.length];
+                return `<span class="detail-genre-chip" style="background:${c.bg}; color:${c.fg};">${esc(g)}</span>`;
+              }).join('')}
+            </div>
+          ` : ''}
+        </div>
+
+        <!-- 4. Watch Diary & Personal Notes (Matching Android) -->
+        <div class="detail-section-card">
+          <div style="font-weight:600; font-size:16px;">Watch Diary</div>
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+            <div style="display:flex; align-items:center; gap:8px; min-width:0;">
+              <span class="material-symbols-rounded" style="font-size:20px; color:var(--active-pill-bg);">calendar_month</span>
+              <span style="font-size:13.5px; color:var(--on-surface-variant);">${item.diaryDate ? esc(formatDiaryDisplayDate(item.diaryDate)) : 'No watched date logged'}</span>
+            </div>
+            <div style="display:flex; align-items:center; gap:8px;">
+              ${item.diaryDate ? `
+                <button type="button" class="pill-toggle-btn" style="min-height:40px; padding:0 12px; font-size:12px; background:transparent; color:var(--on-surface-variant);" data-action="clear-diary-date" data-id="${esc(item.id)}">Clear</button>
+              ` : ''}
+              <label class="diary-date-pill">
+                <span>Set Date</span>
+                <input id="detailDiaryDate" type="date" value="${esc(item.diaryDate || '')}" aria-label="Set watched date" />
+              </label>
+            </div>
+          </div>
+
+          <div style="font-weight:600; font-size:16px; margin-top:4px;">Personal Notes</div>
+          <textarea id="detailNotesInput" class="m3-input" rows="3" style="min-height:86px; resize:vertical;" placeholder="Jot down favorite scenes, timestamps, or thoughts...">${esc(item.personalNotes || '')}</textarea>
+          <div style="display:flex; justify-content:flex-end; align-items:center; gap:10px;">
+            <button type="button" class="pill-toggle-btn primary" data-action="save-notes-diary" data-id="${esc(item.id)}">
+              Save Note
+            </button>
+          </div>
+        </div>
+
+        <!-- 5. Episodes (if episodic, initially 5 with expandable Show all) -->
+        ${isEpisodic ? `
+          <div class="detail-section-card">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+              <div>
+                <div class="detail-label">${t('detail_episodes')}</div>
+                <div class="tabular" style="font-family:var(--font-mono); font-size:12px; font-weight:700; margin-top:2px;">
+                  Season ${state.detailSeason}: ${seasonWatchedCount} / ${seasonEps.length} watched
+                </div>
+              </div>
+              <button type="button" class="pill-toggle-btn primary" data-action="mark-season-watched" data-id="${esc(item.id)}" data-season="${state.detailSeason}" ${seasonEps.length === 0 ? 'disabled' : ''}>
+                <span class="material-symbols-rounded" style="font-size:18px;">done_all</span>
+                ${t('detail_mark_season')}
+              </button>
+            </div>
+
+            <div class="pill-strip" role="tablist" aria-label="Seasons">
+              ${Array.from({ length: seasonCount }, (_, i) => i + 1).map((sNum) => `
+                <button type="button" role="tab" aria-selected="${state.detailSeason === sNum}" class="filter-chip ${state.detailSeason === sNum ? 'active' : ''}" data-action="select-season" data-season="${sNum}">
+                  Season ${sNum}
+                </button>
+              `).join('')}
+            </div>
+
+            ${state.detailSeasonLoading ? `
+              <div style="padding:16px 0; font-family:var(--font-mono); font-size:12px; color:var(--on-surface-variant);">Loading Season ${state.detailSeason} episodes…</div>
+            ` : seasonEps.length === 0 ? `
+              <div style="padding:12px 0; font-size:13px; color:var(--on-surface-variant);">No episode data available for this season yet.</div>
+            ` : `
+              <div class="segmented-list">
+                ${visibleEps.map((ep) => `
+                  <div class="seg-row" data-action="toggle-ep" data-id="${esc(item.id)}" data-season="${state.detailSeason}" data-ep="${ep.number}">
+                    <button type="button" class="ep-check-btn ${ep.watched ? 'watched' : ''}" aria-label="Toggle episode ${ep.number} watched" aria-pressed="${Boolean(ep.watched)}">
+                      ${ep.watched ? '✓' : `E${String(ep.number).padStart(2, '0')}`}
+                    </button>
+                    <div style="flex:1; min-width:0;">
+                      <div style="font-weight:700; font-size:14px;">${esc(ep.title)}</div>
+                      <div class="text-pretty" style="font-size:12px; color:var(--on-surface-variant); display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;">${esc(ep.synopsis || '')}</div>
+                    </div>
+                    <span class="tabular" style="font-family:var(--font-mono); font-size:11px; color:var(--on-surface-variant);">${ep.runtime || 24}m</span>
+                  </div>
+                `).join('')}
+              </div>
+              ${seasonEps.length > 5 ? `
+                <button type="button" class="pill-toggle-btn" style="align-self:center; margin-top:4px; background:var(--surface-container-high); color:var(--on-surface);" data-action="toggle-episodes-expand">
+                  <span class="material-symbols-rounded" style="font-size:18px;">${state.detailEpisodesExpanded ? 'expand_less' : 'expand_more'}</span>
+                  ${state.detailEpisodesExpanded ? 'Show less' : `Show all ${seasonEps.length} episodes`}
+                </button>
+              ` : ''}
+            `}
+          </div>
+        ` : ''}
+
+        <!-- 6. Cast Strip (at the bottom) -->
+        ${state.detailCast.length > 0 ? `
+          <div class="detail-section-card">
+            <div class="detail-label">Cast</div>
+            <div class="continue-rail no-scrollbar" style="padding-block:4px;">
+              ${state.detailCast.map((c) => `
+                <div style="flex:0 0 84px; text-align:center;">
+                  <div style="width:68px; height:68px; margin-inline:auto; border-radius:18px; overflow:hidden; background:var(--surface-container-highest);">
+                    ${renderPosterMedia(c.profileUrl, c.name, { fallbackClass: 'micro', loadingAttr: 'lazy', imgStyle: 'width:100%; height:100%; object-fit:cover;' })}
+                  </div>
+                  <div style="font-size:11.5px; font-weight:700; margin-top:6px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(c.name)}</div>
+                  <div style="font-size:10px; color:var(--on-surface-variant); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(c.character || '')}</div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        ` : ''}
+      </div>
+    </aside>
+  `;
+}
+
+// ============================================================================
+// View 4: Settings — Studio, Auth, Live Sync, Color Worlds, RTL, Portability
+// ============================================================================
+
+function renderSettings() {
+  const dir = getDirection();
+  const syncSt = state.syncStatus || adapter.getSyncStatus();
+  const lastSyncStr = syncSt.lastSyncTime
+    ? new Date(syncSt.lastSyncTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    : 'Not yet synced';
+
+  return `
+    <div class="stage-container">
+      <section class="page-header-open">
+        <div class="top-header-row">
+          <div>
+            <h1 class="brand-title">${t('settings_title', 'Settings')}</h1>
+          </div>
+        </div>
+      </section>
+
+      <!-- Live Supabase Auth & Sync -->
+      <section class="settings-group" aria-labelledby="authHeading">
+        <div class="detail-label" id="authHeading">Supabase Cloud Account &amp; LWW Sync</div>
+        ${state.user ? `
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+            <div>
+              <div style="font-weight:700; font-size:16px;">${esc(state.user.email)}</div>
+              <div class="tabular" style="font-family:var(--font-mono); font-size:12px; color:var(--on-surface-variant); margin-top:3px;">
+                ${syncSt.isSyncing ? 'Syncing…' : `${syncSt.pendingCount} pending ops`} · Last synced: ${esc(lastSyncStr)}
+              </div>
+              ${syncSt.lastError ? `<p class="inline-error" style="margin-top:6px;">${esc(syncSt.lastError)}</p>` : ''}
+            </div>
+            <div style="display:flex; gap:10px; flex-wrap:wrap;">
+              <button type="button" class="pill-toggle-btn primary" data-action="sync-now">
+                <span class="material-symbols-rounded" style="font-size:18px;">sync</span>
+                Sync Now
+              </button>
+              <button type="button" class="pill-toggle-btn" data-action="sign-out">
+                <span class="material-symbols-rounded" style="font-size:18px;">logout</span>
+                Sign Out
+              </button>
+            </div>
+          </div>
+        ` : `
+          <p class="text-pretty" style="margin:0; font-size:13.5px; color:var(--on-surface-variant);">Sign in or create an account to sync your watchlist, episode checkmarks, custom collections, and Color World across Web &amp; Android.</p>
+          <div class="auth-form-grid">
+            <input id="authEmailInput" class="m3-input" type="email" placeholder="you@example.com" autocomplete="email" aria-label="Email address" />
+            <input id="authPassInput" class="m3-input" type="password" placeholder="Password (min 6 characters)" autocomplete="current-password" aria-label="Password" />
+          </div>
+          ${state.authError ? `<p class="inline-error">${esc(state.authError)}</p>` : ''}
+          ${state.authMessage ? `<p style="margin:0; font-size:13px; font-weight:700; color:var(--active-pill-bg);">${esc(state.authMessage)}</p>` : ''}
+          <div style="display:flex; gap:10px; flex-wrap:wrap;">
+            <button type="button" class="pill-toggle-btn primary" data-action="sign-in" ${state.authLoading ? 'disabled' : ''}>
+              <span class="material-symbols-rounded" style="font-size:18px;">login</span>
+              ${state.authLoading ? 'Signing in…' : 'Sign In'}
+            </button>
+            <button type="button" class="pill-toggle-btn" data-action="sign-up" ${state.authLoading ? 'disabled' : ''}>
+              <span class="material-symbols-rounded" style="font-size:18px;">person_add</span>
+              Create Account (Sign Up)
+            </button>
+          </div>
+        `}
+      </section>
+
+      <!-- 5 Expressive Color Worlds -->
+      <section class="settings-group">
+        <div class="detail-label">${t('settings_worlds')}</div>
+        <div class="world-studio-row">
+          ${WORLDS.map((w) => `
+            <button type="button" class="mini-phone-card ${state.palette === w.id ? 'active' : ''}" data-action="set-palette" data-val="${w.id}">
+              <div class="mini-phone-screen" style="background:${w.stage};">
+                <div style="display:flex; gap:4px;">
+                  <span style="width:32px; height:10px; border-radius:99px; background:${w.pill};"></span>
+                  <span style="width:22px; height:10px; border-radius:99px; background:#fff;"></span>
+                </div>
+                <div style="height:40px; border-radius:10px; background:${w.accent};"></div>
+                <div style="width:48px; height:12px; border-radius:99px; background:${w.pill};"></div>
+              </div>
+              <div style="font-weight:700; font-size:12.5px; color:var(--on-surface);">${esc(w.name)}</div>
+            </button>
+          `).join('')}
+        </div>
+
+        <div class="pill-strip">
+          <button type="button" class="filter-chip ${state.theme === 'system' ? 'active' : ''}" data-action="set-theme" data-val="system">
+            <span class="material-symbols-rounded" style="font-size:18px;">brightness_auto</span>
+            System
+          </button>
+          <button type="button" class="filter-chip ${state.theme === 'light' ? 'active' : ''}" data-action="set-theme" data-val="light">
+            <span class="material-symbols-rounded" style="font-size:18px;">light_mode</span>
+            Light
+          </button>
+          <button type="button" class="filter-chip ${state.theme === 'dark' ? 'active' : ''}" data-action="set-theme" data-val="dark">
+            <span class="material-symbols-rounded" style="font-size:18px;">dark_mode</span>
+            Dark
+          </button>
+        </div>
+
+        <div class="settings-switch-row">
+          <div>
+            <div style="font-weight:700; font-size:14.5px;">${t('settings_duotone_posters', 'Duotone Posters')}</div>
+            <div style="font-size:12.5px; color:var(--on-surface-variant);">Apply your active Color World tint over posters (Off = Vivid full color)</div>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            id="duotonePostersSwitch"
+            aria-checked="${state.duotone}"
+            aria-label="Duotone Posters"
+            class="m3-switch ${state.duotone ? 'on' : ''}"
+            data-action="toggle-duotone"
+          >
+            <span class="m3-switch-thumb"></span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Data Portability -->
+      <section class="settings-group">
+        <div class="detail-label">${t('settings_portability')}</div>
+        <div class="segmented-list">
+          <button type="button" class="seg-row" style="text-align:start; font:inherit;" data-action="export-json">
+            <span class="material-symbols-rounded">download</span>
+            <strong>${t('settings_export_json')}</strong>
+          </button>
+          <button type="button" class="seg-row" style="text-align:start; font:inherit;" data-action="export-csv">
+            <span class="material-symbols-rounded">download</span>
+            <strong>${t('settings_export_csv')}</strong>
+          </button>
+          <label class="seg-row">
+            <span class="material-symbols-rounded">upload_file</span>
+            <strong>${t('settings_import')}</strong>
+            <input type="file" id="importInput" style="display:none;" accept=".json,.csv,.xml,text/*" />
+          </label>
+        </div>
+      </section>
+    </div>
+  `;
+}
+
+// ============================================================================
+// Floating + Quick-Add FAB & Custom Media Modal
+// ============================================================================
+
+function openQuickAddModal(mediaType) {
+  state.fabOpen = false;
+  state.quickAddType = mediaType;
+  state.quickAddTitle = '';
+  state.quickAddYear = String(new Date().getFullYear());
+  state.quickAddSeasons = '1';
+  state.quickAddEpisodesPerSeason = mediaType === 'anime' ? '12' : '8';
+  state.quickAddWatched = false;
+  state.quickAddCollectionId = state.activeCollectionId && state.activeCollectionId.startsWith('col_')
+    ? state.activeCollectionId
+    : '';
+  state.quickAddDbMatches = [];
+  state.quickAddDbSelected = null;
+  state.quickAddError = '';
+  render();
+  setTimeout(() => document.getElementById('quickAddTitleInput')?.focus(), 20);
+}
+
+function renderQuickAddMatchesInner() {
+  if (state.quickAddDbSelected) {
+    const sel = state.quickAddDbSelected;
+    return `
+      <div class="quick-add-db-chip" style="border-color:var(--active-pill-bg); background:var(--surface-container-high);">
+        <div>
+          <div style="font-size:13px; font-weight:700;">Using database title: ${esc(sel.title)}</div>
+          <div class="tabular" style="font-family:var(--font-mono); font-size:11px; color:var(--on-surface-variant);">${esc(sel.mediaType.toUpperCase())} · ${esc(sel.releaseYear || '—')}</div>
+        </div>
+        <button type="button" class="pill-toggle-btn" style="padding:0 12px; font-size:11px;" data-action="quick-add-clear-db">Use Custom</button>
+      </div>
+    `;
+  }
+  if (!state.quickAddTitle.trim() || state.quickAddDbMatches.length === 0) return '';
+  return `
+    <div style="display:flex; flex-direction:column; gap:6px;">
+      <div class="detail-label">Found in database (tap to use instead of custom)</div>
+      ${state.quickAddDbMatches.map((m, idx) => `
+        <button type="button" class="quick-add-db-chip" data-action="quick-add-pick-db" data-idx="${idx}">
+          <span>${esc(m.title)} (${esc(m.releaseYear || '—')})</span>
+          <span class="watched-pill">${esc(m.mediaType)}</span>
+        </button>
+      `).join('')}
+    </div>
+  `;
+}
+
+function refreshQuickAddMatchRegion() {
+  const region = document.getElementById('quickAddMatchRegion');
+  if (!region) return;
+  region.innerHTML = renderQuickAddMatchesInner();
+  bindActionEvents(region);
+}
+
+function updateQuickAddEpPreview() {
+  const preview = document.getElementById('quickAddEpTotalPreview');
+  if (!preview) return;
+  const s = Math.max(1, parseInt(state.quickAddSeasons, 10) || 1);
+  const e = Math.max(1, parseInt(state.quickAddEpisodesPerSeason, 10) || 1);
+  preview.textContent = `${s} ${s === 1 ? 'season' : 'seasons'} × ${e} ${e === 1 ? 'episode' : 'episodes'} = ${s * e} total episodes`;
+}
+
+async function lookupQuickAddDbMatches(query) {
+  const q = query.trim();
+  if (!q) {
+    state.quickAddDbMatches = [];
+    refreshQuickAddMatchRegion();
+    return;
+  }
+  const lower = q.toLowerCase();
+  const localHits = state.catalog
+    .filter((i) => i.mediaType === state.quickAddType && i.title.toLowerCase().includes(lower))
+    .slice(0, 3);
+  state.quickAddDbMatches = localHits;
+  refreshQuickAddMatchRegion();
+
+  if (q.length < 2 || !root.API?.searchFast) return;
+  if (_quickAddAbort) _quickAddAbort.abort();
+  _quickAddAbort = new AbortController();
+  const signal = _quickAddAbort.signal;
+  const seq = ++_quickAddSeq;
+  try {
+    const raw = await root.API.searchFast(q, signal);
+    if (seq !== _quickAddSeq || !state.quickAddType) return;
+    const remoteHits = (raw || [])
+      .map((r) => normalizeToCatalogItem(r, 'none'))
+      .filter((r) => r.mediaType === state.quickAddType);
+    const merged = [...localHits];
+    remoteHits.forEach((rh) => {
+      if (!merged.some((m) => m.id === rh.id)) merged.push(rh);
+    });
+    state.quickAddDbMatches = merged.slice(0, 3);
+    refreshQuickAddMatchRegion();
+  } catch {}
+}
+
+function submitQuickAdd() {
+  const titleInput = document.getElementById('quickAddTitleInput');
+  const yearInput = document.getElementById('quickAddYearInput');
+  const seasonsInput = document.getElementById('quickAddSeasonsInput');
+  const epsInput = document.getElementById('quickAddEpsPerSeasonInput');
+  const colSelect = document.getElementById('quickAddCollectionSelect');
+
+  const title = (titleInput ? titleInput.value : state.quickAddTitle).trim();
+  if (!title && !state.quickAddDbSelected) {
+    state.quickAddError = 'Please enter a title.';
+    render();
+    return;
+  }
+
+  const mType = state.quickAddType || 'movie';
+  const isWatched = Boolean(state.quickAddWatched);
+  const targetColId = colSelect ? colSelect.value : state.quickAddCollectionId;
+  let savedItem;
+
+  if (state.quickAddDbSelected) {
+    savedItem = ensureInCatalog(state.quickAddDbSelected, isWatched ? 'completed' : 'plan_to_watch');
+    if (isWatched) {
+      savedItem.watchStatus = 'completed';
+      if (!savedItem.diaryDate) savedItem.diaryDate = todayIsoDate();
+    }
+    savedItem.updatedAt = Date.now();
+  } else {
+    const parsedYear = parseInt(yearInput ? yearInput.value : state.quickAddYear, 10);
+    const year = Number.isFinite(parsedYear) && parsedYear >= 1900 ? parsedYear : new Date().getFullYear();
+    const isEpisodic = mType !== 'movie';
+    const numSeasons = isEpisodic
+      ? Math.max(1, Math.min(100, parseInt(seasonsInput ? seasonsInput.value : state.quickAddSeasons, 10) || 1))
+      : 0;
+    const epsPerSeason = isEpisodic
+      ? Math.max(1, Math.min(500, parseInt(epsInput ? epsInput.value : state.quickAddEpisodesPerSeason, 10) || (mType === 'anime' ? 12 : 8)))
+      : 0;
+    const epRuntime = mType === 'anime' ? 24 : 45;
+    const seasons = [];
+    if (isEpisodic) {
+      for (let s = 1; s <= numSeasons; s++) {
+        const episodes = [];
+        for (let ep = 1; ep <= epsPerSeason; ep++) {
+          episodes.push({
+            number: ep,
+            title: `Episode ${ep}`,
+            runtime: epRuntime,
+            synopsis: `Season ${s} · Episode ${ep}`,
+            watched: isWatched,
+          });
+        }
+        seasons.push({ seasonNumber: s, episodes, _hydrated: true });
+      }
+    }
+
+    const numericId = Math.floor(100000000 + Math.random() * 899999999);
+    savedItem = {
+      id: `${mType}_${numericId}`,
+      numericId,
+      provider: 'custom',
+      title,
+      mediaType: mType,
+      releaseYear: year,
+      creator: 'Custom Entry',
+      genres: [mType === 'movie' ? 'Movie' : mType === 'anime' ? 'Anime' : 'Series'],
+      synopsis: 'Custom title added to your Loopa library.',
+      runtimeMinutes: mType === 'movie' ? 120 : epRuntime,
+      communityScore: null,
+      userRating: null,
+      watchStatus: isWatched ? 'completed' : 'plan_to_watch',
+      seasons,
+      totalSeasons: numSeasons,
+      totalEpisodes: isEpisodic ? numSeasons * epsPerSeason : 0,
+      personalNotes: '',
+      diaryDate: isWatched ? todayIsoDate() : '',
+      poster: '',
+      backdrop: '',
+      aiMatchPercent: null,
+      aiReasoning: '',
+      vibeTags: [],
+      updatedAt: Date.now(),
+    };
+    state.catalog.unshift(savedItem);
+  }
+
+  adapter.saveCatalog(state.catalog, savedItem);
+  if (targetColId) {
+    linkItemToCollection(targetColId, savedItem);
+  }
+
+  state.quickAddType = null;
+  state.quickAddTitle = '';
+  state.quickAddDbMatches = [];
+  state.quickAddDbSelected = null;
+  state.quickAddError = '';
+  showToast(`Added "${savedItem.title}"`);
+  render();
+}
+
+function renderQuickAddFab() {
+  if (state.detailItem || state.quickAddType || state.collectionPickerItem || state.tab === 'settings' || state.tab === 'home' || state.tab === 'collections' || state.tab === 'search') return '';
+  return `
+    ${state.fabOpen ? `<div class="fab-scrim" data-action="close-fab" aria-hidden="true"></div>` : ''}
+    <div class="quick-fab-cluster" aria-label="Quick Add">
+      ${state.fabOpen ? `
+        <div class="quick-fab-menu" role="menu">
+          <button type="button" role="menuitem" class="quick-fab-option" data-action="open-quick-add" data-type="movie">
+            <span class="material-symbols-rounded" style="font-size:20px;">movie</span>
+            <span>${t('quick_add_movie', 'Movie')}</span>
+          </button>
+          <button type="button" role="menuitem" class="quick-fab-option" data-action="open-quick-add" data-type="tv">
+            <span class="material-symbols-rounded" style="font-size:20px;">live_tv</span>
+            <span>${t('quick_add_series', 'Series')}</span>
+          </button>
+          <button type="button" role="menuitem" class="quick-fab-option" data-action="open-quick-add" data-type="anime">
+            <span class="material-symbols-rounded" style="font-size:20px;">smart_display</span>
+            <span>${t('quick_add_anime', 'Anime')}</span>
+          </button>
+        </div>
+      ` : ''}
+      <button
+        type="button"
+        id="quickAddFabBtn"
+        class="quick-fab-btn ${state.fabOpen ? 'open' : ''}"
+        data-action="toggle-fab"
+        aria-label="${state.fabOpen ? 'Close Quick Add' : 'Quick Add'}"
+        aria-expanded="${state.fabOpen}"
+      >
+        <span class="material-symbols-rounded" style="font-size:28px;">${state.fabOpen ? 'close' : 'add'}</span>
+      </button>
+    </div>
+  `;
+}
+
+function renderQuickAddModal() {
+  const mType = state.quickAddType;
+  if (!mType) return '';
+  const typeLabel = mType === 'movie' ? 'Movie' : mType === 'anime' ? 'Anime' : 'Series';
+  const isCustomEpisodic = (mType === 'tv' || mType === 'anime') && !state.quickAddDbSelected;
+  const sCount = Math.max(1, parseInt(state.quickAddSeasons, 10) || 1);
+  const eCount = Math.max(1, parseInt(state.quickAddEpisodesPerSeason, 10) || 1);
+
+  return `
+    <div class="quick-add-scrim" data-action="close-quick-add-scrim">
+      <div class="quick-add-modal" role="dialog" aria-modal="true" aria-labelledby="quickAddHeading">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
+          <h2 id="quickAddHeading" style="margin:0; font-family:var(--font-wide); font-weight:700; font-size:20px;">Quick Add ${typeLabel}</h2>
+          <button type="button" class="icon-btn-48" data-action="close-quick-add" aria-label="Close Quick Add">
+            <span class="material-symbols-rounded">close</span>
+          </button>
+        </div>
+
+        <div class="pill-strip" role="group" aria-label="Media format">
+          ${[
+            { id: 'movie', label: 'Movie' },
+            { id: 'tv', label: 'Series' },
+            { id: 'anime', label: 'Anime' },
+          ].map((opt) => `
+            <button type="button" class="filter-chip ${mType === opt.id ? 'active' : ''}" data-action="quick-add-type" data-val="${opt.id}">
+              ${opt.label}
+            </button>
+          `).join('')}
+        </div>
+
+        <div class="quick-add-field">
+          <label class="detail-label" for="quickAddTitleInput">Title</label>
+          <input
+            id="quickAddTitleInput"
+            class="m3-input"
+            type="text"
+            placeholder="Enter title (e.g. Interstellar, Dark, Monster)"
+            value="${esc(state.quickAddTitle)}"
+            ${state.quickAddDbSelected ? 'readonly' : ''}
+          />
+        </div>
+
+        <div id="quickAddMatchRegion">${renderQuickAddMatchesInner()}</div>
+
+        ${!state.quickAddDbSelected ? `
+          <div class="quick-add-field">
+            <label class="detail-label" for="quickAddYearInput">Release Year</label>
+            <input
+              id="quickAddYearInput"
+              class="m3-input"
+              type="number"
+              min="1900"
+              max="2099"
+              value="${esc(state.quickAddYear)}"
+            />
+          </div>
+        ` : ''}
+
+        ${isCustomEpisodic ? `
+          <div class="quick-add-grid-2">
+            <div class="quick-add-field">
+              <label class="detail-label" for="quickAddSeasonsInput">Number of Seasons</label>
+              <input
+                id="quickAddSeasonsInput"
+                class="m3-input tabular"
+                type="number"
+                min="1"
+                max="100"
+                value="${esc(state.quickAddSeasons)}"
+              />
+            </div>
+            <div class="quick-add-field">
+              <label class="detail-label" for="quickAddEpsPerSeasonInput">Episodes per Season</label>
+              <input
+                id="quickAddEpsPerSeasonInput"
+                class="m3-input tabular"
+                type="number"
+                min="1"
+                max="500"
+                value="${esc(state.quickAddEpisodesPerSeason)}"
+              />
+            </div>
+          </div>
+          <div id="quickAddEpTotalPreview" class="tabular" style="font-family:var(--font-mono); font-size:11.5px; color:var(--on-surface-variant);">
+            ${sCount} ${sCount === 1 ? 'season' : 'seasons'} × ${eCount} ${eCount === 1 ? 'episode' : 'episodes'} = ${sCount * eCount} total episodes
+          </div>
+        ` : ''}
+
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+          <span class="detail-label">Watched</span>
+          <div class="pill-in-pill" role="group" aria-label="Watched">
+            <button type="button" class="${state.quickAddWatched ? 'active' : ''}" data-action="quick-add-watched" data-val="yes">Yes</button>
+            <button type="button" class="${!state.quickAddWatched ? 'active' : ''}" data-action="quick-add-watched" data-val="no">No</button>
+          </div>
+        </div>
+
+        ${state.customCollections.length > 0 ? `
+          <div class="quick-add-field">
+            <label class="detail-label" for="quickAddCollectionSelect">Collection (Optional)</label>
+            <select id="quickAddCollectionSelect" class="m3-select" style="width:100%;">
+              <option value="">None</option>
+              ${state.customCollections.map((col) => `
+                <option value="${esc(col.id)}" ${state.quickAddCollectionId === col.id ? 'selected' : ''}>${col.emoji} ${esc(col.name)}</option>
+              `).join('')}
+            </select>
+          </div>
+        ` : ''}
+
+        ${state.quickAddError ? `<p class="inline-error">${esc(state.quickAddError)}</p>` : ''}
+
+        <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:4px;">
+          <button type="button" class="pill-toggle-btn" data-action="close-quick-add">Cancel</button>
+          <button type="button" class="pill-toggle-btn primary" data-action="quick-add-submit">
+            <span class="material-symbols-rounded" style="font-size:18px;">add</span>
+            Add ${typeLabel}
+          </button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderCollectionPickerModal() {
+  const raw = state.collectionPickerItem;
+  if (!raw) return '';
+  const existing = findCatalogMatch(raw);
+  const title = existing?.title || raw.title || 'Untitled';
+  const mType = String(existing?.mediaType || raw.mediaType || 'movie').toUpperCase();
+  const year = existing?.releaseYear || raw.releaseYear || raw.year || '';
+  const targetId = existing?.id || raw.id;
+  const isMulti = Boolean(state.collectionPickerMulti);
+
+  return `
+    <div class="quick-add-scrim" data-action="close-collection-picker-scrim">
+      <div class="quick-add-modal" role="dialog" aria-modal="true" aria-labelledby="colPickerHeading">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
+          <div style="min-width:0;">
+            <h2 id="colPickerHeading" style="margin:0; font-family:var(--font-wide); font-weight:700; font-size:20px;">Add to Collection</h2>
+            <div class="tabular" style="font-family:var(--font-mono); font-size:11.5px; color:var(--on-surface-variant); margin-top:4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+              ${esc(title)} · ${esc(mType)}${year ? ` · ${esc(year)}` : ''}
+            </div>
+          </div>
+          <button type="button" class="icon-btn-48" data-action="close-collection-picker" aria-label="Close Collection Picker">
+            <span class="material-symbols-rounded">close</span>
+          </button>
+        </div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+          <p class="text-pretty" style="margin:0; font-size:13px; color:var(--on-surface-variant);">
+            ${isMulti ? 'Toggle collections for this title:' : 'Choose which collection to add this title to:'}
+          </p>
+          <button type="button" class="pill-toggle-btn" style="min-height:38px; padding:0 12px; font-size:11.5px; background:var(--surface-container-high); color:var(--on-surface);" data-action="toggle-picker-new-col">
+            ${state.pickerNewColOpen ? 'Hide' : '+ New Collection'}
+          </button>
+        </div>
+
+        ${state.pickerNewColOpen ? `
+          <div style="display:flex; gap:8px;">
+            <input id="pickerNewColInput" class="m3-input" type="text" placeholder="New collection name…" value="${esc(state.pickerNewColName)}" />
+            <button type="button" class="pill-toggle-btn primary" data-action="picker-create-col">Create &amp; Add</button>
+          </div>
+        ` : ''}
+
+        <div class="collection-picker-list" role="list">
+          ${(state.customCollections || []).map((col) => {
+            const alreadyIn = Array.isArray(col.mediaIds) && col.mediaIds.includes(targetId);
+            const count = (col.mediaIds || []).length;
+            const acc = COLLECTION_ACCENTS[(Number(col.accentIndex) || 0) % COLLECTION_ACCENTS.length];
+            const rowAction = isMulti ? 'toggle-col-item' : 'pick-search-collection';
+            return `
+              <button type="button" class="collection-picker-row ${alreadyIn ? 'active' : ''}" data-action="${rowAction}" data-col-id="${esc(col.id)}" data-id="${esc(targetId)}">
+                <span class="collection-emoji" style="width:40px; height:40px; border-radius:12px; font-size:18px; background:${acc.bg}; color:${acc.fg};">${col.emoji}</span>
+                <div style="flex:1; min-width:0;">
+                  <div style="font-weight:700; font-size:14.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(col.name)}</div>
+                  <div class="tabular" style="font-family:var(--font-mono); font-size:11px; color:var(--on-surface-variant);">${formatTitlesCount(count)}</div>
+                </div>
+                <span class="material-symbols-rounded" style="font-size:20px; color:${alreadyIn ? 'var(--active-pill-bg)' : 'var(--on-surface-variant)'};">
+                  ${alreadyIn ? 'check_circle' : 'add_circle'}
+                </span>
+              </button>
+            `;
+          }).join('')}
+        </div>
+
+        <div style="display:flex; justify-content:flex-end; gap:10px; flex-wrap:wrap; margin-top:4px;">
+          <button type="button" class="pill-toggle-btn ${isMulti ? 'primary' : ''}" data-action="close-collection-picker">${isMulti ? 'Done' : 'Cancel'}</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+// ============================================================================
+// Root Render & Event Binding
+// ============================================================================
+
+let _lastRenderedDetailId = null;
+
+function render() {
+  if (typeof document === 'undefined') return;
+  const prevDetailEl = document.querySelector('.detail-drawer');
+  const prevDetailScroll = prevDetailEl ? prevDetailEl.scrollTop : 0;
+  const prevDetailId = _lastRenderedDetailId;
+
+  applyTheme(false);
+  const appRoot = document.getElementById('app');
+  if (!appRoot) return;
+
+  const navItems = [
+    { id: 'home', icon: 'home', label: t('nav_home') },
+    { id: 'search', icon: 'search', label: t('nav_search') },
+    { id: 'settings', icon: 'settings', label: t('nav_settings') },
+  ];
+
+  const mainHtml = state.tab === 'search'
+    ? renderSearch()
+    : state.tab === 'settings'
+      ? renderSettings()
+      : renderHome();
+
+  const primaryAnimClass = state.primaryAnimate ? 'anim-primary' : '';
+
+  appRoot.innerHTML = `
+    <div class="shell">
+      <aside class="nav-rail" aria-label="Primary navigation">
+        ${navItems.map((n) => `
+          <button type="button" class="nav-btn ${state.tab === n.id ? 'active' : ''}" data-nav="${n.id}" aria-current="${state.tab === n.id ? 'page' : 'false'}">
+            <span class="material-symbols-rounded">${n.icon}</span>
+            <span class="label">${esc(n.label)}</span>
+          </button>
+        `).join('')}
+      </aside>
+
+      <main class="main-stage">
+        <div class="${primaryAnimClass}">
+          ${mainHtml}
+        </div>
+      </main>
+    </div>
+
+    <nav class="bottom-nav" aria-label="Bottom navigation">
+      ${navItems.map((n) => `
+        <button type="button" class="nav-btn ${state.tab === n.id ? 'active' : ''}" data-nav="${n.id}" aria-current="${state.tab === n.id ? 'page' : 'false'}">
+          <span class="material-symbols-rounded">${n.icon}</span>
+          <span class="label">${esc(n.label)}</span>
+        </button>
+      `).join('')}
+    </nav>
+
+    ${renderQuickAddFab()}
+    ${state.quickAddType ? renderQuickAddModal() : ''}
+    ${state.detailItem ? renderDetailSheet() : ''}
+    ${state.collectionPickerItem ? renderCollectionPickerModal() : ''}
+    <div id="loopaToast" class="toast" style="display:${state.toast ? 'block' : 'none'};" role="status" aria-live="polite">${esc(state.toast)}</div>
+  `;
+
+  _lastRenderedDetailId = state.detailItem ? state.detailItem.id : null;
+  if (state.detailItem && prevDetailId === state.detailItem.id && prevDetailScroll > 0) {
+    const nextDetailEl = document.querySelector('.detail-drawer');
+    if (nextDetailEl) nextDetailEl.scrollTop = prevDetailScroll;
+  }
+
+  state.primaryAnimate = false;
+  state.collectionAnimateOpen = false;
+  bindAllEvents();
+}
+
+function bindActionEvents(scope = document) {
+  scope.querySelectorAll('[data-nav]').forEach((el) => {
+    el.onclick = () => {
+      const next = el.dataset.nav;
+      state.primaryAnimate = state.tab !== next || Boolean(state.activeCollectionId);
+      state.tab = next;
+      if (next === 'home') state.activeCollectionId = null;
+      render();
+      if (next === 'search') {
+        fetchPersonalizedRecommendations(false);
+        fetchTrendingIfNeeded();
+      }
+    };
+  });
+
+  scope.querySelectorAll('[data-open-item]').forEach((el) => {
+    el.onclick = (e) => {
+      if (e.target.closest('button')) return;
+      const itemId = el.dataset.openItem;
+      const jsonStr = el.dataset.itemJson;
+      let raw = findCatalogMatch(itemId);
+      if (!raw && jsonStr) {
+        try { raw = JSON.parse(jsonStr); } catch {}
+      }
+      if (!raw) {
+        raw = state.searchResults.find((x) => x.id === itemId)
+          || state.personalizedRecs.find((x) => x.id === itemId)
+          || state.trendingFeed.find((x) => x.id === itemId);
+      }
+      if (raw) {
+        captureMorphOrigin(el);
+        openDetailSheet(raw);
+      }
+    };
+  });
+
+  scope.querySelectorAll('[data-action]').forEach((el) => {
+    el.onclick = async (e) => {
+      e.stopPropagation();
+      const act = el.dataset.action;
+
+      if (act === 'toggle-duotone') {
+        state.duotone = !state.duotone;
+        render();
+      } else if (act === 'toggle-theme-quick') {
+        state.theme = resolveEffectiveTheme(state.theme) === 'dark' ? 'light' : 'dark';
+        applyTheme(true);
+        render();
+      } else if (act === 'inc-ep') {
+        incrementEp(el.dataset.id);
+      } else if (act === 'toggle-watched') {
+        const target = findCatalogMatch(el.dataset.id) || state.detailItem;
+        if (target) {
+          setItemWatched(target, target.watchStatus !== 'completed');
+          render();
+        }
+      } else if (act === 'toggle-fab') {
+        state.fabOpen = !state.fabOpen;
+        render();
+      } else if (act === 'close-fab') {
+        state.fabOpen = false;
+        render();
+      } else if (act === 'open-quick-add') {
+        openQuickAddModal(el.dataset.type || 'movie');
+      } else if (act === 'close-quick-add') {
+        state.quickAddType = null;
+        state.quickAddError = '';
+        render();
+      } else if (act === 'close-quick-add-scrim') {
+        if (e.target === el) {
+          state.quickAddType = null;
+          state.quickAddError = '';
+          render();
+        }
+      } else if (act === 'quick-add-type') {
+        const nextType = el.dataset.val;
+        state.quickAddType = nextType;
+        state.quickAddDbSelected = null;
+        state.quickAddDbMatches = [];
+        if (nextType === 'anime' && state.quickAddEpisodesPerSeason === '8') {
+          state.quickAddEpisodesPerSeason = '12';
+        } else if (nextType === 'tv' && state.quickAddEpisodesPerSeason === '12') {
+          state.quickAddEpisodesPerSeason = '8';
+        }
+        render();
+        if (state.quickAddTitle.trim()) lookupQuickAddDbMatches(state.quickAddTitle);
+      } else if (act === 'quick-add-watched') {
+        state.quickAddWatched = el.dataset.val === 'yes';
+        render();
+      } else if (act === 'quick-add-pick-db') {
+        const picked = state.quickAddDbMatches[Number(el.dataset.idx)];
+        if (picked) {
+          state.quickAddDbSelected = picked;
+          state.quickAddTitle = picked.title;
+          state.quickAddError = '';
+          render();
+        }
+      } else if (act === 'quick-add-clear-db') {
+        state.quickAddDbSelected = null;
+        render();
+      } else if (act === 'quick-add-submit') {
+        submitQuickAdd();
+      } else if (act === 'toggle-new-col') {
+        state.newColOpen = !state.newColOpen;
+        state.newColError = '';
+        render();
+        if (state.newColOpen) {
+          setTimeout(() => document.getElementById('newColNameInput')?.focus(), 20);
+        }
+      } else if (act === 'pick-col-emoji') {
+        state.newColEmoji = el.dataset.val;
+        render();
+      } else if (act === 'pick-col-accent') {
+        state.newColAccent = Number(el.dataset.idx);
+        render();
+      } else if (act === 'create-col') {
+        const nameInput = document.getElementById('newColNameInput');
+        const val = (nameInput ? nameInput.value : state.newColName).trim();
+        if (!val) {
+          state.newColError = 'Please enter a collection name.';
+          render();
+          return;
+        }
+        const created = createCustomCollection(val, state.newColEmoji, state.newColAccent);
+        state.newColOpen = false;
+        state.newColName = '';
+        state.newColError = '';
+        if (created) showToast(`Created "${created.name}"`);
+        render();
+      } else if (act === 'open-collection') {
+        captureMorphOrigin(el);
+        state.collectionAnimateOpen = true;
+        state.activeCollectionId = el.dataset.colId;
+        state.collectionFormatFilter = 'all';
+        state.collectionWatchedFilter = 'all';
+        state.collectionGenreFilter = 'all';
+        render();
+      } else if (act === 'close-collection') {
+        state.activeCollectionId = null;
+        render();
+      } else if (act === 'delete-col') {
+        const colId = el.dataset.colId;
+        state.customCollections = state.customCollections.filter((c) => c.id !== colId);
+        if (typeof adapter.deleteCollection === 'function') {
+          adapter.deleteCollection(colId, state.customCollections);
+        } else {
+          adapter.saveCustomCollections(state.customCollections);
+        }
+        state.activeCollectionId = null;
+        showToast('Collection removed');
+        render();
+      } else if (act === 'col-view-mode') {
+        state.collectionViewMode = el.dataset.val;
+        render();
+      } else if (act === 'col-format') {
+        state.collectionFormatFilter = el.dataset.val;
+        render();
+      } else if (act === 'col-watched-filter') {
+        state.collectionWatchedFilter = el.dataset.val;
+        render();
+      } else if (act === 'stat-tile') {
+        const idx = Number(el.dataset.idx);
+        state.activeStat = state.activeStat === idx ? null : idx;
+        render();
+      } else if (act === 'toggle-search-mode') {
+        state.searchMode = state.searchMode === 'ai' ? 'fast' : 'ai';
+        if (state.searchMode === 'fast' && state.searchQuery.trim()) {
+          render();
+          executeLiveSearch();
+        } else {
+          render();
+        }
+      } else if (act === 'search-mode') {
+        state.searchMode = el.dataset.val;
+        render();
+        if (state.searchQuery.trim()) executeLiveSearch();
+      } else if (act === 'search-filter') {
+        state.searchFilter = el.dataset.val;
+        render();
+      } else if (act === 'run-search') {
+        executeLiveSearch();
+      } else if (act === 'clear-search') {
+        state.searchMode = 'fast';
+        state.searchQuery = '';
+        state.searchExecutedQuery = '';
+        state.searchResults = [];
+        state.searchError = '';
+        render();
+        fetchPersonalizedRecommendations(false);
+      } else if (act === 'switch-to-ai-search') {
+        state.searchMode = 'ai';
+        render();
+        executeLiveSearch();
+      } else if (act === 'vibe-chip') {
+        state.searchMode = 'ai';
+        state.searchQuery = el.dataset.val;
+        render();
+        executeLiveSearch(el.dataset.val);
+      } else if (act === 'refresh-recs') {
+        fetchPersonalizedRecommendations(true);
+      } else if (act === 'like-rec') {
+        const title = el.dataset.title;
+        if (title && !state.likedTitles.includes(title)) {
+          state.likedTitles.push(title);
+          storage.setItem('oracle_liked_titles', JSON.stringify(state.likedTitles));
+        }
+        showToast(`Liked "${title}"`);
+      } else if (act === 'dislike-rec') {
+        const title = el.dataset.title;
+        if (title && !state.dislikedTitles.includes(title)) {
+          state.dislikedTitles.push(title);
+          storage.setItem('oracle_disliked_titles', JSON.stringify(state.dislikedTitles));
+        }
+        state.personalizedRecs = state.personalizedRecs.filter((r) => r.title !== title);
+        updateSearchRegionIfActive();
+        showToast(`Hidden "${title}"`);
+      } else if (act === 'quick-add-lib') {
+        const raw = state.searchResults.find((x) => x.id === el.dataset.itemId)
+          || state.personalizedRecs.find((x) => x.id === el.dataset.itemId)
+          || state.trendingFeed.find((x) => x.id === el.dataset.itemId)
+          || findCatalogMatch(el.dataset.itemId);
+        if (raw) {
+          handleQuickAddFromSearch(raw);
+        }
+      } else if (act === 'pick-search-collection') {
+        const colId = el.dataset.colId;
+        const raw = state.collectionPickerItem;
+        if (raw && colId) {
+          const { item, col, alreadyPresent } = addItemToCollection(colId, raw, 'plan_to_watch');
+          state.collectionPickerItem = null;
+          if (col) {
+            showToast(alreadyPresent ? `"${item.title}" is already in ${col.name}` : `Added "${item.title}" to ${col.name}`);
+          } else {
+            showToast(`Added "${item.title}" to Library`);
+          }
+          render();
+        }
+      } else if (act === 'open-detail-collection-picker') {
+        if (state.detailItem) {
+          state.collectionPickerItem = state.detailItem;
+          state.collectionPickerMulti = true;
+          state.pickerNewColOpen = false;
+          state.pickerNewColName = '';
+          render();
+        }
+      } else if (act === 'toggle-picker-new-col') {
+        state.pickerNewColOpen = !state.pickerNewColOpen;
+        render();
+        if (state.pickerNewColOpen) {
+          setTimeout(() => document.getElementById('pickerNewColInput')?.focus(), 20);
+        }
+      } else if (act === 'picker-create-col') {
+        const inp = document.getElementById('pickerNewColInput');
+        const name = (inp ? inp.value : state.pickerNewColName).trim();
+        if (!name) return showToast('Enter a collection name');
+        const created = createCustomCollection(name, '🎬', state.customCollections.length % 5);
+        state.pickerNewColName = '';
+        state.pickerNewColOpen = false;
+        if (created && state.collectionPickerItem) {
+          if (state.collectionPickerMulti) {
+            toggleMediaInCollection(created.id, state.collectionPickerItem);
+          } else {
+            const { item, col } = addItemToCollection(created.id, state.collectionPickerItem, 'plan_to_watch');
+            state.collectionPickerItem = null;
+            showToast(col ? `Added "${item.title}" to ${col.name}` : `Created "${created.name}"`);
+            render();
+          }
+        } else {
+          render();
+        }
+      } else if (act === 'close-collection-picker') {
+        state.collectionPickerItem = null;
+        state.collectionPickerMulti = false;
+        state.pickerNewColOpen = false;
+        render();
+      } else if (act === 'close-collection-picker-scrim') {
+        if (e.target === el) {
+          state.collectionPickerItem = null;
+          state.collectionPickerMulti = false;
+          state.pickerNewColOpen = false;
+          render();
+        }
+      } else if (act === 'close-detail') {
+        state.detailItem = null;
+        render();
+      } else if (act === 'set-watched') {
+        setItemWatched(state.detailItem, el.dataset.val === 'yes');
+        render();
+      } else if (act === 'remove-lib') {
+        const item = findCatalogMatch(el.dataset.id);
+        if (item) {
+          item.watchStatus = 'none';
+          state.catalog = state.catalog.filter((m) => m.id !== item.id);
+          adapter.saveCatalogLocalOnly(state.catalog);
+          adapter.removeMediaItem(item);
+          if (state.detailItem?.id === item.id) state.detailItem.watchStatus = 'none';
+          showToast(`Removed "${item.title}"`);
+          render();
+        }
+      } else if (act === 'clear-rating') {
+        const item = findCatalogMatch(el.dataset.id) || state.detailItem;
+        if (item) {
+          item.userRating = null;
+          item.updatedAt = Date.now();
+          if (state.detailItem?.id === item.id) state.detailItem = item;
+          adapter.saveCatalog(state.catalog, item);
+          showToast('Rating cleared');
+          render();
+        }
+      } else if (act === 'clear-diary-date') {
+        const item = findCatalogMatch(el.dataset.id) || state.detailItem;
+        if (item) {
+          item.diaryDate = '';
+          item.updatedAt = Date.now();
+          if (state.detailItem?.id === item.id) state.detailItem = item;
+          adapter.saveCatalog(state.catalog, item);
+          showToast('Watched date cleared');
+          render();
+        }
+      } else if (act === 'set-rating') {
+        const item = ensureInCatalog(state.detailItem, 'plan_to_watch');
+        const nextVal = Number(el.dataset.val);
+        item.userRating = item.userRating === nextVal ? null : nextVal;
+        item.updatedAt = Date.now();
+        state.detailItem = item;
+        adapter.saveCatalog(state.catalog, item);
+        showToast(item.userRating ? `Rated ${item.userRating}/10` : 'Rating cleared');
+        render();
+      } else if (act === 'toggle-col-item') {
+        const raw = state.collectionPickerItem || state.detailItem || findCatalogMatch(el.dataset.id);
+        if (raw) toggleMediaInCollection(el.dataset.colId, raw);
+      } else if (act === 'toggle-detail-picker') {
+        state.detailPickerOpen = !state.detailPickerOpen;
+        render();
+      } else if (act === 'detail-create-col') {
+        const inp = document.getElementById('detailNewColInput');
+        const name = (inp ? inp.value : state.detailNewColName).trim();
+        if (!name) return showToast('Enter a collection name');
+        const created = createCustomCollection(name, '🎬', state.customCollections.length % 5);
+        state.detailNewColName = '';
+        state.detailPickerOpen = false;
+        if (created && state.detailItem) {
+          toggleMediaInCollection(created.id, state.detailItem);
+        } else {
+          render();
+        }
+      } else if (act === 'save-notes-diary') {
+        const item = ensureInCatalog(state.detailItem, 'plan_to_watch');
+        const notesEl = document.getElementById('detailNotesInput');
+        const dateEl = document.getElementById('detailDiaryDate');
+        if (notesEl) item.personalNotes = notesEl.value;
+        if (dateEl && dateEl.value) item.diaryDate = dateEl.value;
+        item.updatedAt = Date.now();
+        state.detailItem = item;
+        adapter.saveCatalog(state.catalog, item);
+        showToast('Saved personal note');
+        render();
+      } else if (act === 'select-season') {
+        state.detailEpisodesExpanded = false;
+        loadSeasonForDetail(state.detailItem, Number(el.dataset.season));
+      } else if (act === 'toggle-episodes-expand') {
+        state.detailEpisodesExpanded = !state.detailEpisodesExpanded;
+        render();
+      } else if (act === 'toggle-ep') {
+        toggleEpisodeWatched(el.dataset.id, Number(el.dataset.season), Number(el.dataset.ep));
+      } else if (act === 'mark-season-watched') {
+        markSeasonWatched(el.dataset.id, Number(el.dataset.season));
+      } else if (act === 'detail-sync') {
+        if (state.user) {
+          showToast('Syncing with Supabase…');
+          const res = await adapter.syncNow(state.catalog, state.palette, state.theme, state.customCollections);
+          if (Array.isArray(res?.remoteItems)) mergeRemoteCatalog(res.remoteItems);
+          if (Array.isArray(res?.remoteCollections)) mergeRemoteCollections(res.remoteCollections);
+          state.syncStatus = adapter.getSyncStatus();
+          showToast(res.ok ? 'Cloud sync complete' : (res.error || 'Sync warning'));
+          render();
+        } else if (state.detailItem) {
+          await openDetailSheet(state.detailItem);
+          showToast('Metadata synced');
+        }
+      } else if (act === 'set-palette') {
+        state.palette = el.dataset.val;
+        applyTheme(true);
+        render();
+      } else if (act === 'set-theme') {
+        state.theme = el.dataset.val;
+        applyTheme(true);
+        render();
+      } else if (act === 'sign-in') {
+        const email = document.getElementById('authEmailInput')?.value.trim();
+        const pass = document.getElementById('authPassInput')?.value;
+        if (!email || !pass) {
+          state.authError = 'Enter both email and password.';
+          render();
+          return;
+        }
+        state.authLoading = true;
+        state.authError = '';
+        state.authMessage = '';
+        render();
+        try {
+          const user = await adapter.signIn(email, pass);
+          state.user = user;
+          await hydrateFromSupabase();
+          showToast(`Signed in as ${user.email}`);
+        } catch (err) {
+          state.authError = err?.message || 'Sign in failed.';
+        } finally {
+          state.authLoading = false;
+          render();
+        }
+      } else if (act === 'sign-up') {
+        const email = document.getElementById('authEmailInput')?.value.trim();
+        const pass = document.getElementById('authPassInput')?.value;
+        if (!email || !pass || pass.length < 6) {
+          state.authError = 'Enter a valid email and a password of at least 6 characters.';
+          render();
+          return;
+        }
+        state.authLoading = true;
+        state.authError = '';
+        state.authMessage = '';
+        render();
+        try {
+          const res = await adapter.signUp(email, pass);
+          if (res?.session?.user) {
+            state.user = res.session.user;
+            await hydrateFromSupabase();
+            showToast('Account created & signed in');
+          } else {
+            state.authMessage = 'Account created! Check your email inbox to verify before signing in.';
+          }
+        } catch (err) {
+          state.authError = err?.message || 'Sign up failed.';
+        } finally {
+          state.authLoading = false;
+          render();
+        }
+      } else if (act === 'sign-out') {
+        try {
+          await adapter.signOut();
+          state.user = null;
+          state.catalog = adapter.getGuestCatalog ? adapter.getGuestCatalog() : [];
+          state.customCollections = adapter.getGuestCollections ? adapter.getGuestCollections() : structuredClone(DEFAULT_CUSTOM_COLLECTIONS);
+          state.activeCollectionId = null;
+          state.detailItem = null;
+          state.collectionPickerItem = null;
+          state.authMessage = '';
+          state.authError = '';
+          state.syncStatus = adapter.getSyncStatus();
+          showToast('Signed out');
+        } catch (err) {
+          showToast(err?.message || 'Sign out error');
+        }
+        render();
+      } else if (act === 'sync-now') {
+        showToast('Syncing with Supabase…');
+        const res = await adapter.syncNow(state.catalog, state.palette, state.theme, state.customCollections);
+        if (Array.isArray(res?.remoteItems)) {
+          mergeRemoteCatalog(res.remoteItems);
+        }
+        if (Array.isArray(res?.remoteCollections)) {
+          mergeRemoteCollections(res.remoteCollections);
+        }
+        state.syncStatus = adapter.getSyncStatus();
+        showToast(res.ok ? 'Cloud sync complete' : (res.error || 'Sync warning'));
+        render();
+      } else if (act === 'export-json') {
+        downloadFile('loopa-watchlist.json', exportToJson(state.catalog), 'application/json');
+        showToast('Exported Loopa JSON');
+      } else if (act === 'export-csv') {
+        downloadFile('loopa-watchlist.csv', exportToCsv(state.catalog), 'text/csv');
+        showToast('Exported RFC 4180 CSV');
+      }
+    };
+  });
+}
+
+function bindAllEvents() {
+  bindActionEvents(document);
+
+  const colGenreSelect = document.getElementById('colGenreSelect');
+  if (colGenreSelect) {
+    colGenreSelect.onchange = (e) => {
+      state.collectionGenreFilter = e.target.value;
+      render();
+    };
+  }
+
+  const colSortSelect = document.getElementById('colSortSelect');
+  if (colSortSelect) {
+    colSortSelect.onchange = (e) => {
+      state.collectionSort = e.target.value;
+      render();
+    };
+  }
+
+  const newColNameInput = document.getElementById('newColNameInput');
+  if (newColNameInput) {
+    newColNameInput.oninput = (e) => { state.newColName = e.target.value; };
+    newColNameInput.onkeydown = (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        document.querySelector('[data-action="create-col"]')?.click();
+      }
+    };
+  }
+
+  const detailNewColInput = document.getElementById('detailNewColInput');
+  if (detailNewColInput) {
+    detailNewColInput.oninput = (e) => { state.detailNewColName = e.target.value; };
+  }
+
+  const pickerNewColInput = document.getElementById('pickerNewColInput');
+  if (pickerNewColInput) {
+    pickerNewColInput.oninput = (e) => { state.pickerNewColName = e.target.value; };
+    pickerNewColInput.onkeydown = (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        document.querySelector('[data-action="picker-create-col"]')?.click();
+      }
+    };
+  }
+
+  const detailRatingSlider = document.getElementById('detailRatingSlider');
+  if (detailRatingSlider) {
+    detailRatingSlider.oninput = (e) => {
+      const val = Number(e.target.value);
+      const pct = Math.round(((val - 1) / 9) * 100);
+      e.target.style.setProperty('--slider-pct', `${pct}%`);
+      const lbl = document.getElementById('detailRatingValueLabel');
+      if (lbl) lbl.textContent = `★ ${val} / 10`;
+    };
+    detailRatingSlider.onchange = (e) => {
+      if (!state.detailItem) return;
+      const val = Number(e.target.value);
+      const item = ensureInCatalog(state.detailItem, 'plan_to_watch');
+      item.userRating = val;
+      item.updatedAt = Date.now();
+      state.detailItem = item;
+      adapter.saveCatalog(state.catalog, item);
+      showToast(`Rated ${val}/10`);
+      render();
+    };
+  }
+
+  const detailDiaryDate = document.getElementById('detailDiaryDate');
+  if (detailDiaryDate) {
+    detailDiaryDate.onchange = (e) => {
+      if (!state.detailItem) return;
+      const item = ensureInCatalog(state.detailItem, 'plan_to_watch');
+      item.diaryDate = e.target.value || '';
+      item.updatedAt = Date.now();
+      state.detailItem = item;
+      adapter.saveCatalog(state.catalog, item);
+      showToast(item.diaryDate ? 'Watched date logged' : 'Watched date cleared');
+      render();
+    };
+  }
+
+  const quickAddTitleInput = document.getElementById('quickAddTitleInput');
+  if (quickAddTitleInput) {
+    quickAddTitleInput.oninput = (e) => {
+      state.quickAddTitle = e.target.value;
+      state.quickAddError = '';
+      clearTimeout(_quickAddDebounce);
+      _quickAddDebounce = setTimeout(() => {
+        lookupQuickAddDbMatches(state.quickAddTitle);
+      }, 240);
+    };
+    quickAddTitleInput.onkeydown = (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        submitQuickAdd();
+      }
+    };
+  }
+
+  const quickAddYearInput = document.getElementById('quickAddYearInput');
+  if (quickAddYearInput) {
+    quickAddYearInput.oninput = (e) => { state.quickAddYear = e.target.value; };
+  }
+
+  const quickAddSeasonsInput = document.getElementById('quickAddSeasonsInput');
+  if (quickAddSeasonsInput) {
+    quickAddSeasonsInput.oninput = (e) => {
+      state.quickAddSeasons = e.target.value;
+      updateQuickAddEpPreview();
+    };
+  }
+
+  const quickAddEpsPerSeasonInput = document.getElementById('quickAddEpsPerSeasonInput');
+  if (quickAddEpsPerSeasonInput) {
+    quickAddEpsPerSeasonInput.oninput = (e) => {
+      state.quickAddEpisodesPerSeason = e.target.value;
+      updateQuickAddEpPreview();
+    };
+  }
+
+  const quickAddCollectionSelect = document.getElementById('quickAddCollectionSelect');
+  if (quickAddCollectionSelect) {
+    quickAddCollectionSelect.onchange = (e) => {
+      state.quickAddCollectionId = e.target.value;
+    };
+  }
+
+  const searchInput = document.getElementById('searchInput');
+  if (searchInput) {
+    searchInput.oninput = (e) => {
+      state.searchQuery = e.target.value;
+      const trimmed = state.searchQuery.trim();
+      const clr = document.getElementById('searchClearBtn');
+      if (clr) clr.style.display = state.searchQuery ? 'grid' : 'none';
+      const promptsEl = document.getElementById('vibePromptsContainer') || document.getElementById('vibePromptsStrip');
+      if (promptsEl) promptsEl.style.display = trimmed ? 'none' : 'flex';
+      clearTimeout(_searchDebounce);
+      if (!trimmed) {
+        state.searchResults = [];
+        state.searchExecutedQuery = '';
+        state.searchLoading = false;
+        updateSearchRegionIfActive();
+        return;
+      }
+      if (state.searchMode === 'fast') {
+        _searchDebounce = setTimeout(() => executeLiveSearch(), 280);
+      }
+    };
+    searchInput.onkeydown = (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        clearTimeout(_searchDebounce);
+        executeLiveSearch();
+      }
+    };
+  }
+
+  const importInput = document.getElementById('importInput');
+  if (importInput) {
+    importInput.onchange = async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const { items, format } = parseImportPayload(text);
+        const merged = [];
+        items.forEach((imp) => {
+          const item = ensureInCatalog(imp, imp.watchStatus || 'plan_to_watch');
+          merged.push(item);
+        });
+        adapter.saveCatalogLocalOnly(state.catalog);
+        merged.forEach((it) => adapter.upsertMediaItem(it));
+        showToast(`Imported ${items.length} titles (${format})`);
+        render();
+      } catch (err) {
+        showToast(`Import failed: ${err.message}`);
+      }
+    };
+  }
+}
+
+function getPendingMutationSets() {
+  const pendingQueue = root.OfflineSync?.getQueue ? root.OfflineSync.getQueue() : [];
+  const pendingUpsertMediaKeys = new Set();
+  const pendingRemoveMediaKeys = new Set();
+  const pendingUpsertCollectionIds = new Set();
+  const pendingDeleteCollectionIds = new Set();
+
+  pendingQueue.forEach((op) => {
+    if (op?.type === 'ADD' && op.data) {
+      pendingUpsertMediaKeys.add(`${String(op.data.media_type || 'movie').toLowerCase()}_${Number(op.data.id)}`);
+    } else if (op?.type === 'UPDATE' && op.keys) {
+      pendingUpsertMediaKeys.add(`${String(op.keys.media_type || 'movie').toLowerCase()}_${Number(op.keys.id)}`);
+    } else if (op?.type === 'REMOVE' && op.keys) {
+      pendingRemoveMediaKeys.add(`${String(op.keys.media_type || 'movie').toLowerCase()}_${Number(op.keys.id)}`);
+    } else if (op?.type === 'COLLECTION_UPSERT' && op.data?.id != null) {
+      pendingUpsertCollectionIds.add(String(op.data.id));
+    } else if (op?.type === 'COLLECTION_DELETE' && op.keys?.id != null) {
+      pendingDeleteCollectionIds.add(String(op.keys.id));
+    }
+  });
+
+  return {
+    pendingUpsertMediaKeys,
+    pendingRemoveMediaKeys,
+    pendingUpsertCollectionIds,
+    pendingDeleteCollectionIds,
+  };
+}
+
+function mergeMediaItemPreservingHydration(existing, remoteItem, { preserveDiaryFromLocal = false } = {}) {
+  if (!existing) return remoteItem;
+  const existingSeasons = existing.seasons || [];
+  const remoteSeasons = remoteItem.seasons || [];
+  let mergedSeasons = remoteSeasons;
+
+  if (existingSeasons.length > 0 && existingSeasons.some((s) => s._hydrated)) {
+    const remoteWatchedMap = new Map();
+    remoteSeasons.forEach((s) => {
+      (s.episodes || []).forEach((ep) => {
+        remoteWatchedMap.set(`${s.seasonNumber}:${ep.number}`, Boolean(ep.watched));
+      });
+    });
+    mergedSeasons = existingSeasons.map((s) => ({
+      ...s,
+      episodes: (s.episodes || []).map((ep) => ({
+        ...ep,
+        watched: remoteWatchedMap.has(`${s.seasonNumber}:${ep.number}`)
+          ? remoteWatchedMap.get(`${s.seasonNumber}:${ep.number}`)
+          : Boolean(ep.watched),
+      })),
+    }));
+  }
+
+  return {
+    ...existing,
+    ...remoteItem,
+    seasons: mergedSeasons,
+    diaryDate: remoteItem.diaryDate || (preserveDiaryFromLocal ? existing.diaryDate : '') || '',
+  };
+}
+
+function mergeRemoteCatalog(remoteItems) {
+  if (!Array.isArray(remoteItems)) return;
+  const { pendingUpsertMediaKeys, pendingRemoveMediaKeys } = getPendingMutationSets();
+  const localById = new Map(state.catalog.map((i) => [i.id, i]));
+  const localByKey = new Map(
+    state.catalog.map((i) => [`${String(i.mediaType || 'movie').toLowerCase()}_${Number(i.numericId || 0)}`, i])
+  );
+
+  const next = [];
+  const seenKeys = new Set();
+
+  remoteItems.forEach((rem) => {
+    const mediaKey = `${String(rem.mediaType || 'movie').toLowerCase()}_${Number(rem.numericId || 0)}`;
+    if (pendingRemoveMediaKeys.has(mediaKey)) return;
+
+    const loc = localById.get(rem.id) || localByKey.get(mediaKey);
+    if (loc && pendingUpsertMediaKeys.has(mediaKey) && (loc.updatedAt || 0) > (rem.updatedAt || 0)) {
+      next.push(loc);
+    } else {
+      next.push(mergeMediaItemPreservingHydration(loc, rem, { preserveDiaryFromLocal: pendingUpsertMediaKeys.has(mediaKey) }));
+    }
+    seenKeys.add(rem.id);
+    seenKeys.add(mediaKey);
+  });
+
+  // Prune any local/SEED_CATALOG items not in Supabase unless queued as a pending local mutation
+  state.catalog.forEach((loc) => {
+    const mediaKey = `${String(loc.mediaType || 'movie').toLowerCase()}_${Number(loc.numericId || 0)}`;
+    if (!seenKeys.has(loc.id) && !seenKeys.has(mediaKey) && pendingUpsertMediaKeys.has(mediaKey)) {
+      next.push(loc);
+    }
+  });
+
+  state.catalog = next;
+  if (state.detailItem) {
+    const updatedDetail = findCatalogMatch(state.detailItem);
+    if (updatedDetail) {
+      state.detailItem = updatedDetail;
+    } else {
+      state.detailItem.watchStatus = 'none';
+    }
+  }
+  adapter.saveCatalogLocalOnly(state.catalog);
+}
+
+function mergeRemoteCollections(remoteCollections) {
+  if (!Array.isArray(remoteCollections)) return;
+  const { pendingUpsertCollectionIds, pendingDeleteCollectionIds } = getPendingMutationSets();
+  const localById = new Map(state.customCollections.map((c) => [String(c.id), c]));
+
+  const next = [];
+  const seenIds = new Set();
+
+  remoteCollections.forEach((rc) => {
+    const colId = String(rc.id);
+    if (pendingDeleteCollectionIds.has(colId)) return;
+    const lc = localById.get(colId);
+    if (lc && pendingUpsertCollectionIds.has(colId) && (lc.updatedAtMillis || 0) > (rc.updatedAtMillis || 0)) {
+      next.push(lc);
+    } else {
+      next.push(rc);
+    }
+    seenIds.add(colId);
+  });
+
+  // Prune guest/deleted collections not in public.collections unless pending upload
+  state.customCollections.forEach((lc) => {
+    const colId = String(lc.id);
+    if (!seenIds.has(colId) && pendingUpsertCollectionIds.has(colId)) {
+      next.push(lc);
+    }
+  });
+
+  state.customCollections = next;
+  if (state.activeCollectionId && !String(state.activeCollectionId).startsWith('smart_')) {
+    const stillExists = state.customCollections.some((c) => c.id === state.activeCollectionId);
+    if (!stillExists) state.activeCollectionId = null;
+  }
+  if (typeof adapter.saveCustomCollectionsLocalOnly === 'function') {
+    adapter.saveCustomCollectionsLocalOnly(state.customCollections, state.user?.id || null);
+  }
+}
+
+function applyRealtimeEpisodeChange(eventType, epRow) {
+  if (!epRow || epRow.media_id == null) return;
+  const mType = String(epRow.media_type || 'tv').toLowerCase();
+  const numId = Number(epRow.media_id);
+  const sNum = Number(epRow.season_number) || 1;
+  const epNum = Number(epRow.episode_number) || 1;
+  const isWatched = eventType !== 'DELETE';
+  const stableKey = `${mType}_${numId}`;
+
+  const targets = [];
+  const catItem = state.catalog.find(
+    (m) => (Number(m.numericId) === numId && m.mediaType === mType) || m.id === stableKey
+  );
+  if (catItem) targets.push(catItem);
+  if (
+    state.detailItem &&
+    state.detailItem !== catItem &&
+    ((Number(state.detailItem.numericId) === numId && state.detailItem.mediaType === mType) || state.detailItem.id === stableKey)
+  ) {
+    targets.push(state.detailItem);
+  }
+  if (targets.length === 0) return;
+
+  targets.forEach((item) => {
+    if (!Array.isArray(item.seasons)) item.seasons = [];
+    let season = item.seasons.find((s) => Number(s.seasonNumber) === sNum);
+    if (!season) {
+      season = { seasonNumber: sNum, episodes: [] };
+      item.seasons.push(season);
+      item.seasons.sort((a, b) => a.seasonNumber - b.seasonNumber);
+    }
+    if (!Array.isArray(season.episodes)) season.episodes = [];
+    let ep = season.episodes.find((e) => Number(e.number) === epNum);
+    if (!ep) {
+      ep = {
+        number: epNum,
+        title: `Episode ${epNum}`,
+        runtime: item.runtimeMinutes || (mType === 'anime' ? 24 : 45),
+        synopsis: `Season ${sNum} · Episode ${epNum}`,
+        watched: isWatched,
+      };
+      season.episodes.push(ep);
+      season.episodes.sort((a, b) => a.number - b.number);
+    } else {
+      ep.watched = isWatched;
+    }
+
+    if (totalEps(item) > 0 && watchedEps(item) >= totalEps(item)) {
+      item.watchStatus = 'completed';
+      if (!item.diaryDate) item.diaryDate = todayIsoDate();
+    } else if (!isWatched && item.watchStatus === 'completed') {
+      item.watchStatus = watchedEps(item) > 0 ? 'watching' : 'plan_to_watch';
+    } else if (isWatched && (item.watchStatus === 'none' || item.watchStatus === 'plan_to_watch')) {
+      item.watchStatus = 'watching';
+    }
+    item.updatedAt = epRow.updated_at ? new Date(epRow.updated_at).getTime() : Date.now();
+  });
+
+  adapter.saveCatalogLocalOnly(state.catalog);
+  render();
+}
+
+async function hydrateFromSupabase() {
+  try {
+    if (root.OfflineSync) {
+      await root.OfflineSync.attemptSync();
+    }
+    const [remoteItems, remoteCollections, meta] = await Promise.all([
+      adapter.fetchRemoteCatalog(),
+      typeof adapter.fetchRemoteCollections === 'function' ? adapter.fetchRemoteCollections() : Promise.resolve(null),
+      adapter.fetchUserMetadata(),
+    ]);
+    if (Array.isArray(remoteItems)) {
+      mergeRemoteCatalog(remoteItems);
+    }
+    if (Array.isArray(remoteCollections)) {
+      mergeRemoteCollections(remoteCollections);
+    }
+    if (meta) {
+      if (meta.color_world) state.palette = normalizePaletteId(meta.color_world);
+      if (meta.theme_mode === 'light' || meta.theme_mode === 'dark') state.theme = meta.theme_mode;
+      applyTheme(false);
+    }
+    await adapter.initRealtime?.({
+      onMediaUpsert: (remoteItem) => {
+        if (!remoteItem) return;
+        const idx = state.catalog.findIndex(
+          (m) => m.id === remoteItem.id || (m.numericId === remoteItem.numericId && m.mediaType === remoteItem.mediaType)
+        );
+        if (idx >= 0) {
+          if ((remoteItem.updatedAt || 0) >= (state.catalog[idx].updatedAt || 0)) {
+            state.catalog[idx] = mergeMediaItemPreservingHydration(state.catalog[idx], remoteItem, { preserveDiaryFromLocal: true });
+          }
+        } else {
+          state.catalog.unshift(remoteItem);
+        }
+        if (
+          state.detailItem &&
+          (state.detailItem.id === remoteItem.id ||
+            (state.detailItem.numericId === remoteItem.numericId && state.detailItem.mediaType === remoteItem.mediaType))
+        ) {
+          state.detailItem = mergeMediaItemPreservingHydration(state.detailItem, remoteItem, { preserveDiaryFromLocal: true });
+        }
+        adapter.saveCatalogLocalOnly(state.catalog);
+        render();
+      },
+      onMediaDelete: (oldId, mediaType) => {
+        const numOldId = Number(oldId);
+        const mType = mediaType ? String(mediaType).toLowerCase() : null;
+        state.catalog = state.catalog.filter((m) => {
+          if (mType) {
+            return !(Number(m.numericId) === numOldId && m.mediaType === mType) && m.id !== `${mType}_${numOldId}`;
+          }
+          return Number(m.numericId) !== numOldId;
+        });
+        if (
+          state.detailItem &&
+          (mType
+            ? ((Number(state.detailItem.numericId) === numOldId && state.detailItem.mediaType === mType) || state.detailItem.id === `${mType}_${numOldId}`)
+            : Number(state.detailItem.numericId) === numOldId)
+        ) {
+          state.detailItem.watchStatus = 'none';
+        }
+        adapter.saveCatalogLocalOnly(state.catalog);
+        render();
+      },
+      onEpisodeChange: (eventType, epRow) => {
+        applyRealtimeEpisodeChange(eventType, epRow);
+      },
+      onCollectionUpsert: (remoteCol) => {
+        if (!remoteCol) return;
+        const idx = state.customCollections.findIndex((c) => String(c.id) === String(remoteCol.id));
+        if (idx >= 0) {
+          if ((remoteCol.updatedAtMillis || 0) >= (state.customCollections[idx].updatedAtMillis || 0)) {
+            state.customCollections[idx] = remoteCol;
+          }
+        } else {
+          state.customCollections.push(remoteCol);
+        }
+        if (typeof adapter.saveCustomCollectionsLocalOnly === 'function') {
+          adapter.saveCustomCollectionsLocalOnly(state.customCollections, state.user?.id || null);
+        }
+        render();
+      },
+      onCollectionDelete: (colId) => {
+        if (!colId) return;
+        state.customCollections = state.customCollections.filter((c) => String(c.id) !== String(colId));
+        if (state.activeCollectionId === String(colId)) {
+          state.activeCollectionId = null;
+        }
+        if (typeof adapter.saveCustomCollectionsLocalOnly === 'function') {
+          adapter.saveCustomCollectionsLocalOnly(state.customCollections, state.user?.id || null);
+        }
+        render();
+      },
+    });
+  } catch {}
+}
+
+export async function boot() {
+  await loadLocale('en');
+  const explicitRtl = storage.getItem('loopa_rtl_explicit_v1') === 'true';
+  const savedDir = storage.getItem('loopa_dir_v1');
+  setDirection(explicitRtl && savedDir === 'rtl');
+
+  if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+    const isLocalhost = typeof location !== 'undefined' &&
+      (location.hostname === 'localhost' || location.hostname === '127.0.0.1');
+    if (isLocalhost) {
+      navigator.serviceWorker.getRegistrations()
+        .then((regs) => regs.forEach((r) => r.unregister()))
+        .catch(() => {});
+      if (typeof caches !== 'undefined') {
+        caches.keys()
+          .then((keys) => keys.forEach((k) => caches.delete(k)))
+          .catch(() => {});
+      }
+    } else {
+      navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(() => {});
+    }
+  }
+
+  if (typeof document !== 'undefined') {
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        if (state.collectionPickerItem) {
+          state.collectionPickerItem = null;
+          render();
+        } else if (state.detailItem) {
+          state.detailItem = null;
+          render();
+        } else if (state.quickAddType) {
+          state.quickAddType = null;
+          render();
+        } else if (state.fabOpen) {
+          state.fabOpen = false;
+          render();
+        }
+      }
+    });
+  }
+
+  if (typeof window !== 'undefined') {
+    window.addEventListener('online', () => {
+      if (state.user) {
+        hydrateFromSupabase().then(() => render()).catch(() => {});
+      }
+    });
+    const mq = window.matchMedia?.('(prefers-color-scheme: dark)');
+    if (mq?.addEventListener) {
+      mq.addEventListener('change', () => {
+        if (state.theme === 'system') render();
+      });
+    }
+  }
+
+  if (root.OfflineSync?.onStatusChange) {
+    root.OfflineSync.onStatusChange((st) => {
+      state.syncStatus = st;
+      if (state.tab === 'settings' || state.tab === 'home') render();
+    });
+  }
+
+  if (typeof document !== 'undefined') {
+    render();
+  }
+
+  try {
+    const user = await adapter.getCurrentUser();
+    if (user) {
+      state.user = user;
+      await hydrateFromSupabase();
+      render();
+    } else {
+      if (state.catalog.length === 0) {
+        state.catalog = adapter.getGuestCatalog ? adapter.getGuestCatalog() : [];
+      }
+      if (state.customCollections.length === 0 && storage.getItem('loopa_custom_collections_v1') === null) {
+        state.customCollections = adapter.getGuestCollections ? adapter.getGuestCollections() : structuredClone(DEFAULT_CUSTOM_COLLECTIONS);
+      }
+      render();
+    }
+  } catch {}
+}
+
+if (typeof document !== 'undefined') {
+  boot();
+}

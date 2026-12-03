@@ -1,21 +1,21 @@
 <div align="center">
   <br>
-  <img src="website/assets/logo.svg" width="200" alt="Loopa Logo">
+  <img src="website/assets/logo.svg" width="220" alt="Loopa Logo">
 
   <blockquote>
     <p><b>Discover Your Next Obsession.</b></p>
-    <p><i>The Cinematic, Cross-Platform Media Tracker - Powered by AI.</i></p>
+    <p><i>The Material 3 Expressive, Cross-Platform Media Tracker — Powered by AI.</i></p>
   </blockquote>
 
   <img src="assets/demo.webp" alt="Loopa App Demo" width="760">
   <br><br>
 
-  [![Android](https://img.shields.io/badge/Platform-Android-E8A87C?style=for-the-badge&logo=android&logoColor=0F0E0C&labelColor=0F0E0C)](#)
-  [![Web](https://img.shields.io/badge/Platform-Web-E8A87C?style=for-the-badge&logo=html5&logoColor=0F0E0C&labelColor=0F0E0C)](#)
-  [![Supabase](https://img.shields.io/badge/Backend-Supabase-E8A87C?style=for-the-badge&logo=supabase&logoColor=0F0E0C&labelColor=0F0E0C)](#)
-  [![Gemini AI](https://img.shields.io/badge/AI-Gemini-E8A87C?style=for-the-badge&logo=google&logoColor=0F0E0C&labelColor=0F0E0C)](#)
-  [![Kotlin](https://img.shields.io/badge/Android-Kotlin-E8A87C?style=for-the-badge&logo=kotlin&logoColor=0F0E0C&labelColor=0F0E0C)](#)
-  [![Cloudflare](https://img.shields.io/badge/Edge-Cloudflare-E8A87C?style=for-the-badge&logo=cloudflare&logoColor=0F0E0C&labelColor=0F0E0C)](#)
+  [![Android](https://img.shields.io/badge/Platform-Android-CA94FF?style=for-the-badge&logo=android&logoColor=150821&labelColor=260738)](#)
+  [![Web](https://img.shields.io/badge/Platform-Web_PWA-CA94FF?style=for-the-badge&logo=html5&logoColor=150821&labelColor=260738)](#)
+  [![Supabase](https://img.shields.io/badge/Backend-Supabase-CA94FF?style=for-the-badge&logo=supabase&logoColor=150821&labelColor=260738)](#)
+  [![Gemini AI](https://img.shields.io/badge/AI-Gemini-CA94FF?style=for-the-badge&logo=google&logoColor=150821&labelColor=260738)](#)
+  [![Kotlin](https://img.shields.io/badge/Android-Kotlin-CA94FF?style=for-the-badge&logo=kotlin&logoColor=150821&labelColor=260738)](#)
+  [![Cloudflare](https://img.shields.io/badge/Edge-Cloudflare-CA94FF?style=for-the-badge&logo=cloudflare&logoColor=150821&labelColor=260738)](#)
 
   <br>
 
@@ -45,13 +45,13 @@
 
 ## <img src="assets/icons/film.svg" width="22" align="center" alt=""> What is Loopa?
 
-**Loopa** is a premium, cross-platform media tracking application built for people who take their watchlists seriously. It gives you a unified command center to seamlessly log **movies**, **TV shows**, and **anime** — and then harnesses the intelligence of **Google Gemini** to tell you exactly what to watch next.
+**Loopa** is a pure, hyper-focused cross-platform media tracking application built for people who take their watchlists seriously (zero streaming or playback chrome). It gives you a unified command center to log **movies**, **TV series**, and **anime** — and harnesses **Google Gemini** to discover what to watch next.
 
-The experience is designed to feel like the opening credits of an action thriller. Loopa abandons visual clutter and generic Material components entirely, in favor of a **cinematic, dark-first, minimalistic design language**. A deep charcoal canvas, high-voltage amber accents, stark angularity, and crisp hard-shadow elevation deliver a user experience that feels unmistakably premium.
+With **v3.5**, Loopa has been completely redesigned in **Material 3 Expressive**: **5 curated Color Worlds** (Electric Lavender flagship, Cobalt Coral, Acid Studio, Solar Cinema, Cyan Surge) with both **Light Editorial** and **Dark Cinematic** modes, Android 12+ Monet Dynamic Color, a **5-Voice Expressive Typography Scale**, tactile spring-physics motion, **12-Wave Episode Pulse** widgets, **Stepped Pixel-Arch** AI Vibe Picks, and a **Stacked Cardfolio Collection Deck**.
 
 Under the hood, Loopa is architected for resilience. A battle-tested **Offline-First, Last-Write-Wins (LWW) synchronization protocol** ensures your data is always captured locally first and reconciled with the cloud gracefully — whether you're on a subway, a plane, or a remote cabin.
 
-> **Current Version: `v2.3`** — The Data Portability, AI Semantic Search & Clean Architecture release. Complete cross-platform sync, 1-click multi-format import/export, and natural language semantic discovery.
+> **Current Version: `v3.5`** — The Material 3 Expressive Redesign. Synchronized 1:1 token & pure-vector brand architecture across Native Android (`app/`) and Web PWA (`website/`), 5 dual-mode Color Worlds synced in real time via Supabase, and 1-click multi-format data portability.
 
 ---
 
@@ -64,9 +64,9 @@ Under the hood, Loopa is architected for resilience. A battle-tested **Offline-F
 | <img src="assets/icons/cloud-sync.svg" width="16" align="center" alt=""> &nbsp; **Realtime Cross-Device Sync** | Instant bi-directional synchronization via Supabase Realtime subscriptions. Log something on the web and watch it appear on your Android device in real time. |
 | <img src="assets/icons/wifi-off.svg" width="16" align="center" alt=""> &nbsp; **Offline-First Resilience** | A robust LWW conflict resolution engine. Data is persisted locally first (`Room DB v9` with indices / IndexedDB `IDBStore`), queued if offline, and flushed on reconnection. |
 | <img src="assets/icons/tv.svg" width="16" align="center" alt=""> &nbsp; **Unified Media Universe** | Track movies, multi-season TV shows with per-episode logging, and anime — all from a single, unified interface powered by **TMDB**, **AniList**, **Kitsu**, and **Jikan**. |
-| <img src="assets/icons/palette.svg" width="16" align="center" alt=""> &nbsp; **Cinematic Dark Mode UI** | A strictly dark-mode-only interface featuring custom design tokens, DM Sans typography, amber accents, and hard directional shadows. |
-| <img src="assets/icons/rocket.svg" width="16" align="center" alt=""> &nbsp; **Installable Web PWA** | Fully compliant Progressive Web App with Web App Manifest, Service Worker (`sw.js` cache-v8), offline fallback, and `IntersectionObserver` rendering. |
-| <img src="assets/icons/smartphone.svg" width="16" align="center" alt=""> &nbsp; **Modular Jetpack Compose UI** | Decoupled, production-grade Android UI architecture with dedicated modules (`PosterCards`, `SearchScreen`, `MyListsScreen`, `SettingsScreen`, `DataPortabilityManager`). |
+| <img src="assets/icons/palette.svg" width="16" align="center" alt=""> &nbsp; **Material 3 Expressive UI** | 5 dual-mode Color Worlds (Light Editorial & Dark Cinematic), Android 12+ Monet Dynamic Color, 5-Voice typography, and spring-physics motion. |
+| <img src="assets/icons/rocket.svg" width="16" align="center" alt=""> &nbsp; **Installable Web PWA** | Fully compliant Progressive Web App with SVG favicon, maskable/any PNG icons, Web App Manifest, and Service Worker (`sw.js` `loopa-m3e-cache-v11`). |
+| <img src="assets/icons/smartphone.svg" width="16" align="center" alt=""> &nbsp; **Modular Jetpack Compose UI** | Native Android M3 Expressive architecture (`DiscoverScreen`, `SearchScreen`, `MyListsScreen`, `MediaDetailScreen`, `SettingsScreen`, `ExpressiveComponents`) + adaptive & monochrome launcher vectors. |
 | <img src="assets/icons/lock.svg" width="16" align="center" alt=""> &nbsp; **Secure Multi-LLM Edge Proxy** | Hardened Cloudflare Worker routing requests to Gemini 2.5 Flash Lite, Groq (GPT OSS 120B), and OpenRouter with 24h edge caching. |
 
 ---
@@ -113,11 +113,11 @@ Loopa is a unified system bridging a Native Android application and a high-perfo
 
 ### <img src="assets/icons/smartphone.svg" width="18" align="center" alt=""> 1. Native Android Client
 
-Built entirely natively using modern Android architecture — no cross-platform compromise, no generic Material 3 defaults.
+Built natively using Jetpack Compose and Material 3 Expressive design tokens — featuring custom geometry primitives, spring motion, and Android 13+ Material You monochrome icon support.
 
 | Layer | Technology |
 | :--- | :--- |
-| **UI Framework** | Kotlin + Jetpack Compose (Modular `PosterCards`, `SearchScreen`, `MyListsScreen`, `SettingsScreen`) |
+| **UI Framework** | Kotlin + Jetpack Compose (`DiscoverScreen`, `MyListsScreen`, `SearchScreen`, `MediaDetailScreen`, `SettingsScreen`) |
 | **Architecture Pattern** | MVVM with `StateFlow` and Coroutines/Flow |
 | **Local Persistence** | Room Database (v9) with indices (`listName`, `mediaType`, `updatedAt`) + `PendingOpEntity` |
 | **Data Portability** | `DataPortabilityManager` (JSON, CSV, Letterboxd, IMDb, MAL XML, Trakt) |
@@ -131,10 +131,10 @@ A lightweight, zero-bundler web experience engineered for speed, offline resilie
 | Layer | Technology |
 | :--- | :--- |
 | **Core** | HTML5 + Vanilla JavaScript (No bundler, no framework overhead, < 200 KB total footprint) |
-| **Styling** | Tailwind CSS — **compiled statically at build time** to `output.css` |
-| **Storage Engine** | Asynchronous IndexedDB (`IDBStore`) with auto-migration from legacy `localStorage` |
-| **Data Portability** | `LoopaPortability` client engine (JSON, CSV, Letterboxd, IMDb, MAL XML, Trakt) |
-| **Offline Caching** | Service Worker (`sw.js` cache-v8) with offline navigation fallback |
+| **Styling** | Material 3 Expressive CSS Custom Properties (`css/m3-expressive-tokens.css` + `css/app.css`) |
+| **Storage Engine** | Asynchronous IndexedDB (`IDBStore` in `js/storage.js`) with auto-migration from legacy `localStorage` |
+| **Data Portability** | `js/portability.js` client engine (JSON, CSV, Letterboxd, IMDb, MAL XML, Trakt) |
+| **Offline Caching** | Service Worker (`sw.js` `loopa-m3e-cache-v11`) with offline fallback |
 | **Virtual Rendering** | `IntersectionObserver` API for progressive Watchlist DOM rendering |
 | **Sync Client** | Supabase JS SDK + Realtime single-row sync + Edge Fast/Semantic API |
 
@@ -237,47 +237,36 @@ Each recommendation is immediately actionable — pre-hydrated with real poster 
 
 ---
 
-## <img src="assets/icons/palette.svg" width="22" align="center" alt=""> Design System
+## <img src="assets/icons/palette.svg" width="22" align="center" alt=""> Material 3 Expressive Design System
 
-Loopa's visual identity is a **single source of truth**, shared pixel-perfectly across both the web (`Tailwind CSS` config) and Android (`Compose` theme).
+Loopa's visual identity is a **single source of truth** documented in [`docs/DESIGN.md`](docs/DESIGN.md) and shared 1:1 between Jetpack Compose (`app/src/main/java/com/loopa/ui/theme/`) and CSS Custom Properties (`website/css/m3-expressive-tokens.css`).
 
-> The design reads like the opening credits of an action thriller. The classic Hollywood contrast trick: **Amber accents on a deep charcoal base** — sharp, angular, and uncompromising.
+> Vibrant, tactile, editorial **Material 3 Expressive** — featuring pure-vector adaptive branding, 5 dual-mode Color Worlds, a 5-voice typographic hierarchy, and physics-based spring motion.
 
-### Color Tokens
+### 5 Expressive Color Worlds (Light & Dark)
 
-| Token | Hex | Usage |
+| World | Editorial Stage (Light / Dark) | Active Pill Accent | Signature Pop Accents |
+| :--- | :--- | :--- | :--- |
+| **1. Electric Lavender *(Flagship)*** | `#CA94FF` / `#260738` | `#3A006E` / `#CA94FF` | Acid-Lime `#EAFF96`, Candy Coral `#FF7878`, Electric Cyan `#00B2FF` |
+| **2. Cobalt Coral** | `#0E42E0` / `#091C5E` | `#FF6B63` | Electric Cyan `#00B2FF`, Lavender `#CA94FF` |
+| **3. Acid Studio** | `#EAFF96` / `#141A07` | `#121700` / `#EAFF96` | Periwinkle `#9FA8FF`, Ice Sky `#BDD2FF` |
+| **4. Solar Cinema** | `#FFA970` / `#3B1304` | `#4D1700` / `#FFB580` | Terracotta `#E05224`, Acid-Lime `#EAFF96` |
+| **5. Cyan Surge** | `#33C4FF` / `#06253D` | `#032A42` / `#33C4FF` | Midnight Indigo `#0B1433`, Periwinkle `#989BFF` |
+
+### 5-Voice Typography Scale
+
+| Voice | Typeface | Role |
 | :--- | :--- | :--- |
-| `loopBase` | `#0F0E0C` | Primary canvas / page background |
-| `loopSurface` | `#1A1915` | Cards, containers, modals |
-| `loopRaised` | `#242320` | Hover states, elevated elements, inputs |
-| `loopAmber` | `#E8A87C` | **Primary brand accent**, CTAs, active states |
-| `loopAmberStrong` | `#D4845A` | Pressed states, gradient terminus |
-| `loopAmberSubtle` | `#2A1F17` | Chip/tag backgrounds, amber containers |
-| `textPrimary` | `#F0EDE8` | Headlines, primary UI text |
-| `textSecondary` | `#A09990` | Labels, metadata, secondary text |
-| `textMuted` | `#5C574F` | Captions, placeholders, disabled text |
-| `loopSuccess` | `#7AB87A` | Watched / completed state |
-| `loopError` | `#C87070` | Error, delete, danger actions |
+| **Voice 1 — Editorial Display** | `Instrument Serif` (Reg / Italic) | Spotlight & detail hero wordmarks |
+| **Voice 2 — Wide Brand Display** | `Syne` (Bold `700` / ExtraBold `800`) | Finalized `Loopa` brand wordmark & section headers |
+| **Voice 3 — Morphing Numerals** | `Big Shoulders Display` (`200 ↔ 900`) | 2×2 Watch Rhythm stat tiles & celebration stickers |
+| **Voice 4 — Technical Monospace** | `JetBrains Mono` (`500` / `700`) | Metadata grids, episode codes, counts, sync chips |
+| **Voice 5 — Readable UI Body** | `Plus Jakarta Sans` (`400–700`) | Synopses, list rows, dialogs, navigation labels |
 
-### Typography
-
-**Font Family: `DM Sans`** — exclusively. `BebasNeue` has been fully deprecated.
-
-| Style | Size | Weight |
-| :--- | :--- | :--- |
-| Display Large | `48sp` | Bold (700) |
-| Headline Large | `26sp` | SemiBold (600) |
-| Title Large | `16sp` | SemiBold (600) |
-| Body Large | `16sp` | Normal (400) |
-| Label Medium | `11sp` | Medium (500) |
-
-### Elevation & Layout Principles
-
-- **Shadows**: Hard, directional, solid-color drop shadows — no soft feathered blurs.
-- **Borders**: Opacity-modulated hairlines on `textPrimary` (`7%` subtle → `20%` focus ring).
-- **Border Radii**: `14px` cards, `10px` inputs, `20px` dialogs, `999px` pills.
-- **Grid**: Masonry and poster-driven grid layouts. Tight vertical spacing for visual cohesion.
-- **Dark Mode**: The **only** supported mode. Light mode is intentionally excluded to preserve the cinematic aesthetic.
+### Brand & Iconography System
+- **Logo Mark**: Tactile `9.5px` capsule infinity ribbon with a seamless `9.5px` Candy Coral play triangle nested at the crossover, paired with true-vector **Syne Bold** outlines in `website/assets/logo.svg`.
+- **Android Adaptive & Monochrome**: Pure `<vector>` launcher drawables (`ic_launcher_foreground.xml`, `ic_launcher_background.xml`, `ic_launcher_monochrome.xml`) for Android 13+ Material You themed icons.
+- **PWA & Web**: `website/assets/favicon.svg`, `icon-192.png`, `icon-512.png`, and `icon-maskable-512.png`, plus live theme-adaptive SVG brand marks in both Android Compose (`LoopaBrandMark`) and Web (`renderLoopaBrandMark`).
 
 ---
 
@@ -286,27 +275,33 @@ Loopa's visual identity is a **single source of truth**, shared pixel-perfectly 
 ```text
 loopa/
 ├── app/                          # Android Native Project (Kotlin/Compose)
-│   └── src/main/java/com/loopa/
-│       ├── db/                   # Room entities, DAOs, Migrations
-│       │   ├── MediaItemEntity
-│       │   ├── PendingOpEntity   # Offline operations queue
-│       │   └── WatchedEpisodeEntity
-│       ├── model/                # Remote DTOs (RemoteMediaItem, RemoteWatchedEpisode)
-│       ├── network/              # API Services (TMDB, Jikan, Supabase setup)
-│       ├── repository/           # Offline-first repositories (sync orchestration)
-│       ├── ui/                   # Jetpack Compose Screens & Theme
-│       └── viewmodel/            # StateFlow management (MVVM)
+│   └── src/main/
+│       ├── res/                  # M3 Expressive fonts, adaptive/monochrome vectors & mipmaps
+│       └── java/com/loopa/
+│           ├── data/             # Portability, local preview & theme preferences
+│           ├── db/               # Room entities, DAOs, Migrations
+│           ├── model/            # Media, search & remote sync DTOs
+│           ├── network/          # TMDB, Jikan, AniList, Kitsu & AI proxy APIs
+│           ├── ui/               # Jetpack Compose Screens, ExpressiveComponents & Theme
+│           └── viewmodel/        # StateFlow management (MVVM)
 │
-├── website/                      # Web Frontend (HTML/JS/CSS)
-│   ├── index.html                # Main SPA interface
-│   ├── output.css                # Compiled Tailwind CSS (static build artifact)
+├── website/                      # Web App (PWA: HTML5 / Vanilla JS / M3E CSS)
+│   ├── index.html                # Main SPA entry + SVG favicon
+│   ├── manifest.json             # PWA manifest (any + maskable icons)
+│   ├── sw.js                     # Service Worker (loopa-m3e-cache-v11)
+│   ├── assets/                   # logo.svg, favicon.svg, icon-192/512/maskable-512.png
+│   ├── css/
+│   │   ├── m3-expressive-tokens.css  # 5 Color Worlds (Light & Dark) & 5-Voice tokens
+│   │   └── app.css               # Expressive layout, springs & component styles
 │   └── js/
 │       ├── api.js                # Edge Search & TMDB/AniList/Jikan API integrations
-│       ├── app.js                # App state, listeners, view switching
-│       ├── search-engine.js      # Client-side Trie fuzzy index & search engine
-│       ├── sw.js                 # Service Worker (stale-while-revalidate offline caching)
-│       ├── supabase.js           # Supabase DB operations & offline sync queue
-│       └── ui.js                 # DOM manipulation & component generation
+│       ├── app.js                # App state, UI rendering & adaptive brand mark
+│       ├── backend-adapter.js    # Unified Supabase / Local vault adapter
+│       ├── i18n.js               # Localization & RTL layout support
+│       ├── portability.js        # JSON, CSV, Letterboxd, IMDb, MAL XML & Trakt engine
+│       ├── search-engine.js      # Client-side fuzzy index & search engine
+│       ├── storage.js            # IndexedDB / localStorage persistence
+│       └── supabase.js           # Supabase DB operations & offline sync queue
 │
 ├── ai-proxy-worker/              # Cloudflare Worker (loopa-ai-proxy)
 │

@@ -1,148 +1,231 @@
 package com.loopa.ui.theme
 
+import androidx.compose.material3.Typography
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.material3.Typography
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.sp
 import com.loopa.app.R
 
 /**
- * Loopa Typography System v2.0
- *
- * Primary Font: DM Sans (warm, rounded, modern sans-serif)
- * Variable font files: dm_sans.ttf + dm_sans_italic.ttf (in res/font/)
+ * Unified Loopa Material 3 Expressive Typography System:
+ * 1. [InstrumentSerifFamily] — Editorial italic & regular display serif (Spotlight / Detail wordmarks & synopsis)
+ * 2. [SyneDisplayFamily] — Wide geometric bold display (Headers & section titles)
+ * 3. [BigShouldersBlackFamily] & [BigShouldersThinFamily] — Tall weight-morphing numerals (Metrics & stickers)
+ * 4. [JetBrainsMonoFamily] — Precision technical metadata labels, counts & timestamps
+ * 5. [PlusJakartaSansFamily] — Clean readable geometric UI & body copy
  */
 
-// ── DM Sans Font Family ────────────────────────────────────────────────────
-val DmSans = FontFamily(
-    Font(R.font.dm_sans,        FontWeight.Normal),
-    Font(R.font.dm_sans,        FontWeight.Medium),
-    Font(R.font.dm_sans,        FontWeight.SemiBold),
-    Font(R.font.dm_sans,        FontWeight.Bold),
-    Font(R.font.dm_sans,        FontWeight.ExtraBold),
-    Font(R.font.dm_sans_italic, FontWeight.Normal,   FontStyle.Italic),
-    Font(R.font.dm_sans_italic, FontWeight.SemiBold, FontStyle.Italic),
-    Font(R.font.dm_sans_italic, FontWeight.Bold,     FontStyle.Italic),
+val InstrumentSerifFamily = FontFamily(
+    Font(R.font.instrument_serif_regular, FontWeight.Normal, FontStyle.Normal),
+    Font(R.font.instrument_serif_regular, FontWeight.Medium, FontStyle.Normal),
+    Font(R.font.instrument_serif_regular, FontWeight.SemiBold, FontStyle.Normal),
+    Font(R.font.instrument_serif_regular, FontWeight.Bold, FontStyle.Normal),
+    Font(R.font.instrument_serif_regular, FontWeight.Black, FontStyle.Normal),
+    Font(R.font.instrument_serif_italic, FontWeight.Normal, FontStyle.Italic),
+    Font(R.font.instrument_serif_italic, FontWeight.Bold, FontStyle.Italic),
+    Font(R.font.instrument_serif_italic, FontWeight.Black, FontStyle.Italic),
 )
 
-// ── Loopa Typography Scale ─────────────────────────────────────────────────
-val Typography = Typography(
+val SyneDisplayFamily = FontFamily(
+    Font(R.font.syne_bold, FontWeight.Normal),
+    Font(R.font.syne_bold, FontWeight.Medium),
+    Font(R.font.syne_bold, FontWeight.SemiBold),
+    Font(R.font.syne_bold, FontWeight.Bold),
+    Font(R.font.syne_bold, FontWeight.ExtraBold),
+)
 
-    // Display — Large hero titles, onboarding screens
+val PlusJakartaSansFamily = FontFamily(
+    Font(R.font.plus_jakarta_sans_regular, FontWeight.Normal),
+    Font(R.font.plus_jakarta_sans_medium, FontWeight.Medium),
+    Font(R.font.plus_jakarta_sans_semibold, FontWeight.SemiBold),
+    Font(R.font.plus_jakarta_sans_bold, FontWeight.Bold),
+)
+
+val JetBrainsMonoFamily = FontFamily(
+    Font(R.font.jetbrains_mono_regular, FontWeight.Normal),
+    Font(R.font.jetbrains_mono_regular, FontWeight.Medium),
+    Font(R.font.jetbrains_mono_regular, FontWeight.Bold),
+)
+
+val BigShouldersThinFamily = FontFamily(
+    Font(R.font.big_shoulders_display, FontWeight.Thin),
+    Font(R.font.big_shoulders_display, FontWeight.ExtraLight),
+    Font(R.font.big_shoulders_display, FontWeight.Light),
+)
+
+val BigShouldersBlackFamily = FontFamily(
+    Font(R.font.big_shoulders_display, FontWeight.Bold),
+    Font(R.font.big_shoulders_display, FontWeight.ExtraBold),
+    Font(R.font.big_shoulders_display, FontWeight.Black),
+)
+
+// Compatibility aliases preserving existing token references across components and tests
+val PlayfairDisplayFamily: FontFamily = InstrumentSerifFamily
+val DmSansFamily: FontFamily = PlusJakartaSansFamily
+val SyneFamily: FontFamily = SyneDisplayFamily
+
+val LoopaTypography = Typography(
     displayLarge = TextStyle(
-        fontFamily = DmSans,
-        fontWeight = FontWeight.Bold,
-        fontSize = 48.sp,
-        lineHeight = 54.sp,
-        letterSpacing = (-1).sp
+        fontFamily = InstrumentSerifFamily,
+        fontWeight = FontWeight.Black,
+        fontStyle = FontStyle.Italic,
+        fontSize = 54.sp,
+        lineHeight = 52.sp,
+        letterSpacing = (-1.4).sp,
     ),
     displayMedium = TextStyle(
-        fontFamily = DmSans,
-        fontWeight = FontWeight.ExtraBold,  // Phase 1D: ExtraBold for hero titles
-        fontSize = 46.sp,
-        lineHeight = 50.sp,
-        letterSpacing = (-1.5).sp
+        fontFamily = SyneDisplayFamily,
+        fontWeight = FontWeight.Bold,
+        fontSize = 36.sp,
+        lineHeight = 38.sp,
+        letterSpacing = (-0.8).sp,
     ),
     displaySmall = TextStyle(
-        fontFamily = DmSans,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 30.sp,
-        lineHeight = 36.sp,
-        letterSpacing = (-0.25).sp
+        fontFamily = BigShouldersBlackFamily,
+        fontWeight = FontWeight.Black,
+        fontSize = 44.sp,
+        lineHeight = 44.sp,
+        letterSpacing = 0.2.sp,
     ),
-
-    // Headline — Screen titles, section headers
     headlineLarge = TextStyle(
-        fontFamily = DmSans,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 26.sp,
-        lineHeight = 34.sp,
-        letterSpacing = (-0.25).sp
+        fontFamily = InstrumentSerifFamily,
+        fontWeight = FontWeight.Black,
+        fontStyle = FontStyle.Italic,
+        fontSize = 34.sp,
+        lineHeight = 36.sp,
+        letterSpacing = (-0.6).sp,
     ),
     headlineMedium = TextStyle(
-        fontFamily = DmSans,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 22.sp,
-        lineHeight = 30.sp,
-        letterSpacing = 0.sp
+        fontFamily = SyneDisplayFamily,
+        fontWeight = FontWeight.Bold,
+        fontSize = 24.sp,
+        lineHeight = 28.sp,
+        letterSpacing = (-0.4).sp,
     ),
     headlineSmall = TextStyle(
-        fontFamily = DmSans,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 18.sp,
+        fontFamily = PlusJakartaSansFamily,
+        fontWeight = FontWeight.Bold,
+        fontSize = 21.sp,
         lineHeight = 26.sp,
-        letterSpacing = 0.sp
+        letterSpacing = (-0.2).sp,
     ),
-
-    // Title — Card headers, list item titles
     titleLarge = TextStyle(
-        fontFamily = DmSans,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 16.sp,
+        fontFamily = SyneDisplayFamily,
+        fontWeight = FontWeight.Bold,
+        fontSize = 20.sp,
         lineHeight = 24.sp,
-        letterSpacing = 0.sp
+        letterSpacing = (-0.2).sp,
     ),
     titleMedium = TextStyle(
-        fontFamily = DmSans,
+        fontFamily = PlusJakartaSansFamily,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 14.sp,
-        lineHeight = 20.sp,
-        letterSpacing = 0.sp
+        fontSize = 16.sp,
+        lineHeight = 22.sp,
+        letterSpacing = 0.sp,
     ),
     titleSmall = TextStyle(
-        fontFamily = DmSans,
-        fontWeight = FontWeight.Medium,
+        fontFamily = JetBrainsMonoFamily,
+        fontWeight = FontWeight.Bold,
         fontSize = 13.sp,
         lineHeight = 18.sp,
-        letterSpacing = 0.sp
+        letterSpacing = 0.2.sp,
     ),
-
-    // Body — Content text
     bodyLarge = TextStyle(
-        fontFamily = DmSans,
+        fontFamily = PlusJakartaSansFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 16.sp,
-        lineHeight = 26.sp,
-        letterSpacing = 0.sp
+        lineHeight = 24.sp,
+        letterSpacing = 0.1.sp,
     ),
     bodyMedium = TextStyle(
-        fontFamily = DmSans,
+        fontFamily = PlusJakartaSansFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 14.sp,
-        lineHeight = 22.sp,
-        letterSpacing = 0.sp
+        lineHeight = 20.sp,
+        letterSpacing = 0.15.sp,
     ),
     bodySmall = TextStyle(
-        fontFamily = DmSans,
+        fontFamily = JetBrainsMonoFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 12.sp,
-        lineHeight = 18.sp,
-        letterSpacing = 0.sp
+        lineHeight = 17.sp,
+        letterSpacing = 0.1.sp,
     ),
-
-    // Label — Chips, badges, metadata
     labelLarge = TextStyle(
-        fontFamily = DmSans,
-        fontWeight = FontWeight.Medium,
-        fontSize = 13.sp,
+        fontFamily = PlusJakartaSansFamily,
+        fontWeight = FontWeight.Bold,
+        fontSize = 14.sp,
         lineHeight = 18.sp,
-        letterSpacing = 0.sp
+        letterSpacing = 0.2.sp,
     ),
     labelMedium = TextStyle(
-        fontFamily = DmSans,
+        fontFamily = JetBrainsMonoFamily,
         fontWeight = FontWeight.Medium,
-        fontSize = 11.sp,
-        lineHeight = 16.sp,
-        letterSpacing = 0.2.sp
+        fontSize = 11.5.sp,
+        lineHeight = 15.sp,
+        letterSpacing = 0.4.sp,
     ),
     labelSmall = TextStyle(
-        fontFamily = DmSans,
-        fontWeight = FontWeight.Medium,
-        fontSize = 10.sp,
+        fontFamily = JetBrainsMonoFamily,
+        fontWeight = FontWeight.Normal,
+        fontSize = 10.5.sp,
         lineHeight = 14.sp,
-        letterSpacing = 0.4.sp
-    )
+        letterSpacing = 0.5.sp,
+    ),
 )
+
+object LoopaExpressiveText {
+    val TallNumeralBold = TextStyle(
+        fontFamily = BigShouldersBlackFamily,
+        fontWeight = FontWeight.Black,
+        fontSize = 54.sp,
+        lineHeight = 52.sp,
+        letterSpacing = 0.5.sp,
+        fontFeatureSettings = "tnum",
+    )
+
+    val TallNumeralThin = TextStyle(
+        fontFamily = BigShouldersThinFamily,
+        fontWeight = FontWeight.Thin,
+        fontSize = 54.sp,
+        lineHeight = 52.sp,
+        letterSpacing = 0.5.sp,
+        fontFeatureSettings = "tnum",
+    )
+
+    val MonoMetaLabel = TextStyle(
+        fontFamily = JetBrainsMonoFamily,
+        fontWeight = FontWeight.Normal,
+        fontSize = 11.sp,
+        lineHeight = 15.sp,
+        letterSpacing = 0.3.sp,
+    )
+
+    val MonoMetaValue = TextStyle(
+        fontFamily = JetBrainsMonoFamily,
+        fontWeight = FontWeight.Bold,
+        fontSize = 13.sp,
+        lineHeight = 18.sp,
+        letterSpacing = 0.sp,
+        fontFeatureSettings = "tnum",
+    )
+
+    val WideCobaltTitle = TextStyle(
+        fontFamily = SyneDisplayFamily,
+        fontWeight = FontWeight.Bold,
+        fontSize = 24.sp,
+        lineHeight = 25.sp,
+        letterSpacing = 1.4.sp,
+    )
+
+    val EditorialSynopsis = TextStyle(
+        fontFamily = InstrumentSerifFamily,
+        fontWeight = FontWeight.Normal,
+        fontSize = 18.sp,
+        lineHeight = 25.sp,
+        letterSpacing = 0.1.sp,
+    )
+}

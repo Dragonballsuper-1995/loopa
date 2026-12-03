@@ -1,0 +1,698 @@
+package com.loopa.ui.screens
+
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineBreak
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.loopa.app.R
+import com.loopa.model.MediaItem
+import com.loopa.model.MediaType
+import com.loopa.model.WatchStatus
+import com.loopa.ui.components.LoopaPosterImage
+import com.loopa.ui.components.PillInPillToggle
+import com.loopa.ui.components.mediaTypePluralLabel
+import com.loopa.ui.components.mediaTypeSingularLabel
+import com.loopa.ui.theme.LoopaExpressiveText
+import com.loopa.ui.theme.LoopaThemeTokens
+import com.loopa.ui.theme.loopaSharedBounds
+import com.loopa.ui.theme.segmentedItemShape
+import com.loopa.viewmodel.LoopaUiState
+import java.util.Locale
+
+private enum class ListSortOption(val labelRes: Int) {
+    RECENT(R.string.lists_sort_recent),
+    RATING(R.string.lists_sort_rating),
+    ALPHA(R.string.lists_sort_alpha),
+}
+
+@Composable
+fun MyListsScreen(
+    uiState: LoopaUiState,
+    selectedCollectionId: String?,
+    selectedTypeFilter: MediaType?,
+    onClearScopeFilter: () -> Unit,
+    onDeleteCollection: (String) -> Unit,
+    onStatusFilterSelected: (WatchStatus) -> Unit,
+    onSetGridView: (Boolean) -> Unit,
+    onMediaClick: (String) -> Unit,
+    onIncrementEpisode: (MediaItem) -> Unit,
+    onQuickLogClick: () -> Unit,
+    contentPadding: PaddingValues,
+    modifier: Modifier = Modifier,
+    showBackButton: Boolean = false,
+    onBack: () -> Unit = {},
+    selectedFavoritesOnly: Boolean = false,
+) {
+    val expressive = LoopaThemeTokens.expressive
+    val activeCollection = remember(selectedCollectionId, uiState.customCollections) {
+        selectedCollectionId?.let { id -> uiState.customCollections.firstOrNull { it.id == id } }
+    }
+
+    var showWatchedOnly by remember(selectedCollectionId, selectedTypeFilter, selectedFavoritesOnly) {
+        mutableStateOf(false)
+    }
+    var sortOption by remember { mutableStateOf(ListSortOption.RECENT) }
+    var useGrid by remember(selectedCollectionId, selectedTypeFilter, selectedFavoritesOnly, uiState.listsGridView) {
+        mutableStateOf(true)
+    }
+
+    val scopedCatalog = remember(uiState.catalog, activeCollection, selectedTypeFilter, selectedFavoritesOnly) {
+        uiState.catalog.filter { item ->
+            val inCollection = activeCollection == null || item.id in activeCollection.mediaIds
+            val matchesType = selectedTypeFilter == null || item.mediaType == selectedTypeFilter
+            val matchesFav = !selectedFavoritesOnly || item.watchStatus == WatchStatus.COMPLETED
+            inCollection && matchesType && matchesFav
+        }
+    }
+
+    val watchedCount = remember(scopedCatalog) {
+        scopedCatalog.count { it.watchStatus == WatchStatus.COMPLETED }
+    }
+
+    val filteredItems = remember(scopedCatalog, showWatchedOnly, sortOption) {
+        val base = if (showWatchedOnly) {
+            scopedCatalog.filter { it.watchStatus == WatchStatus.COMPLETED }
+        } else {
+            scopedCatalog
+        }
+        when (sortOption) {
+            ListSortOption.RECENT -> base.sortedByDescending { it.updatedAtMillis }
+            ListSortOption.RATING -> base.sortedByDescending { it.userRating?.toDouble() ?: it.communityScore }
+            ListSortOption.ALPHA -> base.sortedBy { it.title.lowercase() }
+        }
+    }
+
+    val headerTitle = when {
+        activeCollection != null -> "${activeCollection.emoji} ${activeCollection.name}"
+        selectedTypeFilter != null -> when (selectedTypeFilter) {
+            MediaType.MOVIE -> "🎬 ${stringResource(R.string.collection_movies_watchlist)}"
+            MediaType.TV -> "📺 ${stringResource(R.string.collection_tv_series_queue)}"
+            MediaType.ANIME -> "⛩️ ${stringResource(R.string.collection_anime_vault)}"
+        }
+        selectedFavoritesOnly -> "⭐ ${stringResource(R.string.collection_completed_favorites)}"
+        else -> stringResource(R.string.lists_header_title)
+    }
+
+    val containerSharedModifier = if (selectedCollectionId != null) {
+        Modifier.loopaSharedBounds("collection_$selectedCollectionId")
+    } else {
+        Modifier
+    }
+
+    BoxWithConstraints(
+        modifier = modifier
+            .then(containerSharedModifier)
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.surface),
+    ) {
+        val columnCount = if (maxWidth >= 600.dp) 3 else 2
+
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = 20.dp,
+                end = 20.dp,
+                top = 12.dp,
+                bottom = contentPadding.calculateBottomPadding() + 108.dp,
+            ),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            // ═══════════════════════════════════════════════════════════════════════
+            // 1. HEADER + BACK + COLLECTION SCOPE & GRID/LIST TOGGLE
+            // ═══════════════════════════════════════════════════════════════════════
+            item(key = "collection_detail_header") {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .statusBarsPadding(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            if (showBackButton) {
+                                Surface(
+                                    onClick = onBack,
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    contentColor = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .testTag("lists_back_button"),
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                            contentDescription = stringResource(R.string.cd_nav_back),
+                                        )
+                                    }
+                                }
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = headerTitle,
+                                    style = MaterialTheme.typography.displaySmall.copy(lineBreak = LineBreak.Heading),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = pluralStringResource(
+                                        R.plurals.titles_count,
+                                        filteredItems.size,
+                                        filteredItems.size,
+                                    ) + " · " + if (showWatchedOnly) {
+                                        stringResource(R.string.lists_filter_watched)
+                                    } else {
+                                        stringResource(R.string.lists_all_statuses)
+                                    },
+                                    style = LoopaExpressiveText.MonoMetaLabel.copy(fontFeatureSettings = "tnum"),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+
+                        PillInPillToggle(
+                            leftLabel = stringResource(R.string.lists_toggle_grid),
+                            rightLabel = stringResource(R.string.lists_toggle_list),
+                            leftSelected = useGrid,
+                            onSelectLeft = {
+                                useGrid = true
+                                onSetGridView(true)
+                            },
+                            onSelectRight = {
+                                useGrid = false
+                                onSetGridView(false)
+                            },
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                            activePillColor = expressive.activePillBg,
+                            activeContentColor = expressive.onActivePill,
+                            inactiveContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            leftTestTag = "lists_mode_grid",
+                            rightTestTag = "lists_mode_list",
+                        )
+                    }
+
+                    if (activeCollection != null || selectedTypeFilter != null || selectedFavoritesOnly) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Surface(
+                                onClick = onClearScopeFilter,
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.secondaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .testTag("lists_clear_scope_filter"),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Close,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.lists_clear_filter),
+                                        style = MaterialTheme.typography.labelLarge,
+                                    )
+                                }
+                            }
+
+                            if (activeCollection != null) {
+                                IconButton(
+                                    onClick = { onDeleteCollection(activeCollection.id) },
+                                    modifier = Modifier
+                                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                        .testTag("lists_delete_collection"),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.DeleteOutline,
+                                        contentDescription = stringResource(R.string.lists_delete_collection),
+                                        tint = MaterialTheme.colorScheme.error,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ═══════════════════════════════════════════════════════════════════════
+            // 2. SINGLE WATCHED FILTER CHIPS: ALL vs WATCHED ONLY
+            // ═══════════════════════════════════════════════════════════════════════
+            item(key = "status_filter_chips") {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = !showWatchedOnly,
+                        onClick = {
+                            showWatchedOnly = false
+                            onStatusFilterSelected(WatchStatus.NONE)
+                        },
+                        label = {
+                            Text(
+                                text = "${stringResource(R.string.lists_all_statuses)} (${scopedCatalog.size})",
+                                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                            )
+                        },
+                        leadingIcon = if (!showWatchedOnly) {
+                            {
+                                Icon(
+                                    imageVector = Icons.Default.Check,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            }
+                        } else null,
+                        shape = CircleShape,
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = expressive.activePillBg,
+                            selectedLabelColor = expressive.onActivePill,
+                            selectedLeadingIconColor = expressive.onActivePill,
+                        ),
+                        modifier = Modifier
+                            .defaultMinSize(minHeight = 48.dp)
+                            .testTag("list_tab_all"),
+                    )
+
+                    FilterChip(
+                        selected = showWatchedOnly,
+                        onClick = {
+                            showWatchedOnly = true
+                            onStatusFilterSelected(WatchStatus.COMPLETED)
+                        },
+                        label = {
+                            Text(
+                                text = "${stringResource(R.string.lists_filter_watched)} ($watchedCount)",
+                                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                            )
+                        },
+                        leadingIcon = if (showWatchedOnly) {
+                            {
+                                Icon(
+                                    imageVector = Icons.Default.Check,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            }
+                        } else null,
+                        shape = CircleShape,
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = expressive.activePillBg,
+                            selectedLabelColor = expressive.onActivePill,
+                            selectedLeadingIconColor = expressive.onActivePill,
+                        ),
+                        modifier = Modifier
+                            .defaultMinSize(minHeight = 48.dp)
+                            .testTag("list_tab_completed"),
+                    )
+                }
+            }
+
+            // ═══════════════════════════════════════════════════════════════════════
+            // 3. SORT CONTROLS + QUICK LOG CTA
+            // ═══════════════════════════════════════════════════════════════════════
+            item(key = "sort_controls") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    LazyRow(
+                        modifier = Modifier.weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        items(ListSortOption.entries, key = { it.name }) { option ->
+                            val selected = sortOption == option
+                            Surface(
+                                onClick = { sortOption = option },
+                                shape = CircleShape,
+                                color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                contentColor = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .testTag("lists_sort_${option.name.lowercase()}"),
+                            ) {
+                                Box(
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = stringResource(option.labelRes),
+                                        style = MaterialTheme.typography.labelMedium,
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.width(8.dp))
+
+                    Surface(
+                        onClick = onQuickLogClick,
+                        shape = CircleShape,
+                        color = expressive.coralFabBg,
+                        contentColor = expressive.onCoralFab,
+                        modifier = Modifier
+                            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                            .testTag("lists_quick_log_button"),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Add,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Text(
+                                text = stringResource(R.string.lists_quick_log_cta),
+                                style = MaterialTheme.typography.labelLarge,
+                            )
+                        }
+                    }
+                }
+            }
+
+            // ═══════════════════════════════════════════════════════════════════════
+            // 4. 2:3 POSTER GRID (2 OR 3 COLUMNS) / LIST VIEW
+            // ═══════════════════════════════════════════════════════════════════════
+            if (filteredItems.isEmpty()) {
+                item(key = "empty_watchlist") {
+                    EmptyExpressiveCard(
+                        title = stringResource(R.string.lists_empty_title),
+                        subtitle = stringResource(R.string.lists_empty_subtitle),
+                    )
+                }
+            } else if (useGrid) {
+                val rows = filteredItems.chunked(columnCount)
+                itemsIndexed(rows, key = { idx, row -> "grid_row_${idx}_" + row.joinToString("_") { it.id } }) { _, rowItems ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        rowItems.forEach { item ->
+                            CollectionPosterGridCard(
+                                item = item,
+                                duotonePosters = uiState.duotonePosters,
+                                onClick = { onMediaClick(item.id) },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .loopaSharedBounds("media_${item.id}"),
+                            )
+                        }
+                        repeat((columnCount - rowItems.size).coerceAtLeast(0)) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+            } else {
+                itemsIndexed(filteredItems, key = { idx, item -> "list_item_${idx}_${item.id}" }) { idx, item ->
+                    val shape = segmentedItemShape(idx, filteredItems.size)
+                    val isWatched = item.watchStatus == WatchStatus.COMPLETED
+                    Surface(
+                        onClick = { onMediaClick(item.id) },
+                        shape = shape,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("list_row_${item.id}"),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
+                            LoopaPosterImage(
+                                remoteUrl = item.remotePosterUrl,
+                                title = item.title,
+                                contentDescription = stringResource(R.string.cd_open_detail, item.title),
+                                shape = RoundedCornerShape(14.dp),
+                                duotoneTint = if (uiState.duotonePosters) expressive.duotoneTint else null,
+                                modifier = Modifier
+                                    .width(56.dp)
+                                    .aspectRatio(2f / 3f),
+                            )
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Text(
+                                    text = item.title,
+                                    style = MaterialTheme.typography.titleMedium.copy(lineBreak = LineBreak.Heading),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = buildString {
+                                        append(mediaTypeSingularLabel(item.mediaType))
+                                        if (isWatched) {
+                                            append(" · ")
+                                            append(stringResource(R.string.lists_badge_watched))
+                                        }
+                                        if (item.totalEpisodes > 0) {
+                                            append(" · Ep ${item.watchedEpisodes}/${item.totalEpisodes}")
+                                        }
+                                    },
+                                    style = LoopaExpressiveText.MonoMetaLabel.copy(fontFeatureSettings = "tnum"),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            if (item.mediaType != MediaType.MOVIE && item.totalEpisodes > 0 && !isWatched && item.watchedEpisodes < item.totalEpisodes) {
+                                Surface(
+                                    onClick = { onIncrementEpisode(item) },
+                                    shape = CircleShape,
+                                    color = expressive.activePillBg,
+                                    contentColor = expressive.onActivePill,
+                                    modifier = Modifier
+                                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                        .testTag("list_plus_one_${item.id}"),
+                                ) {
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.discover_plus_one_ep),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.Bold,
+                                        )
+                                    }
+                                }
+                            } else {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Star,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                    Text(
+                                        text = item.userRating?.let { "$it/10" } ?: String.format(Locale.US, "%.1f", item.communityScore),
+                                        style = LoopaExpressiveText.MonoMetaValue,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CollectionPosterGridCard(
+    item: MediaItem,
+    duotonePosters: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val expressive = LoopaThemeTokens.expressive
+    val isWatched = item.watchStatus == WatchStatus.COMPLETED
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(22.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = modifier.testTag("list_grid_card_${item.id}"),
+    ) {
+        Column(
+            modifier = Modifier.padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(2f / 3f),
+            ) {
+                LoopaPosterImage(
+                    remoteUrl = item.remotePosterUrl,
+                    title = item.title,
+                    contentDescription = stringResource(R.string.cd_open_detail, item.title),
+                    shape = RoundedCornerShape(16.dp),
+                    duotoneTint = if (duotonePosters) expressive.duotoneTint else null,
+                    modifier = Modifier.fillMaxSize(),
+                )
+                if (isWatched) {
+                    Surface(
+                        shape = CircleShape,
+                        color = expressive.activePillBg,
+                        contentColor = expressive.onActivePill,
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(6.dp)
+                            .testTag("list_watched_badge_${item.id}"),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.lists_badge_watched),
+                            style = MaterialTheme.typography.labelSmall,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+
+            Text(
+                text = item.title,
+                style = MaterialTheme.typography.titleMedium.copy(lineBreak = LineBreak.Heading),
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Star,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(14.dp),
+                    )
+                    Text(
+                        text = item.userRating?.let { "$it/10" } ?: String.format(Locale.US, "%.1f", item.communityScore),
+                        style = LoopaExpressiveText.MonoMetaValue,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+
+                Text(
+                    text = if (item.totalEpisodes > 0) "Ep ${item.watchedEpisodes}/${item.totalEpisodes}" else "${item.releaseYear}",
+                    style = LoopaExpressiveText.MonoMetaLabel.copy(fontFeatureSettings = "tnum"),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun EmptyExpressiveCard(
+    title: String,
+    subtitle: String,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        shape = RoundedCornerShape(26.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.headlineSmall.copy(lineBreak = LineBreak.Heading),
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}

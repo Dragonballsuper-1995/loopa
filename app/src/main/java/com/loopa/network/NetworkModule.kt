@@ -1,10 +1,18 @@
 package com.loopa.network
 
 import android.content.Context
+import com.loopa.app.BuildConfig
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
+import io.github.jan.supabase.auth.Auth
+import io.github.jan.supabase.createSupabaseClient
+import io.github.jan.supabase.postgrest.Postgrest
+import io.github.jan.supabase.realtime.Realtime
+import io.github.jan.supabase.serializer.KotlinXSerializer
+import kotlinx.serialization.json.Json
 import okhttp3.Cache
 import okhttp3.ConnectionPool
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
@@ -12,19 +20,63 @@ import retrofit2.converter.moshi.MoshiConverterFactory
 import java.io.File
 import java.util.concurrent.TimeUnit
 
-import io.github.jan.supabase.createSupabaseClient
-import io.github.jan.supabase.auth.Auth
-import io.github.jan.supabase.postgrest.Postgrest
-import io.github.jan.supabase.realtime.Realtime
-
 object NetworkModule {
+
+    private const val FALLBACK_SUPABASE_URL = "https://placeholder.supabase.co"
+    private const val FALLBACK_AI_PROXY_URL = "https://loopa-ai-proxy.sujalsanjay-chhajed2023.workers.dev"
+
+    private val supabaseJson = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+    }
+
+    val isSupabaseConfigured: Boolean
+        get() {
+            val url = BuildConfig.SUPABASE_URL.trim()
+            val key = BuildConfig.SUPABASE_KEY.trim()
+            return url.isNotEmpty() &&
+                url != "MY_SUPABASE_URL" &&
+                (url.startsWith("https://") || url.startsWith("http://")) &&
+                key.isNotEmpty() &&
+                key != "MY_SUPABASE_KEY"
+        }
+
+    val isAiProxyConfigured: Boolean
+        get() {
+            val url = BuildConfig.AI_PROXY_URL.trim()
+            return url.isNotEmpty() &&
+                url != "YOUR_CLOUDFLARE_WORKER_URL" &&
+                url != "https://proxy.example.com" &&
+                url.toHttpUrlOrNull() != null
+        }
+
+    fun resolveAiProxyBaseUrl(): String {
+        val raw = BuildConfig.AI_PROXY_URL.trim()
+        val valid = raw.takeIf {
+            it.isNotEmpty() &&
+                it != "YOUR_CLOUDFLARE_WORKER_URL" &&
+                it != "https://proxy.example.com" &&
+                it.toHttpUrlOrNull() != null
+        } ?: FALLBACK_AI_PROXY_URL
+        return valid.trimEnd('/') + "/"
+    }
+
+    private fun resolveClientKey(): String? {
+        val raw = BuildConfig.LOOPA_CLIENT_KEY.trim()
+        return raw.takeIf { it.isNotEmpty() && it != "MY_LOOPA_CLIENT_KEY" }
+    }
+
     val supabase by lazy {
-        val url = com.loopa.app.BuildConfig.SUPABASE_URL
-        val key = com.loopa.app.BuildConfig.SUPABASE_KEY
+        val url = BuildConfig.SUPABASE_URL.trim()
+        val key = BuildConfig.SUPABASE_KEY.trim()
+        val safeUrl = if (isSupabaseConfigured) url else FALLBACK_SUPABASE_URL
+        val safeKey = if (isSupabaseConfigured) key else "placeholder"
+
         createSupabaseClient(
-            supabaseUrl = if (url == "MY_SUPABASE_URL" || url.isEmpty()) "https://placeholder.supabase.co" else url,
-            supabaseKey = if (key == "MY_SUPABASE_KEY" || key.isEmpty()) "placeholder" else key
+            supabaseUrl = safeUrl,
+            supabaseKey = safeKey
         ) {
+            defaultSerializer = KotlinXSerializer(supabaseJson)
             install(Auth) {
                 scheme = "app"
                 host = "supabase.com"
@@ -33,24 +85,29 @@ object NetworkModule {
             install(Realtime)
         }
     }
-    private val moshi = Moshi.Builder()
+
+    internal val moshi: Moshi = Moshi.Builder()
         .add(KotlinJsonAdapterFactory())
         .build()
 
     private fun createOkHttpClient(cache: Cache? = null): OkHttpClient {
+        val proxyHost = resolveAiProxyBaseUrl().toHttpUrlOrNull()?.host
         val builder = OkHttpClient.Builder()
             .connectionPool(ConnectionPool(8, 5, TimeUnit.MINUTES))
             .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(20, TimeUnit.SECONDS)
+            .readTimeout(25, TimeUnit.SECONDS)
             .addInterceptor { chain ->
                 val original = chain.request()
+                val clientKey = resolveClientKey()
                 val requestBuilder = original.newBuilder()
-                    .header("X-Loopa-Client-Key", com.loopa.app.BuildConfig.LOOPA_CLIENT_KEY)
-                val request = requestBuilder.build()
-                chain.proceed(request)
+                // Only attach X-Loopa-Client-Key when calling our Cloudflare proxy
+                if (clientKey != null && (proxyHost == null || original.url.host.equals(proxyHost, ignoreCase = true))) {
+                    requestBuilder.header("X-Loopa-Client-Key", clientKey)
+                }
+                chain.proceed(requestBuilder.build())
             }
             .addInterceptor(HttpLoggingInterceptor().apply {
-                level = if (com.loopa.app.BuildConfig.DEBUG)
+                level = if (BuildConfig.DEBUG)
                     HttpLoggingInterceptor.Level.BODY
                 else
                     HttpLoggingInterceptor.Level.NONE
@@ -71,7 +128,8 @@ object NetworkModule {
             val cacheDir = File(context.cacheDir, "loopa_http_cache")
             val cache = Cache(cacheDir, 30L * 1024 * 1024) // 30 MB
             okHttpClient = createOkHttpClient(cache)
-        } catch (_: Exception) {}
+        } catch (_: Exception) {
+        }
         prewarmConnections()
     }
 
@@ -80,7 +138,7 @@ object NetworkModule {
     }
 
     val tmdbApi: TmdbApiService by lazy {
-        val proxyBase = com.loopa.app.BuildConfig.AI_PROXY_URL.trimEnd('/') + "/tmdb/"
+        val proxyBase = resolveAiProxyBaseUrl() + "tmdb/"
         Retrofit.Builder()
             .baseUrl(proxyBase)
             .callFactory(callFactory)
@@ -117,7 +175,7 @@ object NetworkModule {
     }
 
     val loopaApi: LoopaApiService by lazy {
-        val proxyBase = com.loopa.app.BuildConfig.AI_PROXY_URL.trimEnd('/') + "/"
+        val proxyBase = resolveAiProxyBaseUrl()
         Retrofit.Builder()
             .baseUrl(proxyBase)
             .callFactory(callFactory)
@@ -128,17 +186,19 @@ object NetworkModule {
 
     fun prewarmConnections() {
         try {
-            val proxyBase = com.loopa.app.BuildConfig.AI_PROXY_URL
-            if (proxyBase.isNotEmpty() && proxyBase != "YOUR_CLOUDFLARE_WORKER_URL") {
-                val req = okhttp3.Request.Builder()
-                    .url(proxyBase)
-                    .head()
-                    .build()
-                okHttpClient.newCall(req).enqueue(object : okhttp3.Callback {
-                    override fun onFailure(call: okhttp3.Call, e: java.io.IOException) {}
-                    override fun onResponse(call: okhttp3.Call, response: okhttp3.Response) { response.close() }
-                })
-            }
-        } catch (_: Exception) {}
+            if (!isAiProxyConfigured) return
+            val proxyBase = resolveAiProxyBaseUrl()
+            val req = okhttp3.Request.Builder()
+                .url(proxyBase)
+                .method("OPTIONS", null)
+                .build()
+            okHttpClient.newCall(req).enqueue(object : okhttp3.Callback {
+                override fun onFailure(call: okhttp3.Call, e: java.io.IOException) {}
+                override fun onResponse(call: okhttp3.Call, response: okhttp3.Response) {
+                    response.close()
+                }
+            })
+        } catch (_: Exception) {
+        }
     }
 }
