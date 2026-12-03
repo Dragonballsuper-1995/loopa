@@ -158,7 +158,7 @@ export const state = {
   detailPickerOpen: false,
 
   // Auth & Sync
-  user: null,
+  user: typeof adapter.getCachedSessionUser === 'function' ? adapter.getCachedSessionUser() : null,
   authLoading: false,
   authError: '',
   authMessage: '',
@@ -3509,9 +3509,11 @@ export async function boot() {
     const user = await adapter.getCurrentUser();
     if (user) {
       state.user = user;
+      render();
       await hydrateFromSupabase();
       render();
     } else {
+      state.user = null;
       if (state.catalog.length === 0) {
         state.catalog = adapter.getGuestCatalog ? adapter.getGuestCatalog() : [];
       }

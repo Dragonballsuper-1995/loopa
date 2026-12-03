@@ -214,7 +214,7 @@ function remoteCollectionToM3(row) {
   };
 }
 
-function getActiveAuthUid() {
+function getCachedAuthUser() {
   const storage = getStorage();
   if (!storage) return null;
   try {
@@ -222,15 +222,21 @@ function getActiveAuthUid() {
       const k = storage.key(i);
       if (k && k.startsWith('sb-') && k.endsWith('-auth-token')) {
         const parsed = JSON.parse(storage.getItem(k) || 'null');
-        const uid = parsed?.user?.id;
-        if (uid) return uid;
+        if (parsed?.user?.id) return parsed.user;
       }
     }
   } catch {}
   return null;
 }
 
+function getActiveAuthUid() {
+  return getCachedAuthUser()?.id || null;
+}
+
 export const DefaultLoopaBackendAdapter = {
+  getCachedSessionUser() {
+    return getCachedAuthUser();
+  },
   getGuestCatalog() {
     return [];
   },
