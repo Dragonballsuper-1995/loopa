@@ -2,413 +2,258 @@
   <br>
   <img src="website/assets/logo.svg" width="220" alt="Loopa Logo">
 
-  <blockquote>
-    <p><b>Discover Your Next Obsession.</b></p>
-    <p><i>The Material 3 Expressive, Cross-Platform Media Tracker — Powered by AI.</i></p>
-  </blockquote>
+  <h3>Track every movie, TV series, and anime you watch across Android and Web — with AI vibe search and real-time cloud sync.</h3>
 
-  <img src="assets/demo.webp" alt="Loopa App Demo" width="760">
+  [![Release V3.0](https://img.shields.io/badge/Release-V3.0-CA94FF?style=for-the-badge&logo=github&logoColor=150821&labelColor=260738)](https://github.com/Dragonballsuper-1995/loopa/releases/tag/V3.0)
+  [![Android](https://img.shields.io/badge/Android-Kotlin_%C2%B7_Compose-CA94FF?style=for-the-badge&logo=android&logoColor=150821&labelColor=260738)](#android-app)
+  [![Web PWA](https://img.shields.io/badge/Web-PWA_%C2%B7_Zero_Bundler-CA94FF?style=for-the-badge&logo=html5&logoColor=150821&labelColor=260738)](#web-app-pwa)
+  [![Backend](https://img.shields.io/badge/Backend-Supabase_%C2%B7_Workers-CA94FF?style=for-the-badge&logo=supabase&logoColor=150821&labelColor=260738)](#architecture)
+
+  <br>
+
+  [**Open Web App (Vercel)**](https://loopa1.vercel.app/) &nbsp;•&nbsp;
+  [**Netlify Mirror**](https://loopa1.netlify.app/) &nbsp;•&nbsp;
+  [**Download Android APK (V3.0)**](https://github.com/Dragonballsuper-1995/loopa/releases/tag/V3.0) &nbsp;•&nbsp;
+  [**Design System**](docs/DESIGN.md)
+
+  <br>
+  <img src="assets/demo.webp" alt="Loopa Preview" width="760">
   <br><br>
-
-  [![Android](https://img.shields.io/badge/Platform-Android-CA94FF?style=for-the-badge&logo=android&logoColor=150821&labelColor=260738)](#)
-  [![Web](https://img.shields.io/badge/Platform-Web_PWA-CA94FF?style=for-the-badge&logo=html5&logoColor=150821&labelColor=260738)](#)
-  [![Supabase](https://img.shields.io/badge/Backend-Supabase-CA94FF?style=for-the-badge&logo=supabase&logoColor=150821&labelColor=260738)](#)
-  [![Gemini AI](https://img.shields.io/badge/AI-Gemini-CA94FF?style=for-the-badge&logo=google&logoColor=150821&labelColor=260738)](#)
-  [![Kotlin](https://img.shields.io/badge/Android-Kotlin-CA94FF?style=for-the-badge&logo=kotlin&logoColor=150821&labelColor=260738)](#)
-  [![Cloudflare](https://img.shields.io/badge/Edge-Cloudflare-CA94FF?style=for-the-badge&logo=cloudflare&logoColor=150821&labelColor=260738)](#)
-
-  <br>
-
-  [**Explore the Web App**](https://loopa1.netlify.app/) &nbsp;|&nbsp; [**Download Android APK**](https://github.com/Dragonballsuper-1995/loopa/releases)
-
-  *Mirrors: [Vercel](https://loopa1.vercel.app/) | [GitHub Pages](https://dragonballsuper-1995.github.io/loopa/)*
-
-  <br>
-
 </div>
+
+> [!NOTE]
+> **Loopa V3.0** introduces the **Material 3 Expressive** redesign across both Native Android (`app/`) and Web PWA (`website/`): a unified 3-primary + 2-secondary screen architecture, 5 dual-mode Color Worlds synced in real time, hybrid Fast + Gemini AI Vibe search, and an offline-first Last-Write-Wins (LWW) sync engine backed by Supabase and Cloudflare Workers.
 
 ---
 
 ## Table of Contents
 
 - [What is Loopa?](#what-is-loopa)
-- [Key Features](#key-features)
-- [Architecture & Tech Stack](#architecture--tech-stack)
-- [Data Flow & Synchronization](#data-flow--synchronization)
-- [AI Recommendation Engine](#ai-recommendation-engine)
-- [Design System](#design-system)
+- [Core Features](#core-features)
+- [Cross-Platform Parity](#cross-platform-parity)
+- [Architecture](#architecture)
+- [Offline-First Sync & Security](#offline-first-sync--security)
+- [Material 3 Expressive Design System](#material-3-expressive-design-system)
 - [Project Structure](#project-structure)
-- [Getting Started](#getting-started)
+- [Quick Start](#quick-start)
 - [Contributing](#contributing)
 
 ---
 
-## <img src="assets/icons/film.svg" width="22" align="center" alt=""> What is Loopa?
+## <img src="assets/icons/film.svg" width="20" align="center" alt=""> What is Loopa?
 
-**Loopa** is a pure, hyper-focused cross-platform media tracking application built for people who take their watchlists seriously (zero streaming or playback chrome). It gives you a unified command center to log **movies**, **TV series**, and **anime** — and harnesses **Google Gemini** to discover what to watch next.
+**Loopa** is a dedicated watchlist, episode tracker, and media discovery app for **movies**, **TV series**, and **anime** — with zero streaming or playback clutter.
 
-With **v3.5**, Loopa has been completely redesigned in **Material 3 Expressive**: **5 curated Color Worlds** (Electric Lavender flagship, Cobalt Coral, Acid Studio, Solar Cinema, Cyan Surge) with both **Light Editorial** and **Dark Cinematic** modes, Android 12+ Monet Dynamic Color, a **5-Voice Expressive Typography Scale**, tactile spring-physics motion, **12-Wave Episode Pulse** widgets, **Stepped Pixel-Arch** AI Vibe Picks, and a **Stacked Cardfolio Collection Deck**.
-
-Under the hood, Loopa is architected for resilience. A battle-tested **Offline-First, Last-Write-Wins (LWW) synchronization protocol** ensures your data is always captured locally first and reconciled with the cloud gracefully — whether you're on a subway, a plane, or a remote cabin.
-
-> **Current Version: `v3.5`** — The Material 3 Expressive Redesign. Synchronized 1:1 token & pure-vector brand architecture across Native Android (`app/`) and Web PWA (`website/`), 5 dual-mode Color Worlds synced in real time via Supabase, and 1-click multi-format data portability.
+It unifies **TMDB**, **AniList**, **Kitsu**, and **Jikan** into a single library, pairs exact title lookup with natural-language **Gemini AI** recommendations, and keeps your progress, ratings, diary dates, custom collections, and theme preferences synchronized across Android and Web via **Supabase**.
 
 ---
 
-## <img src="assets/icons/zap.svg" width="22" align="center" alt=""> Key Features
+## <img src="assets/icons/zap.svg" width="20" align="center" alt=""> Core Features
 
 | Feature | Description |
 | :--- | :--- |
-| <img src="assets/icons/bot.svg" width="16" align="center" alt=""> &nbsp; **AI Semantic Smart Search** | Discover media using natural language, vibe, plot description, or aesthetic (e.g., *"dystopian movie with synthwave soundtrack"*). Powered by Gemini 2.5 Flash Lite + Groq edge reasoning. |
-| <img src="assets/icons/git-merge.svg" width="16" align="center" alt=""> &nbsp; **1-Click Data Portability** | Universal JSON & RFC 4180 CSV export + full import support for **Letterboxd**, **IMDb**, **MyAnimeList XML**, and **Trakt.tv** with automatic TMDB/Jikan metadata enrichment. |
-| <img src="assets/icons/cloud-sync.svg" width="16" align="center" alt=""> &nbsp; **Realtime Cross-Device Sync** | Instant bi-directional synchronization via Supabase Realtime subscriptions. Log something on the web and watch it appear on your Android device in real time. |
-| <img src="assets/icons/wifi-off.svg" width="16" align="center" alt=""> &nbsp; **Offline-First Resilience** | A robust LWW conflict resolution engine. Data is persisted locally first (`Room DB v9` with indices / IndexedDB `IDBStore`), queued if offline, and flushed on reconnection. |
-| <img src="assets/icons/tv.svg" width="16" align="center" alt=""> &nbsp; **Unified Media Universe** | Track movies, multi-season TV shows with per-episode logging, and anime — all from a single, unified interface powered by **TMDB**, **AniList**, **Kitsu**, and **Jikan**. |
-| <img src="assets/icons/palette.svg" width="16" align="center" alt=""> &nbsp; **Material 3 Expressive UI** | 5 dual-mode Color Worlds (Light Editorial & Dark Cinematic), Android 12+ Monet Dynamic Color, 5-Voice typography, and spring-physics motion. |
-| <img src="assets/icons/rocket.svg" width="16" align="center" alt=""> &nbsp; **Installable Web PWA** | Fully compliant Progressive Web App with SVG favicon, maskable/any PNG icons, Web App Manifest, and Service Worker (`sw.js` `loopa-m3e-cache-v11`). |
-| <img src="assets/icons/smartphone.svg" width="16" align="center" alt=""> &nbsp; **Modular Jetpack Compose UI** | Native Android M3 Expressive architecture (`DiscoverScreen`, `SearchScreen`, `MyListsScreen`, `MediaDetailScreen`, `SettingsScreen`, `ExpressiveComponents`) + adaptive & monochrome launcher vectors. |
-| <img src="assets/icons/lock.svg" width="16" align="center" alt=""> &nbsp; **Secure Multi-LLM Edge Proxy** | Hardened Cloudflare Worker routing requests to Gemini 2.5 Flash Lite, Groq (GPT OSS 120B), and OpenRouter with 24h edge caching. |
+| <img src="assets/icons/bot.svg" width="16" align="center" alt=""> &nbsp; **Hybrid Fast + AI Vibe Search** | Direct queries run against edge-cached TMDB, AniList, Kitsu, and Jikan endpoints. Toggle Vibe mode or tap a mood prompt chip (e.g., *"dystopian neon city with synthwave rain"*) for natural-language recommendations via Gemini 2.5 Flash Lite, Groq, and OpenRouter. |
+| <img src="assets/icons/tv.svg" width="16" align="center" alt=""> &nbsp; **Unified Media & Episode Tracking** | Log movies, multi-season TV shows, and anime in one place. Track per-episode watch state, bulk-mark seasons, rate titles `1–10`, record personal notes, and log diary watch dates. |
+| <img src="assets/icons/cloud-sync.svg" width="16" align="center" alt=""> &nbsp; **Real-Time Cross-Device Sync** | Supabase Realtime WebSocket subscriptions propagate `media_items`, `watched_episodes`, and `collections` mutations across Android and Web clients, with automatic seeding of starter collections (`Movies`, `Series`, `Animes`) on sign-in. |
+| <img src="assets/icons/wifi-off.svg" width="16" align="center" alt=""> &nbsp; **Offline-First LWW Queue** | Writes commit locally first (`Room DB v9` on Android, `IndexedDB` + `localStorage` on Web). Offline mutations queue and flush in causal order on reconnection using Last-Write-Wins conflict resolution. |
+| <img src="assets/icons/palette.svg" width="16" align="center" alt=""> &nbsp; **Material 3 Expressive UI** | 5 dual-mode Color Worlds (Light & Dark + System mode), Android 12+ Dynamic Color, 5-Voice typography, GPU-composited transitions, `Reduced Motion` support, RTL layout mirroring, and a Duotone Poster toggle. |
+| <img src="assets/icons/git-merge.svg" width="16" align="center" alt=""> &nbsp; **Data Portability** | Export your catalog to JSON or RFC 4180 CSV, and import watchlists from **Letterboxd**, **IMDb**, **MyAnimeList XML**, and **Trakt.tv** with automatic metadata hydration. |
+| <img src="assets/icons/lock.svg" width="16" align="center" alt=""> &nbsp; **Edge Proxy & Account Security** | API keys stay strictly server-side inside the `loopa-ai-proxy` Cloudflare Worker (`Vary: Origin` CORS + `X-Loopa-Client-Key`). Supabase tables enforce Row-Level Security (`auth.uid() = user_id`) and server-assigned `updated_at` triggers. |
 
 ---
 
-## <img src="assets/icons/layers.svg" width="22" align="center" alt=""> Architecture & Tech Stack
+## <img src="assets/icons/laptop.svg" width="20" align="center" alt=""> Cross-Platform Parity
 
-Loopa is a unified system bridging a Native Android application and a high-performance Progressive Web App, both backed by a real-time cloud database and a secure edge AI proxy.
+Both clients share the same **3-Primary + 2-Secondary** navigation model (`Home`, `Search`, `Settings` + morph-emerging `My Lists` and `Media Detail`):
 
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                         LOOPA ECOSYSTEM                         │
-│                                                                 │
-│   ┌──────────────────┐         ┌──────────────────────────┐     │
-│   │  Android Client  │         │      Web Client (PWA)    │     │
-│   │                  │         │                          │     │
-│   │  Kotlin +        │         │  HTML5 + Vanilla JS +    │     │
-│   │  Jetpack Compose │         │  Tailwind CSS (Static)   │     │
-│   │  Room DB (v9)    │         │  IndexedDB (IDBStore)    │     │
-│   │  DataPortability │         │  Portability Engine      │     │
-│   │  PendingOpEntity │         │  Service Worker (sw.js)  │     │
-│   └────────┬─────────┘         └───────────┬──────────────┘     │
-│            │                               │                    │
-│            └──────────────┬────────────────┘                    │
-│                           │                                     │
-│                ┌──────────▼──────────┐                          │
-│                │      SUPABASE       │                          │
-│                │  PostgreSQL 15+     │                          │
-│                │  GoTrue Auth        │                          │
-│                │  Realtime (WS)      │                          │
-│                │  PostgREST REST API │                          │
-│                └──────────┬──────────┘                          │
-│                           │                                     │
-│              ┌────────────▼──────────────┐                      │
-│              │    Cloudflare Worker      │                      │
-│              │    (loopa-ai-proxy)       │                      │
-│              │    Fast & Semantic API    │                      │
-│              └────────────┬──────────────┘                      │
-│                           │                                     │
-│                ┌──────────▼───────────┐                         │
-│                │  Gemini 2.5 / Groq   │                         │
-│                └──────────────────────┘                         │
-└─────────────────────────────────────────────────────────────────┘
-```
-
-### <img src="assets/icons/smartphone.svg" width="18" align="center" alt=""> 1. Native Android Client
-
-Built natively using Jetpack Compose and Material 3 Expressive design tokens — featuring custom geometry primitives, spring motion, and Android 13+ Material You monochrome icon support.
-
-| Layer | Technology |
-| :--- | :--- |
-| **UI Framework** | Kotlin + Jetpack Compose (`DiscoverScreen`, `MyListsScreen`, `SearchScreen`, `MediaDetailScreen`, `SettingsScreen`) |
-| **Architecture Pattern** | MVVM with `StateFlow` and Coroutines/Flow |
-| **Local Persistence** | Room Database (v9) with indices (`listName`, `mediaType`, `updatedAt`) + `PendingOpEntity` |
-| **Data Portability** | `DataPortabilityManager` (JSON, CSV, Letterboxd, IMDb, MAL XML, Trakt) |
-| **Networking** | Supabase Android SDK (PostgREST, Auth, Realtime) + Retrofit/Moshi Edge API |
-| **Media APIs** | TMDB, Jikan, AniList, Kitsu via parallel async hydration |
-
-### <img src="assets/icons/globe.svg" width="18" align="center" alt=""> 2. High-Performance Web App (PWA)
-
-A lightweight, zero-bundler web experience engineered for speed, offline resilience, and maximum fluidity.
-
-| Layer | Technology |
-| :--- | :--- |
-| **Core** | HTML5 + Vanilla JavaScript (No bundler, no framework overhead, < 200 KB total footprint) |
-| **Styling** | Material 3 Expressive CSS Custom Properties (`css/m3-expressive-tokens.css` + `css/app.css`) |
-| **Storage Engine** | Asynchronous IndexedDB (`IDBStore` in `js/storage.js`) with auto-migration from legacy `localStorage` |
-| **Data Portability** | `js/portability.js` client engine (JSON, CSV, Letterboxd, IMDb, MAL XML, Trakt) |
-| **Offline Caching** | Service Worker (`sw.js` `loopa-m3e-cache-v11`) with offline fallback |
-| **Virtual Rendering** | `IntersectionObserver` API for progressive Watchlist DOM rendering |
-| **Sync Client** | Supabase JS SDK + Realtime single-row sync + Edge Fast/Semantic API |
-
-### <img src="assets/icons/cloud.svg" width="18" align="center" alt=""> 3. Backend & Cloud Infrastructure
-
-| Service | Role |
-| :--- | :--- |
-| **Supabase (PostgreSQL 15+)** | Primary database, user authentication (GoTrue), and Realtime WebSocket subscriptions |
-| **Supabase Realtime** | Broadcasts `INSERT/UPDATE/DELETE` events to all connected clients for live cross-device sync |
-| **Supabase Auth (GoTrue)** | Email-based authentication with Row-Level Security (RLS) policies |
-| **Cloudflare Worker** (`loopa-ai-proxy`) | Edge proxy — `/api/search/fast`, `/api/search/semantic`, `/api/media/details`, `/api/recommendations` |
-| **Multi-LLM Pipeline** | Gemini 2.5 Flash Lite + Groq (GPT OSS 120B) + OpenRouter fallback |
-| **Media APIs** | TMDB, AniList, Kitsu, and Jikan |
+| Capability | Android (`app/`) | Web PWA (`website/`) |
+| :--- | :---: | :---: |
+| **3 Primary Tabs (`Home`, `Search`, `Settings`)** | Yes | Yes |
+| **2 Morph-Emerging Views (`My Lists`, `Media Detail`)** | Yes | Yes |
+| **Home Header Quick Sign-In / Username Pill** | Yes | Yes |
+| **Password Visibility Toggle (`Show` / `Hide`)** | Yes | Yes |
+| **3 Default Starter Collections on Sign-In** | Yes | Yes |
+| **5 Color Worlds + Light / Dark / System + Duotone** | Yes | Yes |
+| **Android 12+ Monet Dynamic Color & Monochrome Icon** | Yes | N/A |
+| **Installable PWA (`manifest.json` + `sw.js`)** | N/A | Yes |
+| **RTL Mirroring & Reduced Motion** | Yes | Yes |
+| **JSON / CSV / Letterboxd / IMDb / MAL / Trakt Portability** | Yes | Yes |
 
 ---
 
-## <img src="assets/icons/git-merge.svg" width="22" align="center" alt=""> Data Flow & Synchronization
+## <img src="assets/icons/layers.svg" width="20" align="center" alt=""> Architecture
 
-Loopa's offline-first protocol is a core pillar of the architecture. The entire flow is designed around the guarantee that **a user action is never lost**, regardless of network state.
+```mermaid
+flowchart TB
+    subgraph Clients
+        AND["Android App<br/>Kotlin · Jetpack Compose · Room v9"]
+        WEB["Web PWA<br/>Vanilla JS · M3E CSS · IndexedDB · sw.js"]
+    end
 
+    subgraph Cloud["Backend & Edge"]
+        SB["Supabase<br/>PostgreSQL 17 · GoTrue Auth · Realtime · RLS"]
+        CF["Cloudflare Worker (loopa-ai-proxy)<br/>/api/search/fast · /semantic · /media/details · /recommendations · /tmdb"]
+    end
+
+    subgraph Upstream["External Providers"]
+        LLM["Gemini 2.5 Flash Lite → Groq → OpenRouter"]
+        MEDIA["TMDB · AniList · Kitsu · Jikan"]
+    end
+
+    AND <-->|"PostgREST + Realtime WS"| SB
+    WEB <-->|"supabase-js + Realtime WS"| SB
+    AND -->|"X-Loopa-Client-Key"| CF
+    WEB -->|"Vary: Origin + X-Loopa-Client-Key"| CF
+    CF --> LLM
+    CF --> MEDIA
 ```
-User Action
-    │
-    ▼
-Local Write (Instant)
-├── Android: Room DB (INSERT / UPDATE)
-└── Web:     Memory State + drawerDBEntry
-    │
-    ▼
-Network Mutation Attempt ───────────────────────────────────┐
-    │                                                       │ FAIL
-    │ SUCCESS                                               ▼
-    ▼                                                Offline Queue
-Supabase REST / PostgREST                 ├── Android: PendingOpEntity (Room)
-    │                                     └── Web:     loopa_sync_queue (LocalStorage)
-    ▼                                                       │
-Realtime Broadcast ◄────────── Reconnection Flush (FIFO) ◄──┘
-    │                                 (ConnectivityManager / window.ononline)
-    ▼
-All Connected Clients Updated
-```
 
-### Conflict Resolution: Last-Write-Wins (LWW)
+### Client & Infrastructure Stack
 
-When a queued operation is flushed to Supabase on reconnection, the system compares the operation's local `timestamp` against the server's `updated_at` column:
-
-| Scenario | Outcome |
+| Component | Stack |
 | :--- | :--- |
-| Local timestamp is **newer** than server | Operation is applied to Supabase |
-| Server timestamp is **newer** than local | Queued operation is discarded (server wins) |
-| Timestamps are **equal** | No-op |
-
-This symmetrical LWW strategy prevents data corruption when multiple devices write the same record concurrently while offline.
-
----
-
-## <img src="assets/icons/bot.svg" width="22" align="center" alt=""> AI Recommendation Engine
-
-The AI feature is a full pipeline — not just a simple chat prompt.
-
-```
-1. CONTEXT CONSTRUCTION
-   Client assembles: watched list + genres + ratings + current interaction
-
-       │
-       ▼
-
-2. EDGE PROXY DISPATCH
-   Request sent to Cloudflare Worker (loopa-ai-proxy)
-   API Key never touches the client browser or Android app
-
-       │
-       ▼
-
-3. GEMINI API CALL
-   Worker proxies request securely to Google Gemini
-
-       │
-       ▼
-
-4. STRUCTURED RESPONSE
-   Gemini returns strictly typed JSON:
-   {
-     "title":       "...",
-     "mediaType":   "movie | tv | anime",
-     "genre":       "...",
-     "releaseYear": "...",
-     "reasoning":   "..."
-   }
-
-       │
-       ▼
-
-5. PARALLEL POSTER HYDRATION
-   Client fires concurrent async requests to TMDB + Jikan
-   to fetch poster images and canonical IDs for all recommendations
-```
-
-Each recommendation is immediately actionable — pre-hydrated with real poster art and a direct path to add it to your watchlist.
+| **Android App** | Kotlin, Jetpack Compose, Material 3 Expressive, MVVM (`StateFlow`), Room DB v9, Retrofit/Moshi, Supabase Android SDK (`auth`, `postgrest`, `realtime`), Coil, Roborazzi |
+| **Web App (PWA)** | Zero-bundler HTML5 + Vanilla ES Modules (`< 200 KB`), M3E CSS Custom Properties, `IndexedDB` (`IDBStore`), Service Worker (`loopa-m3e-cache-v17`), `supabase-js` v2 |
+| **Database & Auth** | Supabase PostgreSQL 17 (`media_items`, `watched_episodes`, `collections`), GoTrue Email Auth, Row-Level Security, `ON DELETE CASCADE` FKs, server `BEFORE UPDATE` `set_updated_at()` triggers |
+| **Edge AI & Media Proxy** | Cloudflare Worker (`ai-proxy-worker/`) caching normalized results in memory & `caches.default` with per-origin `Vary: Origin` CORS headers |
 
 ---
 
-## <img src="assets/icons/palette.svg" width="22" align="center" alt=""> Material 3 Expressive Design System
+## <img src="assets/icons/cloud-sync.svg" width="20" align="center" alt=""> Offline-First Sync & Security
 
-Loopa's visual identity is a **single source of truth** documented in [`docs/DESIGN.md`](docs/DESIGN.md) and shared 1:1 between Jetpack Compose (`app/src/main/java/com/loopa/ui/theme/`) and CSS Custom Properties (`website/css/m3-expressive-tokens.css`).
+1. **Local-First Write**: Every watchlist, episode, rating, or collection change updates Room (`app/`) or `IndexedDB` / `localStorage` (`website/`) immediately so the UI responds without network latency.
+2. **Queued Mutation & LWW**: If offline, operations persist in `PendingOpEntity` (Android) or `loopa_sync_queue` (Web) and flush in causal order on reconnection, deduplicating bulk episode writes before `upsert`.
+3. **Server-Authoritative Timestamps**: Supabase `BEFORE UPDATE` triggers (`set_updated_at()`) stamp `updated_at` on the server, while Realtime channels broadcast `INSERT`, `UPDATE`, and `DELETE` events to all signed-in devices.
+4. **Zero Client-Side Secret Exposure**: Gemini, Groq, OpenRouter, and TMDB keys live exclusively as Cloudflare Worker secrets (`wrangler secret`). Browser requests are scoped by `isAllowedOrigin` (`loopa.app`, `*.vercel.app`, `*.netlify.app`, `*.pages.dev`, `localhost`) and `Vary: Origin`.
 
-> Vibrant, tactile, editorial **Material 3 Expressive** — featuring pure-vector adaptive branding, 5 dual-mode Color Worlds, a 5-voice typographic hierarchy, and physics-based spring motion.
+---
 
-### 5 Expressive Color Worlds (Light & Dark)
+## <img src="assets/icons/palette.svg" width="20" align="center" alt=""> Material 3 Expressive Design System
 
-| World | Editorial Stage (Light / Dark) | Active Pill Accent | Signature Pop Accents |
+All color, typography, shape, and spring-motion tokens are documented in [`docs/DESIGN.md`](docs/DESIGN.md) and mirrored 1:1 between [`Color.kt`](app/src/main/java/com/loopa/ui/theme/Color.kt) / [`Type.kt`](app/src/main/java/com/loopa/ui/theme/Type.kt) and [`m3-expressive-tokens.css`](website/css/m3-expressive-tokens.css).
+
+<details>
+<summary><strong>5 Expressive Color Worlds & 5-Voice Typography Scale</strong></summary>
+
+#### Color Worlds (Light & Dark Modes)
+
+| Color World | Light / Dark Stage | Active Pill Accent | Signature Accents |
 | :--- | :--- | :--- | :--- |
-| **1. Electric Lavender *(Flagship)*** | `#CA94FF` / `#260738` | `#3A006E` / `#CA94FF` | Acid-Lime `#EAFF96`, Candy Coral `#FF7878`, Electric Cyan `#00B2FF` |
-| **2. Cobalt Coral** | `#0E42E0` / `#091C5E` | `#FF6B63` | Electric Cyan `#00B2FF`, Lavender `#CA94FF` |
-| **3. Acid Studio** | `#EAFF96` / `#141A07` | `#121700` / `#EAFF96` | Periwinkle `#9FA8FF`, Ice Sky `#BDD2FF` |
-| **4. Solar Cinema** | `#FFA970` / `#3B1304` | `#4D1700` / `#FFB580` | Terracotta `#E05224`, Acid-Lime `#EAFF96` |
-| **5. Cyan Surge** | `#33C4FF` / `#06253D` | `#032A42` / `#33C4FF` | Midnight Indigo `#0B1433`, Periwinkle `#989BFF` |
+| **Electric Lavender** *(Flagship)* | `#CA94FF` / `#260738` | `#3A006E` / `#CA94FF` | Acid-Lime `#EAFF96`, Candy Coral `#FF7878`, Cyan `#00B2FF` |
+| **Cobalt Coral** | `#0E42E0` / `#091C5E` | `#FF6B63` | Electric Cyan `#00B2FF`, Lavender `#CA94FF` |
+| **Acid Studio** | `#EAFF96` / `#141A07` | `#121700` / `#EAFF96` | Periwinkle `#9FA8FF`, Ice Sky `#BDD2FF` |
+| **Solar Cinema** | `#FFA970` / `#3B1304` | `#4D1700` / `#FFB580` | Terracotta `#E05224`, Acid-Lime `#EAFF96` |
+| **Cyan Surge** | `#33C4FF` / `#06253D` | `#032A42` / `#33C4FF` | Midnight Indigo `#0B1433`, Periwinkle `#989BFF` |
 
-### 5-Voice Typography Scale
+#### 5-Voice Typography
 
-| Voice | Typeface | Role |
+| Voice | Typeface | Usage |
 | :--- | :--- | :--- |
-| **Voice 1 — Editorial Display** | `Instrument Serif` (Reg / Italic) | Spotlight & detail hero wordmarks |
-| **Voice 2 — Wide Brand Display** | `Syne` (Bold `700` / ExtraBold `800`) | Finalized `Loopa` brand wordmark & section headers |
-| **Voice 3 — Morphing Numerals** | `Big Shoulders Display` (`200 ↔ 900`) | 2×2 Watch Rhythm stat tiles & celebration stickers |
-| **Voice 4 — Technical Monospace** | `JetBrains Mono` (`500` / `700`) | Metadata grids, episode codes, counts, sync chips |
-| **Voice 5 — Readable UI Body** | `Plus Jakarta Sans` (`400–700`) | Synopses, list rows, dialogs, navigation labels |
+| **Editorial Display** | `Instrument Serif` | Spotlight and detail hero titles |
+| **Wide Brand Display** | `Syne` | Brand wordmark and section headings |
+| **Morphing Numerals** | `Big Shoulders Display` | 2×2 Format Breakdown counters (`tabular-nums`) |
+| **Technical Monospace** | `JetBrains Mono` | Metadata labels, episode counts, sync status |
+| **UI Body** | `Plus Jakarta Sans` | Synopses, cards, forms, navigation labels |
 
-### Brand & Iconography System
-- **Logo Mark**: Tactile `9.5px` capsule infinity ribbon with a seamless `9.5px` Candy Coral play triangle nested at the crossover, paired with true-vector **Syne Bold** outlines in `website/assets/logo.svg`.
-- **Android Adaptive & Monochrome**: Pure `<vector>` launcher drawables (`ic_launcher_foreground.xml`, `ic_launcher_background.xml`, `ic_launcher_monochrome.xml`) for Android 13+ Material You themed icons.
-- **PWA & Web**: `website/assets/favicon.svg`, `icon-192.png`, `icon-512.png`, and `icon-maskable-512.png`, plus live theme-adaptive SVG brand marks in both Android Compose (`LoopaBrandMark`) and Web (`renderLoopaBrandMark`).
+</details>
 
 ---
 
-## <img src="assets/icons/folder.svg" width="22" align="center" alt=""> Project Structure
+## <img src="assets/icons/folder.svg" width="20" align="center" alt=""> Project Structure
 
 ```text
 loopa/
-├── app/                          # Android Native Project (Kotlin/Compose)
+├── app/                          # Native Android app (Kotlin + Jetpack Compose)
+│   ├── build.gradle.kts          # App build config (V3.0.0, Secrets plugin, Room, Supabase)
 │   └── src/main/
-│       ├── res/                  # M3 Expressive fonts, adaptive/monochrome vectors & mipmaps
+│       ├── res/                  # Bundled TTF fonts, adaptive & monochrome vector icons
 │       └── java/com/loopa/
-│           ├── data/             # Portability, local preview & theme preferences
-│           ├── db/               # Room entities, DAOs, Migrations
-│           ├── model/            # Media, search & remote sync DTOs
-│           ├── network/          # TMDB, Jikan, AniList, Kitsu & AI proxy APIs
-│           ├── ui/               # Jetpack Compose Screens, ExpressiveComponents & Theme
-│           └── viewmodel/        # StateFlow management (MVVM)
-│
-├── website/                      # Web App (PWA: HTML5 / Vanilla JS / M3E CSS)
-│   ├── index.html                # Main SPA entry + SVG favicon
+│           ├── data/             # LoopaProductionRepository, LocalPreviewLoopaRepository, Portability, ThemeStore
+│           ├── db/               # Room DB v9 (MediaItemEntity, WatchedEpisodeEntity, PendingOpEntity)
+│           ├── model/            # Media, Search, Collection & Remote sync DTOs
+│           ├── network/          # Supabase client + Retrofit services (TMDB, AniList, Kitsu, Jikan, Worker)
+│           ├── ui/               # LoopaAppShell, DiscoverScreen, SearchScreen, MyListsScreen, MediaDetailScreen, SettingsScreen
+│           └── viewmodel/        # LoopaViewModel (MVVM StateFlow + intent routing)
+├── website/                      # Installable Web PWA (Static HTML5 + ES Modules)
+│   ├── index.html                # App shell & cache-busted assets (?v=17)
 │   ├── manifest.json             # PWA manifest (any + maskable icons)
-│   ├── sw.js                     # Service Worker (loopa-m3e-cache-v11)
-│   ├── assets/                   # logo.svg, favicon.svg, icon-192/512/maskable-512.png
-│   ├── css/
-│   │   ├── m3-expressive-tokens.css  # 5 Color Worlds (Light & Dark) & 5-Voice tokens
-│   │   └── app.css               # Expressive layout, springs & component styles
-│   └── js/
-│       ├── api.js                # Edge Search & TMDB/AniList/Jikan API integrations
-│       ├── app.js                # App state, UI rendering & adaptive brand mark
-│       ├── backend-adapter.js    # Unified Supabase / Local vault adapter
-│       ├── i18n.js               # Localization & RTL layout support
-│       ├── portability.js        # JSON, CSV, Letterboxd, IMDb, MAL XML & Trakt engine
-│       ├── search-engine.js      # Client-side fuzzy index & search engine
-│       ├── storage.js            # IndexedDB / localStorage persistence
-│       └── supabase.js           # Supabase DB operations & offline sync queue
-│
+│   ├── sw.js                     # Service Worker (loopa-m3e-cache-v17)
+│   ├── assets/                   # Vector brand logo, SVG favicon, 192/512 PNG icons
+│   ├── css/                      # m3-expressive-tokens.css + app.css
+│   ├── i18n/                     # Localization bundles
+│   └── js/                       # app.js, api.js, backend-adapter.js, supabase.js, search-engine.js, portability.js, storage.js
 ├── ai-proxy-worker/              # Cloudflare Worker (loopa-ai-proxy)
-│
-└── docs/                         # Core Project Documentation
-    ├── ARCHITECTURE.md           # System architecture blueprint
-    ├── CONTEXT.md                # Executive summary & platform analysis
-    ├── DESIGN.md                 # Visual identity & design tokens
-    └── MEMORY.md                 # Session state & milestone tracker
+│   ├── wrangler.toml             # Worker config & secret bindings
+│   └── src/                      # index.js router, /routes/*, /services/*, /utils/cors.js & cache.js
+├── supabase/
+│   └── migrations/               # PostgreSQL schema, triggers, FKs & RLS policies
+├── docs/                         # DESIGN.md & architecture specs
+├── legacy_app/                   # Archived pre-M3E Android source
+└── legacy_website/               # Archived pre-M3E Web source
 ```
 
 ---
 
-## <img src="assets/icons/rocket.svg" width="22" align="center" alt=""> Getting Started
+## <img src="assets/icons/rocket.svg" width="20" align="center" alt=""> Quick Start
 
 ### Prerequisites
 
-Before running Loopa locally, provision the following services:
-
-| Service | What You Need |
+| Service | Configuration |
 | :--- | :--- |
-| [Supabase](https://supabase.com) | Project `URL` and `ANON_KEY`. Enable Email Auth. |
-| [TMDB](https://www.themoviedb.org/settings/api) | API Key (v3 auth) |
-| [Cloudflare Workers](https://workers.cloudflare.com/) | Deploy `ai-proxy-worker/` with your Gemini API Key as a Worker Secret |
-| [Google Gemini](https://ai.google.dev/) | API Key (stored as a Cloudflare Worker secret — **never** client-side) |
+| [Supabase](https://supabase.com/) | Project URL & publishable/anon key; run [`supabase/migrations/20261201000000_audit_fixes.sql`](supabase/migrations/20261201000000_audit_fixes.sql); enable Email Auth |
+| [Cloudflare Workers](https://workers.cloudflare.com/) | Deploy `ai-proxy-worker/` with `GEMINI_API_KEY`, `TMDB_API_KEY`, and `LOOPA_CLIENT_KEY` as Wrangler secrets (optional `GROQ_API_KEY`, `OPENROUTER_API_KEY`) |
 
-### <img src="assets/icons/globe.svg" width="16" align="center" alt=""> Running the Web App
+### Web App (PWA)
 
 ```bash
-# 1. Navigate to the website directory
 cd website
-
-# 2. Configure your API keys in js/config.js
-#    (Supabase URL, Supabase Anon Key, TMDB Key, AI Proxy URL)
-
-# 3. Serve locally — any static file server works
 python -m http.server 8000
-# OR
-npx serve .
 ```
 
-Open `http://localhost:8000` in your browser.
+Open `http://localhost:8000` in your browser. Update `website/js/config.js` if pointing to your own Supabase project or Cloudflare Worker URL.
 
-### <img src="assets/icons/smartphone.svg" width="16" align="center" alt=""> Running the Android App
+### Android App
+
+1. Copy `.env.example` to `.env` in the repository root and set `SUPABASE_URL`, `SUPABASE_KEY`, `AI_PROXY_URL`, and `LOOPA_CLIENT_KEY` (leave `TMDB_API_KEY` as placeholder if routing through `loopa-ai-proxy`).
+2. Build and install on a connected device or emulator:
 
 ```bash
-# 1. Open the /app directory in Android Studio (Hedgehog or newer)
-
-# 2. Create local.properties in the project root:
-#    SUPABASE_URL=https://your-project-id.supabase.co
-#    SUPABASE_ANON_KEY=your-anon-key
-#    TMDB_API_KEY=your-tmdb-key
-#    AI_PROXY_URL=https://loopa-ai-proxy.your-worker.workers.dev
-
-# 3. Sync Gradle and build
 ./gradlew assembleDebug
-
-# 4. Install on a connected device or emulator
-adb install app/build/outputs/apk/debug/app-debug.apk
+adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-> For a pre-built APK, grab the latest release from the [GitHub Releases page](https://github.com/Dragonballsuper-1995/loopa/releases).
+Pre-built APKs are available on the [GitHub Releases](https://github.com/Dragonballsuper-1995/loopa/releases) page.
 
-### <img src="assets/icons/cloud.svg" width="16" align="center" alt=""> Deploying the AI Proxy Worker
+### Cloudflare Worker
 
 ```bash
-# 1. Navigate to the worker directory
 cd ai-proxy-worker
-
-# 2. Install Wrangler CLI
 npm install -g wrangler
-
-# 3. Authenticate with Cloudflare
 wrangler login
-
-# 4. Store your Gemini API key as a secret (never in plaintext)
 wrangler secret put GEMINI_API_KEY
-
-# 5. Deploy to the Cloudflare edge
+wrangler secret put TMDB_API_KEY
+wrangler secret put LOOPA_CLIENT_KEY
 wrangler deploy
 ```
 
 ---
 
-## <img src="assets/icons/git-pull-request.svg" width="22" align="center" alt=""> Contributing
+## <img src="assets/icons/git-pull-request.svg" width="20" align="center" alt=""> Contributing
 
-Contributions are welcome. Before opening a pull request, please read the documentation in the `/docs` directory to align with the established architecture and design system.
+1. Read [`docs/DESIGN.md`](docs/DESIGN.md) before modifying colors, typography, or motion curves.
+2. Keep all API secrets inside Cloudflare Worker secrets (`wrangler secret`) or Supabase server configuration — never commit keys to `website/` or `app/`.
+3. Route all user data mutations through the offline-first local store + sync queue.
+4. Run verification before opening a pull request:
 
-**Key rules:**
-- The design system (`DESIGN.md`) is the **single source of truth** - do not introduce ad-hoc colors, fonts, or shadow styles.
-- All data writes must go through the offline-first flow (local persistence first, then network).
-- Android UI must use the defined Compose theme tokens, not raw hardcoded values.
-- Open an issue first to discuss significant features or architectural changes.
+```bash
+./gradlew testDebugUnitTest assembleDebug
+node --check website/js/*.js
+```
 
 ---
 
-<br>
-
 <div align="center">
-  <img src="website/assets/logo.svg" width="144" alt="Loopa Logo">
+  <img src="website/assets/logo.svg" width="136" alt="Loopa">
   <br>
-  <sub>Built with obsession by <b>Dragonballsuper-1995</b>.</sub>
-  <br><br>
-  <sub>
-    <a href="https://loopa1.netlify.app/">Web App</a> &nbsp;•&nbsp;
-    <a href="https://github.com/Dragonballsuper-1995/loopa/releases">Android APK</a> &nbsp;•&nbsp;
-    <a href="https://loopa-4e92d.web.app/">Firebase Mirror</a> &nbsp;•&nbsp;
-    <a href="https://loopa1.vercel.app/">Vercel Mirror</a> &nbsp;•&nbsp;
-    <a href="https://dragonballsuper-1995.github.io/loopa/">GitHub Pages Mirror</a>
-  </sub>
+  <sub>Maintained by <a href="https://github.com/Dragonballsuper-1995"><b>Dragonballsuper-1995</b></a></sub>
 </div>
