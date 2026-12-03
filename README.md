@@ -4,7 +4,7 @@
 
   <h3>Track every movie, TV series, and anime you watch across Android and Web — with AI vibe search and real-time cloud sync.</h3>
 
-  [![Release V3.0](https://img.shields.io/badge/Release-V3.0-CA94FF?style=for-the-badge&logo=github&logoColor=150821&labelColor=260738)](https://github.com/Dragonballsuper-1995/loopa/releases/tag/V3.0)
+  [![Release V3.1](https://img.shields.io/badge/Release-V3.1-CA94FF?style=for-the-badge&logo=github&logoColor=150821&labelColor=260738)](https://github.com/Dragonballsuper-1995/loopa/releases/tag/V3.1)
   [![Android](https://img.shields.io/badge/Android-Kotlin_%C2%B7_Compose-CA94FF?style=for-the-badge&logo=android&logoColor=150821&labelColor=260738)](#quick-start)
   [![Web PWA](https://img.shields.io/badge/Web-PWA_%C2%B7_Zero_Bundler-CA94FF?style=for-the-badge&logo=html5&logoColor=150821&labelColor=260738)](#quick-start)
   [![Backend](https://img.shields.io/badge/Backend-Supabase_%C2%B7_Workers-CA94FF?style=for-the-badge&logo=supabase&logoColor=150821&labelColor=260738)](#architecture)
@@ -13,7 +13,7 @@
 
   [**Open Web App (Vercel)**](https://loopa1.vercel.app/) &nbsp;•&nbsp;
   [**Netlify Mirror**](https://loopa1.netlify.app/) &nbsp;•&nbsp;
-  [**Download Android APK (V3.0)**](https://github.com/Dragonballsuper-1995/loopa/releases/tag/V3.0) &nbsp;•&nbsp;
+  [**Download Android APK (V3.1)**](https://github.com/Dragonballsuper-1995/loopa/releases/tag/V3.1) &nbsp;•&nbsp;
   [**Gallery**](assets/GALLERY.md) &nbsp;•&nbsp;
   [**Design System**](docs/DESIGN.md)
 

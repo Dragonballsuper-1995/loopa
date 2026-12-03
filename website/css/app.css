@@ -2061,3 +2061,70 @@ p, .text-pretty {
   animation: morphEmerge 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
   will-change: transform, opacity;
 }
+
+/* ==========================================================================
+   Loopa v3.1 — Ribbon Draw Start Splash Screen
+   ========================================================================== */
+.loopa-splash-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: var(--surface);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  will-change: transform, opacity;
+}
+
+.loopa-splash-lockup {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0px;
+}
+
+.loopa-splash-badge {
+  position: relative;
+  width: clamp(78px, 14vw, 96px);
+  height: clamp(78px, 14vw, 96px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  will-change: transform, opacity;
+}
+
+.loopa-splash-badge svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.loopa-splash-badge .badge-bg {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.loopa-splash-badge .play-group {
+  transform-origin: 54px 54px;
+}
+
+.loopa-splash-wordmark {
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  opacity: 0;
+  max-width: 0;
+  will-change: transform, opacity, max-width, clip-path;
+}
+
+.loopa-splash-wordmark svg {
+  height: clamp(30px, 5vw, 38px);
+  width: auto;
+  flex-shrink: 0;
+  display: block;
+}
+
+.loopa-splash-wordmark .wordmark-path {
+  fill: var(--on-surface);
+}
