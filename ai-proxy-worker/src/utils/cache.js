@@ -4,11 +4,14 @@ const MEMORY_TTL_MS = 10 * 60 * 1000; // 10 minutes in memory
 export async function getCachedResponse(request) {
   const cacheKey = request.url;
   
-  // 1. Check in-memory Map
+  // 1. Check in-memory Map (stored as plain text to avoid ReadableStream lock errors across requests)
   const memEntry = memoryCache.get(cacheKey);
   if (memEntry) {
     if (Date.now() - memEntry.timestamp < MEMORY_TTL_MS) {
-      return memEntry.response.clone();
+      return new Response(memEntry.bodyText, {
+        status: memEntry.status,
+        headers: { 'Content-Type': memEntry.contentType }
+      });
     }
     memoryCache.delete(cacheKey);
   }
@@ -31,12 +34,14 @@ export async function getCachedResponse(request) {
 
 export async function setCachedResponse(request, response, ctx, ttlSeconds = 86400) {
   const cacheKey = request.url;
-  const clonedForMemory = response.clone();
-  const clonedForCfCache = response.clone();
+  const bodyText = await response.clone().text();
+  const contentType = response.headers.get('Content-Type') || 'application/json';
 
-  // 1. Save to in-memory Map
+  // 1. Save to in-memory Map as immutable string
   memoryCache.set(cacheKey, {
-    response: clonedForMemory,
+    bodyText,
+    status: response.status,
+    contentType,
     timestamp: Date.now()
   });
 
@@ -50,17 +55,17 @@ export async function setCachedResponse(request, response, ctx, ttlSeconds = 864
   try {
     if (typeof caches !== 'undefined' && caches.default) {
       const cache = caches.default;
-      const headers = new Headers(clonedForCfCache.headers);
+      const headers = new Headers(response.headers);
       headers.delete('Access-Control-Allow-Origin');
       headers.delete('Access-Control-Allow-Methods');
       headers.delete('Access-Control-Allow-Headers');
       headers.delete('Access-Control-Max-Age');
       headers.delete('Vary');
       headers.set('Cache-Control', `public, max-age=${ttlSeconds}, s-maxage=${ttlSeconds}`);
-      
-      const responseToCache = new Response(clonedForCfCache.body, {
-        status: clonedForCfCache.status,
-        statusText: clonedForCfCache.statusText,
+
+      const responseToCache = new Response(bodyText, {
+        status: response.status,
+        statusText: response.statusText,
         headers
       });
 
