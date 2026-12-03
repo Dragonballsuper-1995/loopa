@@ -14,6 +14,7 @@
   [**Open Web App (Vercel)**](https://loopa1.vercel.app/) &nbsp;•&nbsp;
   [**Netlify Mirror**](https://loopa1.netlify.app/) &nbsp;•&nbsp;
   [**Download Android APK (V3.0)**](https://github.com/Dragonballsuper-1995/loopa/releases/tag/V3.0) &nbsp;•&nbsp;
+  [**Gallery**](assets/GALLERY.md) &nbsp;•&nbsp;
   [**Design System**](docs/DESIGN.md)
 
   <br>
@@ -78,6 +79,14 @@ wrangler secret put TMDB_API_KEY
 wrangler secret put LOOPA_CLIENT_KEY
 wrangler deploy
 ```
+
+---
+
+## Visual Gallery
+
+Explore side-by-side Web & Android screenshots across **Home**, **Search (Fast & AI Vibe)**, **Media Detail**, **Collections**, and **Settings** in the [**Material 3 Visual Gallery →**](assets/GALLERY.md)
+
+[![Loopa Material 3 Visual Gallery](assets/gallery/gallery_preview.webp)](assets/GALLERY.md)
 
 ---
 

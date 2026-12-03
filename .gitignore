@@ -36,3 +36,19 @@ RULES.md
 tester.js
 *.har
 models.md
+
+# Local-only archives, references, IDE state, and personal notes
+material-3-references/
+legacy_app/
+legacy_website/
+docs/MEMORY.md
+docs/CONTEXT.md
+assets/icons/
+.idea/
+.impeccable/
+.vscode/
+metadata.json
+tailwind.config.js
+package.json
+package-lock.json
+supabase/.temp/

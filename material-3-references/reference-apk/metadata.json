@@ -1,6 +1,0 @@
-{
-  "name": "Loopa",
-  "description": "Material 3 Expressive cross-platform media tracker for movies, TV series, and anime with AI vibe discovery, episode tracking, and data portability.",
-  "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
-}

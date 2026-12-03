@@ -124,37 +124,26 @@ All geometry is implemented natively on Android via Compose `GenericShape` / vec
 
 ---
 
-## 5. Screen-by-Screen Architecture & Verification
+## 5. Screen-by-Screen Architecture & Verification (V3.0 Unified Model)
 
-1. **Discover Screen**:
-   - Cinematic Spotlight Marquee with duotone/vivid toggle and 2-column technical dossier.
-   - Active Episode Pulse with live wavy progress ring, quick-advance squircle, and show switcher.
-   - AI Semantic Vibe Showcase with stepped-arch silhouettes and animated wavy progress.
-   - Curated Media Mosaic with responsive grid cards and format tags.
-2. **My Lists Screen**:
-   - Media Collection Deck (`Watching`, `Plan to Watch`, `Completed`, `On Hold`, `Dropped`).
-   - Watch Rhythm Telemetry (`Hours`, `Active Shows`, `Episodes`, `Avg Score`).
-   - Welded List & Poster Grid views with inline episode steppers.
-   - Floating Quick Log CTA.
-3. **Search & AI Discovery Screen**:
-   - Floating Pill Search Capsule with pure-white inner well and mode switcher (`[Fast | Gemini AI]`).
-   - Trending Poster Orbit carousel.
-   - Expressive Morphing Polygon Loader during query execution.
-   - AI Match cards with percentage badge and rationale breakdown.
-4. **Media Detail Dossier**:
-   - Edge-to-edge backdrop header with duotone toggle and back navigation.
-   - 2-column metadata dossier.
-   - Detached floating toolbar with status Split Button.
-   - Tactile episode scrubber with `-1 / +1` controls.
-   - Shape-morphing 1-10 rating strip.
-   - Season and episode checklist with 1-tap check-off.
-5. **Settings & Studio Screen**:
-   - Mini-Phone Color World Studio with live previews of all 5 worlds.
-   - Single Light / Dark mode toggle.
-   - Monet Dynamic Color toggle.
-   - Supabase Realtime sync status & offline LWW queue monitor with manual flush button.
-   - 1-Click Data Portability (JSON, CSV, Letterboxd, IMDb, MAL XML, Trakt).
-   - Reduced Motion & Accessibility options.
+Both Android (`app/`) and Web (`website/`) share an identical **3-Primary + 2-Secondary** layout:
+
+1. **Home (`DiscoverScreen` / `renderHome`)**:
+   - Open `LOOPA` header with theme-adaptive `LoopaBrandMark` and a quick `Sign in` / username pill.
+   - `Format Breakdown` 2×2 tabular metric tiles (`Movies Watched`, `Series Watched`, `Anime Watched`, `Total Hours`).
+   - `My Lists` visual collection cards (automatically seeded with `Movies`, `Series`, `Animes` on sign-in) + `+ New Collection`.
+2. **Search (`SearchScreen` / `renderSearch`)**:
+   - Single tonal search capsule (`Search title, genre, actor, or vibe...`) with Fast / AI Vibe mode toggle and `ALL` / `MOVIES` / `SERIES` / `ANIME` filter chips.
+   - 2-row mood prompt chips (hidden while a query is active).
+   - `Personalized For You` recommendation rail with `Like` / `Dislike` / `+ List` actions.
+3. **Settings (`SettingsScreen` / `renderSettings`)**:
+   - `Supabase Cloud Account & LWW Sync` card with email/password inputs, **Show/Hide Password** eye toggle, `Sign In` / `Sign Up`, `Sync Now`, and `Sign Out`.
+   - `Expressive Color Worlds` studio (5 palettes + `System` / `Light` / `Dark` + Android Dynamic Color + Duotone Posters).
+   - Accessibility (`Reduced Motion`, `RTL Layout Direction`) & `Data Portability` (JSON, CSV, Letterboxd, IMDb, MAL XML, Trakt).
+4. **My Lists (Morph-Emerging Secondary)**:
+   - Collection detail view with format/watch-status/genre filters, grid/list toggle, and inline `+1 Ep` steppers.
+5. **Media Detail (Morph-Emerging Secondary)**:
+   - Backdrop header, 2-column metadata dossier, `Watched` Yes/No toggle, `1–10` rating slider, personal notes & diary date, collection membership picker, and season/episode checklist.
 
 ---
 

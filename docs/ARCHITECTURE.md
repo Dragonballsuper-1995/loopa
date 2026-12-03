@@ -1,50 +1,72 @@
-# System Architecture Blueprint
+# Loopa V3.0 — System Architecture Blueprint
 
-## 1. Tech Stack
-- **Web App**: Vanilla HTML5, JavaScript (No bundler), Tailwind CSS. Served via Firebase Hosting.
-- **Android App**: Kotlin, Jetpack Compose, Room (v6+), Coroutines/Flow, Retrofit/Moshi.
-- **Backend/Database**: Supabase (PostgreSQL 15+, Auth, Realtime, REST API).
-- **AI Proxy**: Cloudflare Worker (`loopa-ai-proxy...workers.dev`) interfacing with Google Gemini.
+## 1. Tech Stack Overview
 
-## 2. File & Folder Structure
+| Layer | Technology |
+| :--- | :--- |
+| **Android Client (`app/`)** | Kotlin, Jetpack Compose, Material 3 Expressive, MVVM (`StateFlow`), Room DB v9, Retrofit/Moshi, Supabase Android SDK (`auth`, `postgrest`, `realtime`), Coil, Roborazzi |
+| **Web PWA (`website/`)** | Zero-bundler HTML5 + Vanilla ES Modules (`< 200 KB`), M3E CSS Custom Properties (`m3-expressive-tokens.css` + `app.css`), `IndexedDB` (`IDBStore`), Service Worker (`sw.js` `loopa-m3e-cache-v17`), `supabase-js` v2. Hosted on Vercel, Netlify, and GitHub Pages |
+| **Database & Auth (`supabase/`)** | Supabase PostgreSQL 17 (`media_items`, `watched_episodes`, `collections`), GoTrue Email Auth, Realtime WebSockets, Row-Level Security (`(select auth.uid()) = user_id`), `ON DELETE CASCADE` FKs, server `BEFORE UPDATE` `set_updated_at()` triggers |
+| **Edge Proxy (`ai-proxy-worker/`)** | Cloudflare Worker (`loopa-ai-proxy`) with Wrangler secrets (`GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `TMDB_API_KEY`, `LOOPA_CLIENT_KEY`), `Vary: Origin` CORS, and in-memory + `caches.default` caching |
+
+---
+
+## 2. Project Structure
+
 ```text
 loopa/
-├── app/                  # Android Native Project (Kotlin/Compose)
-│   ├── src/main/java/com/loopa/
-│   │   ├── db/           # Room entities, DAOs, Migrations (MediaItemEntity, PendingOpEntity, etc.)
-│   │   ├── model/        # Remote DTOs (RemoteMediaItem, RemoteWatchedEpisode)
-│   │   ├── network/      # API Services (TMDB, Jikan, Supabase Client setup)
-│   │   ├── repository/   # Offline-first repositories handling DB & Sync
-│   │   ├── ui/           # Jetpack Compose Screens and Theme Definitions
-│   │   └── viewmodel/    # StateFlow management
-├── website/              # Web Frontend (HTML/JS/CSS)
-│   ├── index.html        # Main SPA interface and Tailwind Config
-│   └── js/
-│       ├── api.js        # TMDB/Jikan integrations
-│       ├── app.js        # State, listeners, and view switching
-│       ├── supabase.js   # Supabase DB operations and offline sync queue
-│       └── ui.js         # DOM manipulation and component generation
-├── docs/                 # Core documentation (You are here)
-└── ai-proxy-worker/      # Cloudflare worker code
+├── app/
+│   ├── build.gradle.kts              # V3.0.0 (versionCode 6), Secrets Gradle Plugin
+│   └── src/main/
+│       ├── res/                      # Bundled TTF fonts, adaptive & monochrome vector icons
+│       └── java/com/loopa/
+│           ├── data/                 # LoopaProductionRepository, LocalPreviewLoopaRepository, Portability, ThemeStore
+│           ├── db/                   # Room v9 (MediaItemEntity, WatchedEpisodeEntity, PendingOpEntity)
+│           ├── model/                # MediaItem, CustomCollection, Remote DTOs
+│           ├── network/              # NetworkModule, Supabase, TMDB, AniList, Kitsu, Jikan, LoopaApiService
+│           ├── ui/                   # LoopaAppShell, DiscoverScreen, SearchScreen, MyListsScreen, MediaDetailScreen, SettingsScreen
+│           └── viewmodel/            # LoopaViewModel (MVVM StateFlow + intent routing)
+├── website/
+│   ├── index.html                    # SPA shell & ?v=17 cache-busted assets
+│   ├── manifest.json                 # PWA manifest (any + maskable icons)
+│   ├── sw.js                         # Service Worker (loopa-m3e-cache-v17)
+│   ├── assets/                       # logo.svg, favicon.svg, icon-192/512/maskable-512.png
+│   ├── css/                          # m3-expressive-tokens.css, app.css
+│   ├── i18n/                         # Locale bundles (LTR/RTL)
+│   └── js/                           # app.js, api.js, backend-adapter.js, supabase.js, search-engine.js, portability.js, storage.js
+├── ai-proxy-worker/
+│   ├── wrangler.toml
+│   └── src/                          # index.js, routes/{search,semantic,details,recommendations}, services/*, utils/{cors,cache,normalizer}
+├── supabase/
+│   └── migrations/                   # 20261201000000_audit_fixes.sql
+└── docs/
+    ├── ARCHITECTURE.md               # This file
+    └── DESIGN.md                     # Material 3 Expressive design system spec
 ```
 
-## 3. Data Flow & Offline Synchronization Strategy
+---
 
-The system relies on an **Offline-First, Last-Write-Wins (LWW)** architecture:
-1. **Local Writes**: All user actions (ADD, UPDATE, DELETE, TOGGLE_EPISODE) immediately update local persistence.
-   - **Android**: Inserts/Updates into Room DB.
-   - **Web**: Updates active memory state / `drawerDBEntry`.
-2. **Network Mutation**: The app attempts to push changes to Supabase via REST/Postgrest.
-3. **Queueing (On Failure)**:
-   - **Android**: Appends the mutation (e.g., `UPSERT_MEDIA`, `DELETE_EPISODE`) to `PendingOpEntity` in Room.
-   - **Web**: Appends to `loopa_sync_queue` in LocalStorage.
-4. **Reconnection Flush**: On network restoration (`ConnectivityManager` on Android, `window.ononline` on Web), the queue is flushed FIFO. 
-5. **Conflict Resolution**: The app compares the queued operation's local timestamp against the server's `updated_at` column. Stale ops are discarded; newer ops are applied.
-6. **Realtime**: Changes committed to Supabase broadcast `INSERT/UPDATE/DELETE` actions via Supabase Realtime back to clients to keep connected devices in sync without full polling.
+## 3. Navigation & Screen Model
 
-## 4. AI Recommendation Pipeline
-1. Client constructs context (watched lists, current interactions, watch history).
-2. Request dispatched to Cloudflare Worker.
-3. Cloudflare Worker proxies securely to Google Gemini APIs.
-4. Returns strictly formatted JSON: `{"title": "...", "mediaType": "movie|tv|anime", "genre": "...", "releaseYear": "...", "reasoning": "..."}`.
-5. Client orchestrates background parallel searches across TMDB and Jikan to hydrate posters and IDs for the recommendations.
+Both Android and Web share a unified **3-Primary + 2-Secondary** architecture:
+- **Primary Tabs**: `Home` (`DiscoverScreen`), `Search` (`SearchScreen`), `Settings` (`SettingsScreen`).
+- **Secondary Morph-Emerging Views**: `My Lists` (`MyListsScreen` / collection grid & list) and `Media Detail` (`MediaDetailScreen` / detail sheet).
+- **Home Header Quick Auth**: Displays a `Sign In` pill when signed out (navigating to Settings) and the user's username (`email.substringBefore("@")`) when signed in.
+
+---
+
+## 4. Data Flow & Offline-First LWW Synchronization
+
+1. **Local-First Writes**: Every watchlist, episode, rating, or collection mutation writes immediately to Room DB (`app/`) or `IndexedDB` + `localStorage` (`website/`).
+2. **Offline Queueing**: Failed or offline mutations enqueue into `PendingOpEntity` (Android) or `loopa_sync_queue` (Web).
+3. **Reconnection Flush & Deduplication**: On network restoration (`ConnectivityManager` / `window.ononline`), queued operations flush in causal order. Bulk episode toggles deduplicate on `(user_id, media_id, media_type, season_number, episode_number)` before `upsert`.
+4. **Server-Authoritative Timestamps**: `BEFORE UPDATE` triggers (`public.set_updated_at()`) stamp `updated_at` on `media_items`, `watched_episodes`, and `collections`, while Supabase Realtime broadcasts `INSERT`/`UPDATE`/`DELETE` events to all connected clients.
+5. **Default Starter Collections**: On sign-in, if `public.collections` has `0` rows and `user_metadata.collections_user_cleared` is not `true`, both clients automatically seed `Movies` (`col_movies`), `Series` (`col_series`), and `Animes` (`col_animes`).
+
+---
+
+## 5. Hybrid Search & Edge AI Proxy
+
+- **Fast Search (`/api/search/fast`)**: Parallel edge aggregation across TMDB, AniList, Kitsu, and Jikan with `_cv=2` cache-busting, returning normalized micro-payloads.
+- **AI Vibe Search (`/api/search/semantic` & `/api/recommendations`)**: Routes natural-language prompts and mood chips through `Gemini 2.5 Flash Lite` → `Groq (GPT OSS 120B)` → `OpenRouter` fallback, enriching matches with TMDB/AniList posters.
+- **CORS & Caching Hardening**: `loopa-ai-proxy` emits `Vary: Origin` and `Cache-Control: private, max-age=3600` on dynamic-CORS JSON responses (allowing `loopa.app`, `*.vercel.app`, `*.netlify.app`, `*.pages.dev`, and `localhost`), while storing immutable `bodyText` strings in `memoryCache` to prevent `ReadableStream` lock errors.
