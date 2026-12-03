@@ -334,7 +334,7 @@ const OfflineSync = {
                         delete rowData.updated_at;
                         const { error: upErr } = await db
                             .from('collections')
-                            .upsert(rowData);
+                            .upsert(rowData, { onConflict: 'id,user_id' });
                         if (upErr) throw upErr;
                     } else if (op.type === 'COLLECTION_DELETE') {
                         const { error: delErr } = await db

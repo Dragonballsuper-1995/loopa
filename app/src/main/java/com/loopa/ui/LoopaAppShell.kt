@@ -460,6 +460,7 @@ private fun LoopaNavHost(
                         viewModel.createCollection(name, emoji, accent)
                     },
                     onOpenSearch = onOpenSearch,
+                    onOpenAccount = { navigatePrimary(ROUTE_SETTINGS) },
                     contentPadding = innerPadding,
                 )
             }

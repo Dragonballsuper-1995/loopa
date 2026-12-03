@@ -31,6 +31,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.Login
+import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Search
@@ -90,6 +92,7 @@ fun DiscoverScreen(
     onOpenCollection: (collectionId: String) -> Unit,
     onCreateCollection: (name: String, emoji: String, accentIndex: Int) -> Unit,
     onOpenSearch: () -> Unit = {},
+    onOpenAccount: () -> Unit = {},
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
 ) {
@@ -136,30 +139,79 @@ fun DiscoverScreen(
         verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
         // ═══════════════════════════════════════════════════════════════════════
-        // 1. HOME HEADER (Loopa Brand Mark + "LOOPA")
+        // 1. HOME HEADER (Loopa Brand Mark + "LOOPA" + Sign-in / Username Pill)
         // ═══════════════════════════════════════════════════════════════════════
         item(key = "discover_hub_header") {
+            val signedInUsername = remember(uiState.authEmail) {
+                uiState.authEmail?.trim()?.takeIf { it.isNotEmpty() }?.substringBefore("@")
+            }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .statusBarsPadding()
                     .padding(start = 20.dp, end = 20.dp, top = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                LoopaBrandMark(
-                    size = 34.dp,
-                    loopColor = MaterialTheme.colorScheme.onSurface,
-                    cutoutColor = MaterialTheme.colorScheme.surface,
-                    accentColor = expressive.coralFabBg,
-                )
-                Text(
-                    text = stringResource(R.string.app_name).uppercase(),
-                    style = MaterialTheme.typography.displayMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    LoopaBrandMark(
+                        size = 34.dp,
+                        loopColor = MaterialTheme.colorScheme.onSurface,
+                        cutoutColor = MaterialTheme.colorScheme.surface,
+                        accentColor = expressive.coralFabBg,
+                    )
+                    Text(
+                        text = stringResource(R.string.app_name).uppercase(),
+                        style = MaterialTheme.typography.displayMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+
+                Surface(
+                    onClick = onOpenAccount,
+                    shape = CircleShape,
+                    color = if (signedInUsername != null) {
+                        expressive.activePillBg
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerHigh
+                    },
+                    contentColor = if (signedInUsername != null) {
+                        expressive.onActivePill
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
+                    modifier = Modifier
+                        .defaultMinSize(minHeight = 44.dp)
+                        .testTag("discover_account_toggle"),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(
+                            imageVector = if (signedInUsername != null) {
+                                Icons.Default.AccountCircle
+                            } else {
+                                Icons.AutoMirrored.Filled.Login
+                            },
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Text(
+                            text = signedInUsername ?: stringResource(R.string.settings_account_sign_in),
+                            style = MaterialTheme.typography.labelLarge,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
             }
         }
 

@@ -1267,6 +1267,7 @@ class LoopaProductionRepository(
             val next = listOf(collection) + _customCollections.value
             _customCollections.value = next
             themeStore.setCustomCollections(next)
+            setCollectionsUserClearedFlag(false)
             syncCollectionUpsert(collection)
             collection
         }
@@ -1303,6 +1304,9 @@ class LoopaProductionRepository(
         val next = _customCollections.value.filterNot { it.id == collectionId }
         _customCollections.value = next
         themeStore.setCustomCollections(next)
+        if (next.isEmpty()) {
+            setCollectionsUserClearedFlag(true)
+        }
         syncCollectionDelete(collectionId)
     }
 
@@ -1463,6 +1467,19 @@ class LoopaProductionRepository(
 
     // ── Supabase Auth & Preferences Metadata Sync ─────────────────────────────
 
+    private fun friendlyAuthError(err: Throwable): Throwable {
+        val raw = err.localizedMessage ?: err.message ?: "Authentication failed."
+        val firstLine = raw.lineSequence().firstOrNull()?.trim().orEmpty()
+        val cleaned = when {
+            raw.contains("Invalid login credentials", ignoreCase = true) -> "Invalid email or password."
+            raw.contains("User already registered", ignoreCase = true) -> "User already registered. Try signing in instead."
+            raw.contains("Email not confirmed", ignoreCase = true) -> "Please confirm your email address before signing in."
+            firstLine.isNotEmpty() -> firstLine
+            else -> "Authentication failed."
+        }
+        return IllegalStateException(cleaned, err)
+    }
+
     override suspend fun signIn(email: String, password: String): Result<String?> = withContext(Dispatchers.IO) {
         if (!NetworkModule.isSupabaseConfigured) {
             return@withContext Result.failure(IllegalStateException("Supabase is not configured."))
@@ -1482,7 +1499,7 @@ class LoopaProductionRepository(
                 startRealtimeObservation()
             }
             _authEmail.value
-        }
+        }.recoverCatching { throw friendlyAuthError(it) }
     }
 
     override suspend fun signUp(email: String, password: String): Result<String?> = withContext(Dispatchers.IO) {
@@ -1503,7 +1520,7 @@ class LoopaProductionRepository(
                 startRealtimeObservation()
             }
             user?.email ?: cleanEmail
-        }
+        }.recoverCatching { throw friendlyAuthError(it) }
     }
 
     override suspend fun signOut(): Unit = withContext(Dispatchers.IO) {
@@ -1566,6 +1583,23 @@ class LoopaProductionRepository(
 
     suspend fun addDislikedTitle(title: String) {
         themeStore.addDislikedTitle(title)
+    }
+
+    private suspend fun setCollectionsUserClearedFlag(cleared: Boolean) {
+        if (!enableBackgroundSync || _syncState.value.isOfflineSimulated || !NetworkModule.isSupabaseConfigured) return
+        val user = runCatching { NetworkModule.supabase.auth.currentUserOrNull() }.getOrNull() ?: return
+        val existingFlag = user.userMetadata?.get("collections_user_cleared")?.jsonPrimitive?.booleanOrNull == true
+        if (existingFlag == cleared) return
+        runCatching {
+            val existingMeta = user.userMetadata
+            val mergedMeta = buildJsonObject {
+                existingMeta?.forEach { (k, v) -> put(k, v) }
+                put("collections_user_cleared", cleared)
+            }
+            NetworkModule.supabase.auth.updateUser {
+                data = mergedMeta
+            }
+        }
     }
 
     private suspend fun syncCurrentPreferencesToSupabase(
@@ -1850,11 +1884,29 @@ class LoopaProductionRepository(
                 }.decodeList<RemoteWatchedEpisode>()
             }.getOrNull()
 
-            val remoteCollections = runCatching {
+            var remoteCollections = runCatching {
                 NetworkModule.supabase.postgrest["collections"].select {
                     filter { eq("user_id", user.id) }
                 }.decodeList<RemoteCollection>()
             }.getOrNull()
+
+            if (remoteCollections != null && remoteCollections.isEmpty()) {
+                val userCleared = user.userMetadata?.get("collections_user_cleared")?.jsonPrimitive?.booleanOrNull == true
+                val hasPendingColDeletes = runCatching {
+                    pendingOpDao.getAll().any { it.opType == "DELETE_COLLECTION" }
+                }.getOrDefault(false)
+                if (!userCleared && !hasPendingColDeletes) {
+                    val now = System.currentTimeMillis()
+                    val starterRemote = ThemePreferencesStore.defaultStarterCollections().map {
+                        it.copy(updatedAtMillis = now).toRemote(user.id)
+                    }
+                    runCatching {
+                        NetworkModule.supabase.postgrest["collections"].upsert(starterRemote)
+                    }.onSuccess {
+                        remoteCollections = starterRemote
+                    }
+                }
+            }
 
             reconcileWithRemoteSnapshot(
                 remoteItems = remoteItems,

@@ -283,7 +283,7 @@ export const DefaultLoopaBackendAdapter = {
     const storage = getStorage();
     const uid = getActiveAuthUid();
     if (storage && uid) {
-      // Signed-in Cloud-First: never mix DEFAULT_CUSTOM_COLLECTIONS
+      // Signed-in Cloud-First: use cached user collections, or starter defaults before first sync
       try {
         const raw = storage.getItem(`loopa_collections_${uid}`);
         if (raw !== null) {
@@ -293,7 +293,7 @@ export const DefaultLoopaBackendAdapter = {
           }
         }
       } catch {}
-      return [];
+      return structuredClone(DEFAULT_CUSTOM_COLLECTIONS);
     }
 
     if (storage) {

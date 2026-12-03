@@ -1,6 +1,6 @@
-import { loadLocale, t, toggleDirection, setDirection, getDirection } from './i18n.js?v=16';
-import { exportToJson, exportToCsv, parseImportPayload, downloadFile } from './portability.js?v=16';
-import { LoopaBackendAdapter, DefaultLoopaBackendAdapter, DEFAULT_CUSTOM_COLLECTIONS } from './backend-adapter.js?v=16';
+import { loadLocale, t, toggleDirection, setDirection, getDirection } from './i18n.js?v=17';
+import { exportToJson, exportToCsv, parseImportPayload, downloadFile } from './portability.js?v=17';
+import { LoopaBackendAdapter, DefaultLoopaBackendAdapter, DEFAULT_CUSTOM_COLLECTIONS } from './backend-adapter.js?v=17';
 
 const root = typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : {});
 const storage = (() => {
@@ -162,6 +162,10 @@ export const state = {
   authLoading: false,
   authError: '',
   authMessage: '',
+  authEmailInput: '',
+  authPassInput: '',
+  authPassVisible: false,
+  collectionsUserCleared: false,
   syncStatus: adapter.getSyncStatus(),
 
   // Theme & Accessibility
@@ -588,6 +592,10 @@ function createCustomCollection(name, emoji = '🎬', accentIndex = 0) {
     updatedAtMillis: Date.now(),
   };
   state.customCollections.push(fresh);
+  if (state.user && state.collectionsUserCleared) {
+    state.collectionsUserCleared = false;
+    root.SBAuth?.updateUserMetadata?.({ collections_user_cleared: false }).catch(() => {});
+  }
   if (typeof adapter.createCollection === 'function') {
     adapter.createCollection(fresh, state.customCollections);
   } else {
@@ -1123,6 +1131,14 @@ function renderLoopaBrandMark(size = 36, { stroke = 'var(--on-stage)', cutout = 
   </svg>`;
 }
 
+function displayUsername(user) {
+  if (!user) return '';
+  const metaName = user.user_metadata?.username || user.user_metadata?.display_name || user.user_metadata?.full_name;
+  if (metaName && String(metaName).trim()) return String(metaName).trim();
+  const email = String(user.email || '').trim();
+  return email.includes('@') ? email.split('@')[0] : email || 'Account';
+}
+
 function renderHome() {
   const allCollections = getAllCollections();
   if (state.activeCollectionId) {
@@ -1166,6 +1182,15 @@ function renderHome() {
             ${renderLoopaBrandMark(34, { stroke: 'var(--on-surface)', cutout: 'var(--surface)' })}
             <h1 class="brand-title">LOOPA</h1>
           </div>
+          <button
+            type="button"
+            class="pill-toggle-btn header-auth-pill ${state.user ? 'signed-in' : ''}"
+            data-action="go-account"
+            aria-label="${state.user ? `Account: ${esc(displayUsername(state.user))}` : 'Sign in to Loopa'}"
+          >
+            <span class="material-symbols-rounded" style="font-size:18px;">${state.user ? 'account_circle' : 'login'}</span>
+            <span class="header-auth-name">${state.user ? esc(displayUsername(state.user)) : 'Sign in'}</span>
+          </button>
         </div>
       </section>
 
@@ -1779,8 +1804,20 @@ function renderSettings() {
         ` : `
           <p class="text-pretty" style="margin:0; font-size:13.5px; color:var(--on-surface-variant);">Sign in or create an account to sync your watchlist, episode checkmarks, custom collections, and Color World across Web &amp; Android.</p>
           <div class="auth-form-grid">
-            <input id="authEmailInput" class="m3-input" type="email" placeholder="you@example.com" autocomplete="email" aria-label="Email address" />
-            <input id="authPassInput" class="m3-input" type="password" placeholder="Password (min 6 characters)" autocomplete="current-password" aria-label="Password" />
+            <input id="authEmailInput" class="m3-input" type="email" placeholder="you@example.com" autocomplete="email" aria-label="Email address" value="${esc(state.authEmailInput)}" />
+            <div class="password-input-wrap">
+              <input id="authPassInput" class="m3-input password-input" type="${state.authPassVisible ? 'text' : 'password'}" placeholder="Password (min 6 characters)" autocomplete="current-password" aria-label="Password" value="${esc(state.authPassInput)}" />
+              <button
+                type="button"
+                id="authPassToggleBtn"
+                class="password-toggle-btn"
+                data-action="toggle-auth-pass"
+                aria-label="${state.authPassVisible ? 'Hide password' : 'Show password'}"
+                aria-pressed="${state.authPassVisible ? 'true' : 'false'}"
+              >
+                <span class="material-symbols-rounded" style="font-size:20px;">${state.authPassVisible ? 'visibility_off' : 'visibility'}</span>
+              </button>
+            </div>
           </div>
           ${state.authError ? `<p class="inline-error">${esc(state.authError)}</p>` : ''}
           ${state.authMessage ? `<p style="margin:0; font-size:13px; font-weight:700; color:var(--active-pill-bg);">${esc(state.authMessage)}</p>` : ''}
@@ -2511,9 +2548,33 @@ function bindActionEvents(scope = document) {
       } else if (act === 'close-collection') {
         state.activeCollectionId = null;
         render();
+      } else if (act === 'go-account') {
+        state.tab = 'settings';
+        state.activeCollectionId = null;
+        render();
+        window.scrollTo?.({ top: 0, behavior: 'smooth' });
+        if (!state.user) {
+          setTimeout(() => document.getElementById('authEmailInput')?.focus(), 40);
+        }
+      } else if (act === 'toggle-auth-pass') {
+        state.authPassVisible = !state.authPassVisible;
+        const passInput = document.getElementById('authPassInput');
+        if (passInput) {
+          passInput.type = state.authPassVisible ? 'text' : 'password';
+        }
+        el.setAttribute('aria-label', state.authPassVisible ? 'Hide password' : 'Show password');
+        el.setAttribute('aria-pressed', state.authPassVisible ? 'true' : 'false');
+        const iconSpan = el.querySelector('.material-symbols-rounded');
+        if (iconSpan) {
+          iconSpan.textContent = state.authPassVisible ? 'visibility_off' : 'visibility';
+        }
       } else if (act === 'delete-col') {
         const colId = el.dataset.colId;
         state.customCollections = state.customCollections.filter((c) => c.id !== colId);
+        if (state.user && state.customCollections.length === 0) {
+          state.collectionsUserCleared = true;
+          root.SBAuth?.updateUserMetadata?.({ collections_user_cleared: true }).catch(() => {});
+        }
         if (typeof adapter.deleteCollection === 'function') {
           adapter.deleteCollection(colId, state.customCollections);
         } else {
@@ -2774,6 +2835,8 @@ function bindActionEvents(scope = document) {
         try {
           const user = await adapter.signIn(email, pass);
           state.user = user;
+          state.authPassInput = '';
+          state.authPassVisible = false;
           await hydrateFromSupabase();
           showToast(`Signed in as ${user.email}`);
         } catch (err) {
@@ -2798,6 +2861,8 @@ function bindActionEvents(scope = document) {
           const res = await adapter.signUp(email, pass);
           if (res?.session?.user) {
             state.user = res.session.user;
+            state.authPassInput = '';
+            state.authPassVisible = false;
             await hydrateFromSupabase();
             showToast('Account created & signed in');
           } else {
@@ -2813,6 +2878,10 @@ function bindActionEvents(scope = document) {
         try {
           await adapter.signOut();
           state.user = null;
+          state.collectionsUserCleared = false;
+          state.authEmailInput = '';
+          state.authPassInput = '';
+          state.authPassVisible = false;
           state.catalog = adapter.getGuestCatalog ? adapter.getGuestCatalog() : [];
           state.customCollections = adapter.getGuestCollections ? adapter.getGuestCollections() : structuredClone(DEFAULT_CUSTOM_COLLECTIONS);
           state.activeCollectionId = null;
@@ -3003,6 +3072,22 @@ function bindAllEvents() {
         e.preventDefault();
         clearTimeout(_searchDebounce);
         executeLiveSearch();
+      }
+    };
+  }
+
+  const authEmailInput = document.getElementById('authEmailInput');
+  if (authEmailInput) {
+    authEmailInput.oninput = (e) => { state.authEmailInput = e.target.value; };
+  }
+
+  const authPassInput = document.getElementById('authPassInput');
+  if (authPassInput) {
+    authPassInput.oninput = (e) => { state.authPassInput = e.target.value; };
+    authPassInput.onkeydown = (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        document.querySelector('[data-action="sign-in"]')?.click();
       }
     };
   }
@@ -3250,8 +3335,26 @@ async function hydrateFromSupabase() {
     if (Array.isArray(remoteItems)) {
       mergeRemoteCatalog(remoteItems);
     }
+    state.collectionsUserCleared = Boolean(meta?.collections_user_cleared);
     if (Array.isArray(remoteCollections)) {
-      mergeRemoteCollections(remoteCollections);
+      const { pendingDeleteCollectionIds } = getPendingMutationSets();
+      if (
+        remoteCollections.length === 0 &&
+        !state.collectionsUserCleared &&
+        pendingDeleteCollectionIds.size === 0
+      ) {
+        const now = Date.now();
+        const starter = DEFAULT_CUSTOM_COLLECTIONS.map((c) => ({ ...c, mediaIds: [...c.mediaIds], updatedAtMillis: now }));
+        state.customCollections = starter;
+        if (typeof adapter.saveCustomCollectionsLocalOnly === 'function') {
+          adapter.saveCustomCollectionsLocalOnly(starter, state.user?.id || null);
+        }
+        if (typeof adapter.createCollection === 'function') {
+          await Promise.all(starter.map((col) => adapter.createCollection(col, starter)));
+        }
+      } else {
+        mergeRemoteCollections(remoteCollections);
+      }
     }
     if (meta) {
       if (meta.color_world) state.palette = normalizePaletteId(meta.color_world);

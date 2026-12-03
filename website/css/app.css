@@ -1664,6 +1664,57 @@ p, .text-pretty {
   }
 }
 
+.password-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.password-input-wrap .password-input {
+  width: 100%;
+  padding-inline-end: 48px;
+}
+
+.password-toggle-btn {
+  position: absolute;
+  inset-inline-end: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: var(--on-surface-variant);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.password-toggle-btn:hover {
+  background: var(--surface-container-highest);
+  color: var(--on-surface);
+}
+
+.header-auth-pill {
+  max-width: 210px;
+  padding: 0 14px;
+  min-height: 44px;
+  font-size: 13px;
+}
+
+.header-auth-pill.signed-in {
+  background: var(--active-pill-bg);
+  color: var(--on-active-pill);
+}
+
+.header-auth-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .inline-error {
   color: #C62828;
   font-size: 12.5px;
