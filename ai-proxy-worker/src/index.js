@@ -104,7 +104,7 @@ export default {
             status: tmdbRes.status,
             headers: {
               'Content-Type': tmdbRes.headers.get('Content-Type') || (isImage ? 'image/jpeg' : 'application/json'),
-              'Cache-Control': isImage ? 'public, max-age=604800, s-maxage=2592000, immutable' : 'public, max-age=3600',
+              'Cache-Control': isImage ? 'public, max-age=604800, s-maxage=2592000, immutable' : 'private, max-age=3600',
               ...corsHeaders
             }
           });

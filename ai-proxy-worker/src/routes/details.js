@@ -27,7 +27,7 @@ export async function handleMediaDetails(request, env, ctx) {
     const cachedData = await cached.text();
     return new Response(cachedData, {
       status: 200,
-      headers: { 'Content-Type': 'application/json', ...corsHeaders, 'X-Cache': 'HIT' }
+      headers: { 'Content-Type': 'application/json', 'Cache-Control': 'private, max-age=3600', ...corsHeaders, 'X-Cache': 'HIT' }
     });
   }
 
@@ -58,7 +58,7 @@ export async function handleMediaDetails(request, env, ctx) {
     headers: {
       'Content-Type': 'application/json',
       'X-Cache': 'MISS',
-      'Cache-Control': 'public, max-age=86400, s-maxage=86400',
+      'Cache-Control': 'private, max-age=3600',
       ...corsHeaders
     }
   });

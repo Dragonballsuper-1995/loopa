@@ -51,6 +51,11 @@ export async function setCachedResponse(request, response, ctx, ttlSeconds = 864
     if (typeof caches !== 'undefined' && caches.default) {
       const cache = caches.default;
       const headers = new Headers(clonedForCfCache.headers);
+      headers.delete('Access-Control-Allow-Origin');
+      headers.delete('Access-Control-Allow-Methods');
+      headers.delete('Access-Control-Allow-Headers');
+      headers.delete('Access-Control-Max-Age');
+      headers.delete('Vary');
       headers.set('Cache-Control', `public, max-age=${ttlSeconds}, s-maxage=${ttlSeconds}`);
       
       const responseToCache = new Response(clonedForCfCache.body, {

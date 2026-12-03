@@ -23,12 +23,19 @@ export function isAllowedOrigin(origin) {
 }
 
 export function getCorsHeaders(request, isPublic = false) {
+  if (isPublic) {
+    return {
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Loopa-Client-Key',
+      'Access-Control-Max-Age': '86400',
+    };
+  }
+
   let activeOrigin = 'https://loopa.app';
   if (request) {
     const origin = request.headers.get('Origin');
-    if (isPublic) {
-      activeOrigin = origin || '*';
-    } else if (origin && isAllowedOrigin(origin)) {
+    if (origin && isAllowedOrigin(origin)) {
       activeOrigin = origin;
     }
   }
@@ -38,6 +45,7 @@ export function getCorsHeaders(request, isPublic = false) {
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Loopa-Client-Key',
     'Access-Control-Max-Age': '86400',
+    'Vary': 'Origin',
   };
 }
 
