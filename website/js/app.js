@@ -1,6 +1,6 @@
-import { loadLocale, t, toggleDirection, setDirection, getDirection } from './i18n.js?v=15';
-import { exportToJson, exportToCsv, parseImportPayload, downloadFile } from './portability.js?v=15';
-import { LoopaBackendAdapter, DefaultLoopaBackendAdapter, DEFAULT_CUSTOM_COLLECTIONS } from './backend-adapter.js?v=15';
+import { loadLocale, t, toggleDirection, setDirection, getDirection } from './i18n.js?v=16';
+import { exportToJson, exportToCsv, parseImportPayload, downloadFile } from './portability.js?v=16';
+import { LoopaBackendAdapter, DefaultLoopaBackendAdapter, DEFAULT_CUSTOM_COLLECTIONS } from './backend-adapter.js?v=16';
 
 const root = typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : {});
 const storage = (() => {

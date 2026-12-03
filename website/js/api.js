@@ -50,6 +50,7 @@ const API = {
 
         const url = new URL(`${CONFIG.TMDB_BASE}${endpoint}`);
         url.searchParams.set('language', 'en-US');
+        url.searchParams.set('_cv', '2');
         Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
         const res = await fetch(url.toString(), {
             headers: {
@@ -492,6 +493,7 @@ const API = {
         try {
             const url = new URL(CONFIG.SEARCH_FAST_URL || `${CONFIG.AI_PROXY_URL}/api/search/fast`);
             url.searchParams.set('q', query.trim());
+            url.searchParams.set('_cv', '2');
             if (CONFIG.CLIENT_KEY) {
                 url.searchParams.set('k', CONFIG.CLIENT_KEY);
             }
@@ -523,6 +525,7 @@ const API = {
         try {
             const url = new URL(`${CONFIG.AI_PROXY_URL || 'https://loopa-ai-proxy.sujalsanjay-chhajed2023.workers.dev'}/api/search/semantic`);
             url.searchParams.set('q', cleanQ);
+            url.searchParams.set('_cv', '2');
             if (CONFIG.CLIENT_KEY) {
                 url.searchParams.set('k', CONFIG.CLIENT_KEY);
             }
@@ -669,6 +672,7 @@ const API = {
         try {
             const url = new URL(CONFIG.MEDIA_DETAILS_URL || `${CONFIG.AI_PROXY_URL}/api/media/details`);
             url.searchParams.set('id', id);
+            url.searchParams.set('_cv', '2');
             if (mediaType) url.searchParams.set('type', mediaType);
             if (provider) url.searchParams.set('provider', provider);
             if (CONFIG.CLIENT_KEY) {

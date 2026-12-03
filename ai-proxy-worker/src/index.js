@@ -79,6 +79,8 @@ export default {
         
         // Inject TMDB API Key from environment secrets (images don't require an API key)
         if (!isImage) {
+          targetUrl.searchParams.delete('_cv');
+          targetUrl.searchParams.delete('k');
           targetUrl.searchParams.set('api_key', env.TMDB_API_KEY || env.TMDB_KEY);
         }
 
