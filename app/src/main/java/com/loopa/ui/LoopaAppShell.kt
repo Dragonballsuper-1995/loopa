@@ -323,6 +323,7 @@ fun LoopaAppShell(
                                 selectedFavoritesOnly = selectedFavoritesOnly,
                                 onOpenDetail = ::openMediaDetail,
                                 onOpenSearch = { navigatePrimary(ROUTE_SEARCH) },
+                                onOpenAccount = { navigatePrimary(ROUTE_SETTINGS) },
                                 onOpenCollection = { collectionId ->
                                     selectedCollectionId = collectionId
                                     selectedTypeFilterName = null
@@ -430,6 +431,7 @@ private fun LoopaNavHost(
     selectedFavoritesOnly: Boolean,
     onOpenDetail: (String) -> Unit,
     onOpenSearch: () -> Unit,
+    onOpenAccount: () -> Unit,
     onOpenCollection: (String) -> Unit,
     onClearScopeFilter: () -> Unit,
     onQuickLogClick: () -> Unit,
@@ -460,7 +462,7 @@ private fun LoopaNavHost(
                         viewModel.createCollection(name, emoji, accent)
                     },
                     onOpenSearch = onOpenSearch,
-                    onOpenAccount = { navigatePrimary(ROUTE_SETTINGS) },
+                    onOpenAccount = onOpenAccount,
                     contentPadding = innerPadding,
                 )
             }
