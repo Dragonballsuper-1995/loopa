@@ -828,6 +828,38 @@ const SBWatchedEpisodes = {
 
 // ── Custom Collections (public.collections) ───────────────────────────────────
 
+const LEGACY_COLLECTION_EMOJI_MAP = {
+    '🎬': 'clapper',
+    '📺': 'tv',
+    '⛩️': 'torii',
+    '⛩': 'torii',
+    '🚀': 'rocket',
+    '🌙': 'moon',
+    '🪐': 'planet',
+    '🧠': 'brain',
+    '🔥': 'flame',
+    '💎': 'gem',
+    '🎭': 'masks',
+    '🏆': 'trophy',
+    '👻': 'ghost',
+};
+
+const VALID_COLLECTION_ICONS = new Set([
+    'clapper', 'tv', 'torii', 'rocket', 'moon', 'planet',
+    'brain', 'flame', 'gem', 'masks', 'trophy', 'ghost',
+]);
+
+function normalizeCollectionIcon(raw) {
+    if (typeof window !== 'undefined' && window.LoopaCollectionIcons?.normalizeCollectionIcon) {
+        return window.LoopaCollectionIcons.normalizeCollectionIcon(raw);
+    }
+    const val = String(raw || '').trim();
+    if (!val) return 'clapper';
+    if (LEGACY_COLLECTION_EMOJI_MAP[val]) return LEGACY_COLLECTION_EMOJI_MAP[val];
+    const lower = val.toLowerCase();
+    return VALID_COLLECTION_ICONS.has(lower) ? lower : 'clapper';
+}
+
 const SBCollections = {
     _subscription: null,
 
@@ -839,7 +871,7 @@ const SBCollections = {
             id:           String(col.id),
             user_id:      userId,
             name:         String(col.name || 'Untitled Collection'),
-            emoji:        String(col.emoji || '🎬'),
+            emoji:        normalizeCollectionIcon(col.emoji),
             accent_index: Number.isFinite(Number(col.accentIndex ?? col.accent_index))
                 ? Number(col.accentIndex ?? col.accent_index)
                 : 0,

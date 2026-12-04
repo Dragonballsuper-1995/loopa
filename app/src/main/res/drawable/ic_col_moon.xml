@@ -1,0 +1,15 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Duotone base: crescent moon body -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillAlpha="0.28"
+        android:pathData="M12,3c-4.97,0 -9,4.03 -9,9s4.03,9 9,9c3.71,0 6.89,-2.25 8.26,-5.46c-0.75,0.29 -1.56,0.46 -2.41,0.46c-3.87,0 -7,-3.13 -7,-7c0,-2.18 1,-4.13 2.57,-5.41C12.96,3.21 12.49,3 12,3z" />
+    <!-- Foreground: crisp crescent outline + twinkling star -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M12,3c-4.97,0 -9,4.03 -9,9s4.03,9 9,9c3.92,0 7.24,-2.51 8.48,-6.01c0.18,-0.51 -0.31,-1 -0.82,-0.82C18.67,14.52 17.61,14.7 16.5,14.7c-3.87,0 -7,-3.13 -7,-7c0,-1.35 0.38,-2.61 1.05,-3.68c0.29,-0.46 -0.05,-1.07 -0.59,-1.02C9.29,3.06 10.62,3 12,3zM12,19c-3.86,0 -7,-3.14 -7,-7c0,-3.22 2.18,-5.93 5.14,-6.75C9.57,6.32 9.25,7.55 9.25,8.85c0,4.69 3.81,8.5 8.5,8.5c0.48,0 0.95,-0.04 1.4,-0.12C17.85,18.34 15.1,19 12,19zM18.5,4l0.6,1.4L20.5,6l-1.4,0.6L18.5,8l-0.6,-1.4L16.5,6l1.4,-0.6L18.5,4z" />
+</vector>

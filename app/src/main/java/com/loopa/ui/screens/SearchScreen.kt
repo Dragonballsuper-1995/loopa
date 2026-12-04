@@ -94,6 +94,7 @@ import com.loopa.model.MediaType
 import com.loopa.model.SearchMode
 import com.loopa.model.WatchStatus
 import com.loopa.ui.components.ExpressiveMorphingPolygonLoader
+import com.loopa.ui.components.LoopaCollectionIcon
 import com.loopa.ui.components.LoopaPosterImage
 import com.loopa.ui.components.PillInPillToggle
 import com.loopa.ui.components.mediaTypePluralLabel
@@ -833,9 +834,10 @@ private fun CollectionPickerDialog(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
-                                Text(
-                                    text = collection.emoji,
-                                    style = MaterialTheme.typography.titleMedium,
+                                LoopaCollectionIcon(
+                                    iconKey = collection.emoji,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    size = 20.dp,
                                 )
                                 Text(
                                     text = collection.name,

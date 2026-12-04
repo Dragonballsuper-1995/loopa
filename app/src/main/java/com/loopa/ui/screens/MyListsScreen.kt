@@ -57,6 +57,7 @@ import com.loopa.app.R
 import com.loopa.model.MediaItem
 import com.loopa.model.MediaType
 import com.loopa.model.WatchStatus
+import com.loopa.ui.components.LoopaCollectionIcon
 import com.loopa.ui.components.LoopaPosterImage
 import com.loopa.ui.components.PillInPillToggle
 import com.loopa.ui.components.mediaTypePluralLabel
@@ -131,12 +132,22 @@ fun MyListsScreen(
         }
     }
 
-    val headerTitle = when {
-        activeCollection != null -> "${activeCollection.emoji} ${activeCollection.name}"
+    val headerIconKey = when {
+        activeCollection != null -> activeCollection.emoji
         selectedTypeFilter != null -> when (selectedTypeFilter) {
-            MediaType.MOVIE -> "🎬 ${stringResource(R.string.collection_movies_watchlist)}"
-            MediaType.TV -> "📺 ${stringResource(R.string.collection_tv_series_queue)}"
-            MediaType.ANIME -> "⛩️ ${stringResource(R.string.collection_anime_vault)}"
+            MediaType.MOVIE -> "clapper"
+            MediaType.TV -> "tv"
+            MediaType.ANIME -> "torii"
+        }
+        else -> null
+    }
+
+    val headerTitle = when {
+        activeCollection != null -> activeCollection.name
+        selectedTypeFilter != null -> when (selectedTypeFilter) {
+            MediaType.MOVIE -> stringResource(R.string.collection_movies_watchlist)
+            MediaType.TV -> stringResource(R.string.collection_tv_series_queue)
+            MediaType.ANIME -> stringResource(R.string.collection_anime_vault)
         }
         selectedFavoritesOnly -> "⭐ ${stringResource(R.string.collection_completed_favorites)}"
         else -> stringResource(R.string.lists_header_title)
@@ -205,13 +216,25 @@ fun MyListsScreen(
                                 }
                             }
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = headerTitle,
-                                    style = MaterialTheme.typography.displaySmall.copy(lineBreak = LineBreak.Heading),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    if (headerIconKey != null) {
+                                        LoopaCollectionIcon(
+                                            iconKey = headerIconKey,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            size = 28.dp,
+                                        )
+                                    }
+                                    Text(
+                                        text = headerTitle,
+                                        style = MaterialTheme.typography.displaySmall.copy(lineBreak = LineBreak.Heading),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
                                 Text(
                                     text = pluralStringResource(
                                         R.plurals.titles_count,

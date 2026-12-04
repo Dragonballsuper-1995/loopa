@@ -423,7 +423,7 @@ class LocalPreviewLoopaRepository :
         val collection = CustomCollection(
             id = "col_${UUID.randomUUID().toString().take(8)}",
             name = cleanName,
-            emoji = emoji.trim().ifEmpty { "🎬" },
+            emoji = emoji.trim().ifEmpty { "clapper" },
             accentIndex = accentIndex,
             mediaIds = emptyList(),
             updatedAtMillis = System.currentTimeMillis(),

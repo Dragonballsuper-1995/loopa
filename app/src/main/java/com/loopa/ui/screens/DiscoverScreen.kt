@@ -66,15 +66,15 @@ import com.loopa.app.R
 import com.loopa.model.MediaItem
 import com.loopa.model.MediaType
 import com.loopa.model.WatchStatus
+import com.loopa.ui.components.CollectionIconChoices
 import com.loopa.ui.components.LoopaBrandMark
+import com.loopa.ui.components.LoopaCollectionIcon
 import com.loopa.ui.components.LoopaPosterImage
 import com.loopa.ui.components.WeightMorphingStatTile
 import com.loopa.ui.theme.LoopaExpressiveText
 import com.loopa.ui.theme.LoopaThemeTokens
 import com.loopa.ui.theme.loopaSharedBounds
 import com.loopa.viewmodel.LoopaUiState
-
-private val CollectionEmojiChoices = listOf("🎬", "📺", "⛩️", "🌙", "🪐", "🔥", "💎", "🎭")
 
 private data class VisualCollectionCardModel(
     val id: String,
@@ -405,9 +405,10 @@ private fun VisualCollectionCard(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
                     ) {
-                        Text(
-                            text = model.emoji,
-                            style = MaterialTheme.typography.headlineMedium,
+                        LoopaCollectionIcon(
+                            iconKey = model.emoji,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            size = 32.dp,
                             modifier = Modifier.graphicsLayer { alpha = 0.72f },
                         )
                         Text(
@@ -513,11 +514,16 @@ private fun VisualCollectionCard(
                     color = accentBg,
                     contentColor = accentFg,
                 ) {
-                    Text(
-                        text = model.emoji,
-                        style = MaterialTheme.typography.labelLarge,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
-                    )
+                    Box(
+                        modifier = Modifier.padding(7.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        LoopaCollectionIcon(
+                            iconKey = model.emoji,
+                            tint = accentFg,
+                            size = 18.dp,
+                        )
+                    }
                 }
                 Column(
                     modifier = Modifier.weight(1f),
@@ -570,7 +576,7 @@ private fun CreateCollectionDialog(
     onConfirm: (name: String, emoji: String, accentIndex: Int) -> Unit,
 ) {
     var name by remember { mutableStateOf("") }
-    var selectedEmoji by remember { mutableStateOf(CollectionEmojiChoices.first()) }
+    var selectedEmoji by remember { mutableStateOf(CollectionIconChoices.first()) }
     var selectedAccent by remember { mutableIntStateOf(0) }
 
     AlertDialog(
@@ -600,10 +606,10 @@ private fun CreateCollectionDialog(
                     style = MaterialTheme.typography.labelLarge,
                 )
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(CollectionEmojiChoices) { emoji ->
-                        val selected = selectedEmoji == emoji
+                    items(CollectionIconChoices) { iconId ->
+                        val selected = selectedEmoji == iconId
                         Surface(
-                            onClick = { selectedEmoji = emoji },
+                            onClick = { selectedEmoji = iconId },
                             shape = CircleShape,
                             color = if (selected) MaterialTheme.colorScheme.primaryContainer
                             else MaterialTheme.colorScheme.surfaceContainerHighest,
@@ -618,7 +624,12 @@ private fun CreateCollectionDialog(
                                 ),
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Text(text = emoji, style = MaterialTheme.typography.titleLarge)
+                                LoopaCollectionIcon(
+                                    iconKey = iconId,
+                                    tint = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+                                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    size = 24.dp,
+                                )
                             }
                         }
                     }

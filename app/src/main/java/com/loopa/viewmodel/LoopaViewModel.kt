@@ -549,15 +549,15 @@ class LoopaViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun createCollection(name: String, emoji: String = "🎬", accentIndex: Int = 0) {
+    fun createCollection(name: String, emoji: String = "clapper", accentIndex: Int = 0) {
         if (name.isBlank()) return
         viewModelScope.launch {
             val created = syncRepo().createCollection(name, emoji, accentIndex)
-            _events.emit(LoopaUiEvent.ShowMessage("Created ${created.emoji} ${created.name}"))
+            _events.emit(LoopaUiEvent.ShowMessage("Created ${created.name}"))
         }
     }
 
-    fun createCollectionAndAddMedia(name: String, media: MediaItem, emoji: String = "🎬", accentIndex: Int = 0) {
+    fun createCollectionAndAddMedia(name: String, media: MediaItem, emoji: String = "clapper", accentIndex: Int = 0) {
         if (name.isBlank()) return
         viewModelScope.launch {
             val created = syncRepo().createCollection(name, emoji, accentIndex)
@@ -568,7 +568,7 @@ class LoopaViewModel(application: Application) : AndroidViewModel(application) {
             } else {
                 syncRepo().toggleMediaInCollection(created.id, media.id)
             }
-            _events.emit(LoopaUiEvent.ShowMessage("Added ${media.title} to ${created.emoji} ${created.name}"))
+            _events.emit(LoopaUiEvent.ShowMessage("Added ${media.title} to ${created.name}"))
         }
     }
 

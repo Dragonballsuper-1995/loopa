@@ -85,6 +85,7 @@ import com.loopa.model.MediaItem
 import com.loopa.model.MediaType
 import com.loopa.model.WatchStatus
 import com.loopa.ui.components.EditorialItalicWordmark
+import com.loopa.ui.components.LoopaCollectionIcon
 import com.loopa.ui.components.PillInPillToggle
 import com.loopa.ui.components.mediaTypeSingularLabel
 import com.loopa.ui.theme.LoopaExpressiveText
@@ -1086,9 +1087,10 @@ fun MediaDetailScreen(
                                             onToggleMediaInCollection(collection.id, media.id)
                                         },
                                     )
-                                    Text(
-                                        text = collection.emoji,
-                                        style = MaterialTheme.typography.titleMedium,
+                                    LoopaCollectionIcon(
+                                        iconKey = collection.emoji,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        size = 20.dp,
                                     )
                                     Text(
                                         text = collection.name,

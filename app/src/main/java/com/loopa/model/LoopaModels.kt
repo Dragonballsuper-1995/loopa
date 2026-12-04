@@ -60,7 +60,7 @@ data class ThemePreferences(
 data class CustomCollection(
     val id: String,
     val name: String,
-    val emoji: String = "🎬",
+    val emoji: String = "clapper",
     val accentIndex: Int = 0,
     val mediaIds: List<String> = emptyList(),
     val updatedAtMillis: Long = System.currentTimeMillis(),

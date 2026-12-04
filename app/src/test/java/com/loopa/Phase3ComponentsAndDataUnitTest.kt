@@ -2,9 +2,14 @@ package com.loopa
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.loopa.app.R
 import com.loopa.data.LocalPreviewLoopaRepository
 import com.loopa.data.LoopaPortabilityCodecImpl
 import com.loopa.data.ThemePreferencesStore
+import com.loopa.ui.components.CollectionIconChoices
+import com.loopa.ui.components.collectionIconLabel
+import com.loopa.ui.components.collectionIconRes
+import com.loopa.ui.components.normalizeCollectionIconId
 import com.loopa.model.AiRecommendationParser
 import com.loopa.model.ArtworkKey
 import com.loopa.model.Episode
@@ -701,5 +706,40 @@ class Phase3ComponentsAndDataUnitTest {
         )
         assertTrue(LoopaViewModel.hasUserCreatedCollections(withCustom))
         assertNull(LoopaViewModel.resolveAutoCollectionId(MediaType.MOVIE, withCustom))
+    }
+
+    @Test
+    fun testCollectionIconNormalizationAndDrawableResolution() {
+        assertEquals(12, CollectionIconChoices.size)
+
+        val expectedMappings = listOf(
+            Triple("clapper", "🎬", R.drawable.ic_col_clapper),
+            Triple("tv", "📺", R.drawable.ic_col_tv),
+            Triple("torii", "⛩️", R.drawable.ic_col_torii),
+            Triple("rocket", "🚀", R.drawable.ic_col_rocket),
+            Triple("moon", "🌙", R.drawable.ic_col_moon),
+            Triple("planet", "🪐", R.drawable.ic_col_planet),
+            Triple("brain", "🧠", R.drawable.ic_col_brain),
+            Triple("flame", "🔥", R.drawable.ic_col_flame),
+            Triple("gem", "💎", R.drawable.ic_col_gem),
+            Triple("masks", "🎭", R.drawable.ic_col_masks),
+            Triple("trophy", "🏆", R.drawable.ic_col_trophy),
+            Triple("ghost", "👻", R.drawable.ic_col_ghost),
+        )
+
+        expectedMappings.forEach { (id, legacyEmoji, expectedRes) ->
+            assertEquals(id, normalizeCollectionIconId(id))
+            assertEquals(id, normalizeCollectionIconId(legacyEmoji))
+            assertEquals(expectedRes, collectionIconRes(id))
+            assertEquals(expectedRes, collectionIconRes(legacyEmoji))
+            assertTrue(collectionIconLabel(id).isNotBlank())
+        }
+
+        // Legacy VHS / camera emojis and fallback behavior
+        assertEquals("clapper", normalizeCollectionIconId("📼"))
+        assertEquals(R.drawable.ic_col_clapper, collectionIconRes("📼"))
+        assertEquals("clapper", normalizeCollectionIconId("  "))
+        assertEquals("clapper", normalizeCollectionIconId("unknown_icon"))
+        assertEquals(R.drawable.ic_col_clapper, collectionIconRes("unknown_icon"))
     }
 }

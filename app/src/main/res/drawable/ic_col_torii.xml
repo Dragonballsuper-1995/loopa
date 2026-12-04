@@ -1,0 +1,15 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Duotone base: inner sanctuary arch & pillars -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillAlpha="0.28"
+        android:pathData="M7,9h10v12H7z" />
+    <!-- Foreground: curved kasagi top beam, nuki crossbeam & pillars -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M21.2,4.2C18.5,5.1 15.3,5.5 12,5.5S5.5,5.1 2.8,4.2C2.3,4 1.8,4.4 2,4.9L2.5,6.5C2.6,6.8 2.9,7 3.2,7H5v2H3.5C3.2,9 3,9.2 3,9.5v1C3,10.8 3.2,11 3.5,11H5v10h2.5V11h9v10H19V11h1.5c0.3,0 0.5,-0.2 0.5,-0.5v-1C21,9.2 20.8,9 20.5,9H19V7h1.8c0.3,0 0.6,-0.2 0.7,-0.5L22,4.9C22.2,4.4 21.7,4 21.2,4.2zM16.5,9h-3.3V7h3.3V9zM10.8,9H7.5V7h3.3V9z" />
+</vector>

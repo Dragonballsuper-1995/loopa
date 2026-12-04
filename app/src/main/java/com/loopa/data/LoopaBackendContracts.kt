@@ -43,7 +43,7 @@ interface WatchlistSyncRepository {
     suspend fun addExternalMediaToLibrary(media: MediaItem, status: WatchStatus, collectionId: String? = null): MediaItem
     suspend fun removeMediaFromLibrary(mediaId: String)
     suspend fun mergeImportedItems(items: List<MediaItem>)
-    suspend fun createCollection(name: String, emoji: String = "🎬", accentIndex: Int = 0): CustomCollection
+    suspend fun createCollection(name: String, emoji: String = "clapper", accentIndex: Int = 0): CustomCollection
     suspend fun toggleMediaInCollection(collectionId: String, mediaId: String)
     suspend fun deleteCollection(collectionId: String)
     suspend fun setOfflineSimulation(offline: Boolean)

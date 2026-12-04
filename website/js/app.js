@@ -1,6 +1,13 @@
-import { loadLocale, t, toggleDirection, setDirection, getDirection } from './i18n.js?v=18';
-import { exportToJson, exportToCsv, parseImportPayload, downloadFile } from './portability.js?v=18';
-import { LoopaBackendAdapter, DefaultLoopaBackendAdapter, DEFAULT_CUSTOM_COLLECTIONS } from './backend-adapter.js?v=18';
+import { loadLocale, t, toggleDirection, setDirection, getDirection } from './i18n.js?v=19';
+import { exportToJson, exportToCsv, parseImportPayload, downloadFile } from './portability.js?v=19';
+import { LoopaBackendAdapter, DefaultLoopaBackendAdapter, DEFAULT_CUSTOM_COLLECTIONS } from './backend-adapter.js?v=19';
+import {
+  COLLECTION_ICON_IDS,
+  DEFAULT_COLLECTION_ICON,
+  normalizeCollectionIcon,
+  getCollectionIconLabel,
+  renderCollectionIconSvg,
+} from './collection-icons.js?v=19';
 
 const root = typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : {});
 const storage = (() => {
@@ -16,8 +23,6 @@ const WORLDS = [
   { id: 'solar_cinema', name: 'Solar Cinema', stage: '#FFA970', pill: '#4D1700', accent: '#E05224' },
   { id: 'cyan_surge', name: 'Cyan Surge', stage: '#33C4FF', pill: '#032A42', accent: '#989BFF' },
 ];
-
-const COLLECTION_EMOJIS = ['🎬', '📺', '⛩️', '🚀', '🌙', '🧠', '🔥', '💎', '🎭', '🏆'];
 
 const COLLECTION_ACCENTS = [
   { bg: 'var(--col-0-bg)', fg: 'var(--col-0-fg)' },
@@ -104,7 +109,7 @@ export const state = {
   collectionSort: 'recent',
   newColOpen: false,
   newColName: '',
-  newColEmoji: '🎬',
+  newColEmoji: DEFAULT_COLLECTION_ICON,
   newColAccent: 0,
   newColError: '',
   activeStat: null,
@@ -580,13 +585,13 @@ function toggleMediaInCollection(collectionId, rawItem) {
   render();
 }
 
-function createCustomCollection(name, emoji = '🎬', accentIndex = 0) {
+function createCustomCollection(name, emoji = DEFAULT_COLLECTION_ICON, accentIndex = 0) {
   const trimmed = String(name || '').trim();
   if (!trimmed) return null;
   const fresh = {
     id: `col_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
     name: trimmed,
-    emoji: emoji || '🎬',
+    emoji: normalizeCollectionIcon(emoji),
     accentIndex: Number(accentIndex) % 5,
     mediaIds: [],
     updatedAtMillis: Date.now(),
@@ -1018,7 +1023,7 @@ function renderCollectionDetail(collection) {
           </div>
         </div>
         <div style="display:flex; align-items:center; gap:14px;">
-          <span class="collection-emoji" style="width:54px; height:54px; font-size:26px; background:var(--inactive-pill-bg);">${collection.emoji}</span>
+          <span class="collection-emoji" style="width:54px; height:54px; background:var(--inactive-pill-bg);">${renderCollectionIconSvg(collection.emoji, { size: 28 })}</span>
           <div>
             <h1 style="margin:0; font-family:var(--font-wide); font-weight:700; font-size:clamp(1.5rem, 3.5vw, 2.2rem);">My Lists · ${esc(collection.name)}</h1>
             <div class="tabular" style="font-family:var(--font-mono); font-size:12px; font-weight:700; opacity:0.85;">${formatTitlesCount(items.length)}</div>
@@ -1057,7 +1062,7 @@ function renderCollectionDetail(collection) {
 
       ${items.length === 0 ? `
         <div class="empty-state-box">
-          <div style="font-size:32px;">${collection.emoji}</div>
+          <div style="display:grid; place-items:center; color:var(--on-surface-variant);">${renderCollectionIconSvg(collection.emoji, { size: 36 })}</div>
           <h3 style="margin:0; font-family:var(--font-wide); font-size:18px;">No matching titles in ${esc(collection.name)}</h3>
           <p class="text-pretty" style="margin:0; color:var(--on-surface-variant); max-width:42ch;">Search TMDB, Jikan, or Gemini AI—or tap + to quick-add movies, series, and anime to this collection.</p>
           <div style="display:flex; gap:10px; flex-wrap:wrap; justify-content:center; margin-top:6px;">
@@ -1222,8 +1227,8 @@ function renderHome() {
           <div class="new-collection-creator" id="newColCreator">
             <div class="detail-label">Create Custom Visual Collection</div>
             <div class="emoji-picker-row">
-              ${COLLECTION_EMOJIS.map((em) => `
-                <button type="button" class="emoji-opt ${state.newColEmoji === em ? 'active' : ''}" data-action="pick-col-emoji" data-val="${em}" aria-label="Select emoji ${em}">${em}</button>
+              ${COLLECTION_ICON_IDS.map((iconId) => `
+                <button type="button" class="emoji-opt ${normalizeCollectionIcon(state.newColEmoji) === iconId ? 'active' : ''}" data-action="pick-col-emoji" data-val="${iconId}" aria-label="Select ${esc(getCollectionIconLabel(iconId))} icon" title="${esc(getCollectionIconLabel(iconId))}">${renderCollectionIconSvg(iconId, { size: 22 })}</button>
               `).join('')}
             </div>
             <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
@@ -1241,7 +1246,7 @@ function renderHome() {
 
         ${allCollections.length === 0 ? `
           <div class="empty-state-box">
-            <div style="font-size:30px;">🎬</div>
+            <div style="display:grid; place-items:center; color:var(--on-surface-variant);">${renderCollectionIconSvg(DEFAULT_COLLECTION_ICON, { size: 34 })}</div>
             <h3 style="margin:0; font-family:var(--font-wide); font-size:18px;">No collections yet</h3>
             <p class="text-pretty" style="margin:0; color:var(--on-surface-variant); max-width:42ch;">Create a visual collection to organize your movies, series, and anime.</p>
             <button type="button" class="pill-toggle-btn primary" data-action="toggle-new-col" style="margin-top:6px;">
@@ -1278,7 +1283,7 @@ function renderHome() {
                   `}
                   <div class="collection-footer">
                     <div class="collection-title-row">
-                      <span class="collection-emoji">${col.emoji}</span>
+                      <span class="collection-emoji">${renderCollectionIconSvg(col.emoji, { size: 22 })}</span>
                       <div style="min-width:0;">
                         <div class="collection-name">${esc(col.name)}</div>
                         <div class="collection-count tabular">${formatTitlesCount(col.items.length)}</div>
@@ -2243,7 +2248,7 @@ function renderQuickAddModal() {
             <select id="quickAddCollectionSelect" class="m3-select" style="width:100%;">
               <option value="">None</option>
               ${state.customCollections.map((col) => `
-                <option value="${esc(col.id)}" ${state.quickAddCollectionId === col.id ? 'selected' : ''}>${col.emoji} ${esc(col.name)}</option>
+                <option value="${esc(col.id)}" ${state.quickAddCollectionId === col.id ? 'selected' : ''}>${esc(col.name)}</option>
               `).join('')}
             </select>
           </div>
@@ -2312,7 +2317,7 @@ function renderCollectionPickerModal() {
             const rowAction = isMulti ? 'toggle-col-item' : 'pick-search-collection';
             return `
               <button type="button" class="collection-picker-row ${alreadyIn ? 'active' : ''}" data-action="${rowAction}" data-col-id="${esc(col.id)}" data-id="${esc(targetId)}">
-                <span class="collection-emoji" style="width:40px; height:40px; border-radius:12px; font-size:18px; background:${acc.bg}; color:${acc.fg};">${col.emoji}</span>
+                <span class="collection-emoji" style="width:40px; height:40px; border-radius:12px; background:${acc.bg}; color:${acc.fg};">${renderCollectionIconSvg(col.emoji, { size: 20 })}</span>
                 <div style="flex:1; min-width:0;">
                   <div style="font-weight:700; font-size:14.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(col.name)}</div>
                   <div class="tabular" style="font-family:var(--font-mono); font-size:11px; color:var(--on-surface-variant);">${formatTitlesCount(count)}</div>
@@ -2518,7 +2523,7 @@ function bindActionEvents(scope = document) {
           setTimeout(() => document.getElementById('newColNameInput')?.focus(), 20);
         }
       } else if (act === 'pick-col-emoji') {
-        state.newColEmoji = el.dataset.val;
+        state.newColEmoji = normalizeCollectionIcon(el.dataset.val);
         render();
       } else if (act === 'pick-col-accent') {
         state.newColAccent = Number(el.dataset.idx);

@@ -5,6 +5,8 @@
  * and IndexedDB/localStorage offline persistence with a clean empty guest catalog start.
  */
 
+import { DEFAULT_COLLECTION_ICON, normalizeCollectionIcon } from './collection-icons.js?v=19';
+
 const root = typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : {});
 
 const getStorage = () => {
@@ -30,7 +32,7 @@ export const DEFAULT_CUSTOM_COLLECTIONS = [
   {
     id: 'col_movies',
     name: 'Movies',
-    emoji: '🎬',
+    emoji: 'clapper',
     accentIndex: 0,
     mediaIds: [],
     updatedAtMillis: Date.now(),
@@ -38,7 +40,7 @@ export const DEFAULT_CUSTOM_COLLECTIONS = [
   {
     id: 'col_series',
     name: 'Series',
-    emoji: '📺',
+    emoji: 'tv',
     accentIndex: 1,
     mediaIds: [],
     updatedAtMillis: Date.now(),
@@ -46,7 +48,7 @@ export const DEFAULT_CUSTOM_COLLECTIONS = [
   {
     id: 'col_animes',
     name: 'Animes',
-    emoji: '⛩️',
+    emoji: 'torii',
     accentIndex: 2,
     mediaIds: [],
     updatedAtMillis: Date.now(),
@@ -205,7 +207,7 @@ function remoteCollectionToM3(row) {
   return {
     id: String(row.id),
     name: row.name || 'Untitled Collection',
-    emoji: row.emoji || '🎬',
+    emoji: normalizeCollectionIcon(row.emoji),
     accentIndex: Number.isFinite(Number(row.accent_index ?? row.accentIndex))
       ? Number(row.accent_index ?? row.accentIndex)
       : 0,
@@ -341,11 +343,11 @@ export const DefaultLoopaBackendAdapter = {
 
   async createCollection(colOrName, allCollectionsOrEmoji = null, accentIndex = 0) {
     const col = typeof colOrName === 'object' && colOrName !== null
-      ? colOrName
+      ? { ...colOrName, emoji: normalizeCollectionIcon(colOrName.emoji) }
       : {
           id: `col_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
           name: String(colOrName || '').trim() || 'Untitled Collection',
-          emoji: typeof allCollectionsOrEmoji === 'string' ? allCollectionsOrEmoji : '🎬',
+          emoji: typeof allCollectionsOrEmoji === 'string' ? normalizeCollectionIcon(allCollectionsOrEmoji) : DEFAULT_COLLECTION_ICON,
           accentIndex: Number(accentIndex) % 5,
           mediaIds: [],
           updatedAtMillis: Date.now(),

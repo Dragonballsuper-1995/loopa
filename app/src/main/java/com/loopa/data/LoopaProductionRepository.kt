@@ -1259,7 +1259,7 @@ class LoopaProductionRepository(
             val collection = CustomCollection(
                 id = "col_${UUID.randomUUID().toString().take(8)}",
                 name = cleanName,
-                emoji = emoji.trim().ifEmpty { "🎬" },
+                emoji = emoji.trim().ifEmpty { "clapper" },
                 accentIndex = accentIndex,
                 mediaIds = emptyList(),
                 updatedAtMillis = System.currentTimeMillis(),
@@ -2311,7 +2311,7 @@ class LoopaProductionRepository(
     private fun parseRemoteCollectionFromRecord(record: JsonObject, fallbackUserId: String): RemoteCollection? {
         val id = record.stringField("id") ?: return null
         val name = record.stringField("name") ?: "Collection"
-        val emoji = record.stringField("emoji") ?: "🎬"
+        val emoji = record.stringField("emoji") ?: "clapper"
         val accentIndex = record.intField("accent_index") ?: 0
         val userId = record.stringField("user_id") ?: fallbackUserId
         val updatedAt = record.stringField("updated_at")
@@ -2563,7 +2563,7 @@ class LoopaProductionRepository(
     private fun RemoteCollection.toCustomCollection(): CustomCollection = CustomCollection(
         id = id,
         name = name.ifBlank { "Collection" },
-        emoji = emoji.ifBlank { "🎬" },
+        emoji = emoji.ifBlank { "clapper" },
         accentIndex = accentIndex,
         mediaIds = mediaIds.distinct(),
         updatedAtMillis = parseIsoToEpochMillis(updatedAt).takeIf { it > 0L } ?: System.currentTimeMillis(),

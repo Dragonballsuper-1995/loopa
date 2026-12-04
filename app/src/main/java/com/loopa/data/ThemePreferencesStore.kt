@@ -148,7 +148,7 @@ class ThemePreferencesStore(private val context: Context) {
             CustomCollection(
                 id = "col_movies",
                 name = "Movies",
-                emoji = "🎬",
+                emoji = "clapper",
                 accentIndex = 0,
                 mediaIds = emptyList(),
                 updatedAtMillis = 1_700_000_000_000L,
@@ -156,7 +156,7 @@ class ThemePreferencesStore(private val context: Context) {
             CustomCollection(
                 id = "col_series",
                 name = "Series",
-                emoji = "📺",
+                emoji = "tv",
                 accentIndex = 1,
                 mediaIds = emptyList(),
                 updatedAtMillis = 1_700_000_000_000L,
@@ -164,7 +164,7 @@ class ThemePreferencesStore(private val context: Context) {
             CustomCollection(
                 id = "col_animes",
                 name = "Animes",
-                emoji = "⛩️",
+                emoji = "torii",
                 accentIndex = 2,
                 mediaIds = emptyList(),
                 updatedAtMillis = 1_700_000_000_000L,
