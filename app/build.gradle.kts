@@ -11,7 +11,7 @@ plugins {
 
 android {
   namespace = "com.loopa.app"
-  compileSdk { version = release(36) { minorApiLevel = 1 } }
+  compileSdk { version = release(37) }
 
   defaultConfig {
     applicationId = "com.loopa"
@@ -52,6 +52,11 @@ android {
   compileOptions {
     sourceCompatibility = JavaVersion.VERSION_11
     targetCompatibility = JavaVersion.VERSION_11
+  }
+  kotlin {
+    compilerOptions {
+      freeCompilerArgs.add("-Xskip-metadata-version-check")
+    }
   }
   buildFeatures {
     compose = true
@@ -109,7 +114,9 @@ dependencies {
   implementation(libs.supabase.realtime)
   implementation(libs.ktor.client.okhttp)
   implementation(libs.coil.compose)
-  implementation("dev.chrisbanes.haze:haze:1.7.2")
+  implementation("dev.chrisbanes.haze:haze:2.2.0")
+  implementation("dev.chrisbanes.haze:haze-blur:2.2.0")
+  implementation("dev.chrisbanes.haze:haze-blur-materials:2.2.0")
   implementation(libs.converter.moshi)
   implementation(libs.firebase.ai)
   implementation(libs.firebase.analytics)

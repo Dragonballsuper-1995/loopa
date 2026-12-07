@@ -1,11 +1,16 @@
 package com.loopa.ui
 
 import android.net.Uri
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -18,36 +23,24 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.Movie
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SmartDisplay
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
-import androidx.compose.material3.NavigationRail
-import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -67,12 +60,19 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
@@ -83,9 +83,11 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.loopa.app.R
 import com.loopa.model.MediaType
+import com.loopa.model.ThemeMode
 import com.loopa.model.WatchStatus
 import com.loopa.ui.components.ExpandableCoralPillFabOverlay
 import com.loopa.ui.components.FabMenuAction
+import com.loopa.ui.components.LoopaBrandMark
 import com.loopa.ui.components.mediaTypeSingularLabel
 import com.loopa.ui.screens.DiscoverScreen
 import com.loopa.ui.screens.EmptyExpressiveCard
@@ -98,9 +100,17 @@ import com.loopa.ui.theme.LocalReducedMotion
 import com.loopa.ui.theme.LocalSharedTransitionScope
 import com.loopa.ui.theme.LoopaMotion
 import com.loopa.ui.theme.LoopaThemeTokens
+import com.loopa.ui.theme.SyneDisplayFamily
 import com.loopa.viewmodel.LoopaUiEvent
 import com.loopa.viewmodel.LoopaUiState
 import com.loopa.viewmodel.LoopaViewModel
+import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.blur.HazeBlurStyle
+import dev.chrisbanes.haze.blur.HazeColorEffect
+import dev.chrisbanes.haze.blur.hazeBlur
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.flow.collectLatest
 
 const val ROUTE_DISCOVER = "discover"
@@ -112,15 +122,14 @@ const val ROUTE_DETAIL = "detail/{mediaId}"
 private data class LoopaNavDestination(
     val route: String,
     val labelRes: Int,
-    val selectedIcon: ImageVector,
-    val unselectedIcon: ImageVector,
+    @DrawableRes val iconRes: Int,
     val testTag: String,
 )
 
 private val PrimaryDestinations = listOf(
-    LoopaNavDestination(ROUTE_DISCOVER, R.string.nav_home, Icons.Filled.Home, Icons.Outlined.Home, "nav_discover"),
-    LoopaNavDestination(ROUTE_SEARCH, R.string.nav_search, Icons.Filled.Search, Icons.Outlined.Search, "nav_search"),
-    LoopaNavDestination(ROUTE_SETTINGS, R.string.nav_settings, Icons.Filled.Settings, Icons.Outlined.Settings, "nav_settings"),
+    LoopaNavDestination(ROUTE_DISCOVER, R.string.nav_home, R.drawable.ic_ms_home, "nav_discover"),
+    LoopaNavDestination(ROUTE_SEARCH, R.string.nav_search, R.drawable.ic_ms_search, "nav_search"),
+    LoopaNavDestination(ROUTE_SETTINGS, R.string.nav_settings, R.drawable.ic_ms_settings, "nav_settings"),
 )
 
 @OptIn(ExperimentalSharedTransitionApi::class)
@@ -223,89 +232,30 @@ fun LoopaAppShell(
             }
         }
 
+        val isDarkTheme = when (uiState.themePreferences.themeMode) {
+            ThemeMode.DARK -> true
+            ThemeMode.LIGHT -> false
+            ThemeMode.SYSTEM -> isSystemInDarkTheme()
+        }
+        val hazeState = rememberHazeState()
+
         Box(modifier = Modifier.fillMaxSize()) {
             Scaffold(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .hazeSource(state = hazeState),
                 containerColor = MaterialTheme.colorScheme.surface,
                 contentWindowInsets = WindowInsets(0, 0, 0, 0),
                 snackbarHost = {
                     SnackbarHost(
                         hostState = snackbarHostState,
-                        modifier = Modifier.navigationBarsPadding(),
+                        modifier = Modifier
+                            .navigationBarsPadding()
+                            .padding(bottom = if (!useRail && !isDetailRoute) 76.dp else 0.dp),
                     )
-                },
-                bottomBar = {
-                    if (!useRail && !isDetailRoute) {
-                        NavigationBar(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                            windowInsets = WindowInsets.navigationBars,
-                        ) {
-                            PrimaryDestinations.forEach { dest ->
-                                val selected = currentRoute == dest.route ||
-                                    (dest.route == ROUTE_DISCOVER && currentRoute == ROUTE_MY_LISTS)
-                                NavigationBarItem(
-                                    selected = selected,
-                                    onClick = { navigatePrimary(dest.route) },
-                                    modifier = Modifier.testTag(dest.testTag),
-                                    colors = NavigationBarItemDefaults.colors(
-                                        selectedIconColor = expressive.onActivePill,
-                                        selectedTextColor = MaterialTheme.colorScheme.onSurface,
-                                        indicatorColor = expressive.activePillBg,
-                                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    ),
-                                    icon = {
-                                        Icon(
-                                            imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
-                                            contentDescription = stringResource(dest.labelRes),
-                                        )
-                                    },
-                                    label = {
-                                        Text(
-                                            text = stringResource(dest.labelRes),
-                                            style = MaterialTheme.typography.labelMedium,
-                                        )
-                                    },
-                                )
-                            }
-                        }
-                    }
                 },
             ) { innerPadding ->
                 Row(modifier = Modifier.fillMaxSize()) {
-                    if (useRail) {
-                        NavigationRail(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                            modifier = Modifier
-                                .fillMaxHeight()
-                                .windowInsetsPadding(WindowInsets.statusBars)
-                                .navigationBarsPadding(),
-                        ) {
-                            Spacer(modifier = Modifier.size(16.dp))
-                            PrimaryDestinations.forEach { dest ->
-                                val selected = currentRoute == dest.route ||
-                                    (dest.route == ROUTE_DISCOVER && currentRoute == ROUTE_MY_LISTS)
-                                NavigationRailItem(
-                                    selected = selected,
-                                    onClick = { navigatePrimary(dest.route) },
-                                    modifier = Modifier.testTag(dest.testTag),
-                                    icon = {
-                                        Icon(
-                                            imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
-                                            contentDescription = stringResource(dest.labelRes),
-                                        )
-                                    },
-                                    label = {
-                                        Text(
-                                            text = stringResource(dest.labelRes),
-                                            style = MaterialTheme.typography.labelSmall,
-                                        )
-                                    },
-                                )
-                            }
-                        }
-                    }
-
                     Box(
                         modifier = Modifier
                             .weight(if (isExpanded) 1.05f else 1f)
@@ -376,6 +326,41 @@ fun LoopaAppShell(
                         }
                     }
                 }
+            }
+
+            if (!isDetailRoute) {
+                SplitFloatingTopIslands(
+                    isExpandedLayout = useRail,
+                    isDarkTheme = isDarkTheme,
+                    hazeState = hazeState,
+                    authEmail = uiState.authEmail,
+                    destinations = PrimaryDestinations,
+                    currentRoute = currentRoute,
+                    onBrandClick = { navigatePrimary(ROUTE_DISCOVER) },
+                    onNavigate = ::navigatePrimary,
+                    onToggleTheme = {
+                        viewModel.setThemeMode(if (isDarkTheme) ThemeMode.LIGHT else ThemeMode.DARK)
+                    },
+                    onAccountClick = { navigatePrimary(ROUTE_SETTINGS) },
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                )
+            }
+
+            if (!useRail && !isDetailRoute) {
+                SplitFloatingNavPill(
+                    destinations = PrimaryDestinations,
+                    currentRoute = currentRoute,
+                    isDarkTheme = isDarkTheme,
+                    hazeState = hazeState,
+                    onNavigate = ::navigatePrimary,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .padding(bottom = 14.dp),
+                )
             }
 
             if (showCoralFab || fabExpanded) {
@@ -828,4 +813,282 @@ private fun QuickLogDialog(
             }
         },
     )
+}
+
+@Composable
+private fun rememberLoopaGlassStyle(isDarkTheme: Boolean): HazeBlurStyle {
+    val baseColor = if (isDarkTheme) {
+        MaterialTheme.colorScheme.surfaceContainer
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerLow
+    }
+    val tintColor = baseColor.copy(alpha = if (isDarkTheme) 0.42f else 0.50f)
+    val fallbackColor = baseColor.copy(alpha = if (isDarkTheme) 0.86f else 0.90f)
+    return remember(baseColor, tintColor, fallbackColor) {
+        HazeBlurStyle {
+            blurRadius(22.dp)
+            noiseFactor(0.10f)
+            backgroundColor(baseColor)
+            colorEffects(listOf(HazeColorEffect.tint(tintColor)))
+            fallbackColorEffect(HazeColorEffect.tint(fallbackColor))
+        }
+    }
+}
+
+@Composable
+private fun SplitFloatingTopIslands(
+    isExpandedLayout: Boolean,
+    isDarkTheme: Boolean,
+    hazeState: HazeState,
+    authEmail: String?,
+    destinations: List<LoopaNavDestination>,
+    currentRoute: String,
+    onBrandClick: () -> Unit,
+    onNavigate: (String) -> Unit,
+    onToggleTheme: () -> Unit,
+    onAccountClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val expressive = LoopaThemeTokens.expressive
+    val glassStyle = rememberLoopaGlassStyle(isDarkTheme)
+    val glassBorder = BorderStroke(
+        width = 1.dp,
+        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDarkTheme) 0.45f else 0.55f),
+    )
+    val signedInUsername = remember(authEmail) {
+        authEmail?.trim()?.takeIf { it.isNotEmpty() }?.substringBefore("@")
+    }
+
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // Left Island: LOOPA Brand
+        Surface(
+            shape = CircleShape,
+            color = Color.Transparent,
+            border = glassBorder,
+            shadowElevation = 0.dp,
+            modifier = Modifier
+                .height(48.dp)
+                .shadow(elevation = 10.dp, shape = CircleShape, clip = false)
+                .clip(CircleShape)
+                .hazeBlur(input = HazeInput.Backdrop(hazeState), style = glassStyle)
+                .clickable(onClick = onBrandClick),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .padding(start = 6.dp, end = 16.dp, top = 5.dp, bottom = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(11.dp))
+                        .background(expressive.stageBg),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    LoopaBrandMark(
+                        size = 21.dp,
+                        loopColor = expressive.onStage,
+                        cutoutColor = expressive.stageBg,
+                        accentColor = expressive.coralFabBg,
+                    )
+                }
+                Text(
+                    text = stringResource(R.string.app_name).uppercase(),
+                    style = TextStyle(
+                        fontFamily = SyneDisplayFamily,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 18.sp,
+                        lineHeight = 20.sp,
+                        letterSpacing = (-0.36).sp,
+                    ),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                )
+            }
+        }
+
+        // Center Island on expanded/tablet layouts
+        if (isExpandedLayout) {
+            SplitFloatingNavPill(
+                destinations = destinations,
+                currentRoute = currentRoute,
+                isDarkTheme = isDarkTheme,
+                hazeState = hazeState,
+                onNavigate = onNavigate,
+            )
+        }
+
+        // Right Island: Theme Toggle + Account Pill
+        Surface(
+            shape = CircleShape,
+            color = Color.Transparent,
+            border = glassBorder,
+            shadowElevation = 0.dp,
+            modifier = Modifier
+                .height(48.dp)
+                .shadow(elevation = 10.dp, shape = CircleShape, clip = false)
+                .clip(CircleShape)
+                .hazeBlur(input = HazeInput.Backdrop(hazeState), style = glassStyle),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .padding(5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceContainerLowest)
+                        .border(
+                            width = 1.dp,
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                            shape = CircleShape,
+                        )
+                        .clickable(onClick = onToggleTheme),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painter = painterResource(
+                            if (isDarkTheme) R.drawable.ic_ms_light_mode else R.drawable.ic_ms_dark_mode,
+                        ),
+                        contentDescription = "Toggle theme",
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+
+                val accountBg = if (signedInUsername != null) {
+                    expressive.activePillBg
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainerLowest
+                }
+                val accountFg = if (signedInUsername != null) {
+                    expressive.onActivePill
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                }
+                Row(
+                    modifier = Modifier
+                        .height(38.dp)
+                        .clip(CircleShape)
+                        .background(accountBg)
+                        .then(
+                            if (signedInUsername != null) {
+                                Modifier
+                            } else {
+                                Modifier.border(
+                                    width = 1.dp,
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                                    shape = CircleShape,
+                                )
+                            },
+                        )
+                        .clickable(onClick = onAccountClick)
+                        .padding(start = 10.dp, end = 13.dp)
+                        .testTag("discover_account_toggle"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    Icon(
+                        painter = painterResource(
+                            if (signedInUsername != null) {
+                                R.drawable.ic_ms_account_circle
+                            } else {
+                                R.drawable.ic_ms_login
+                            },
+                        ),
+                        contentDescription = null,
+                        tint = accountFg,
+                        modifier = Modifier.size(17.dp),
+                    )
+                    Text(
+                        text = signedInUsername ?: stringResource(R.string.settings_account_sign_in),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = accountFg,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.widthIn(max = 110.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SplitFloatingNavPill(
+    destinations: List<LoopaNavDestination>,
+    currentRoute: String,
+    isDarkTheme: Boolean,
+    hazeState: HazeState,
+    onNavigate: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val expressive = LoopaThemeTokens.expressive
+    val glassStyle = rememberLoopaGlassStyle(isDarkTheme)
+    val glassBorder = BorderStroke(
+        width = 1.dp,
+        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDarkTheme) 0.45f else 0.55f),
+    )
+
+    Surface(
+        modifier = modifier
+            .height(50.dp)
+            .shadow(elevation = 10.dp, shape = CircleShape, clip = false)
+            .clip(CircleShape)
+            .hazeBlur(input = HazeInput.Backdrop(hazeState), style = glassStyle),
+        shape = CircleShape,
+        color = Color.Transparent,
+        border = glassBorder,
+        shadowElevation = 0.dp,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxHeight()
+                .padding(5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            destinations.forEach { dest ->
+                val selected = currentRoute == dest.route ||
+                    (dest.route == ROUTE_DISCOVER && currentRoute == ROUTE_MY_LISTS)
+                val tabBg = if (selected) expressive.activePillBg else Color.Transparent
+                val tabFg = if (selected) expressive.onActivePill else MaterialTheme.colorScheme.onSurfaceVariant
+
+                Row(
+                    modifier = Modifier
+                        .height(40.dp)
+                        .clip(CircleShape)
+                        .background(tabBg)
+                        .clickable { onNavigate(dest.route) }
+                        .padding(horizontal = 14.dp)
+                        .testTag(dest.testTag),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(
+                        painter = painterResource(dest.iconRes),
+                        contentDescription = stringResource(dest.labelRes),
+                        tint = tabFg,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Text(
+                        text = stringResource(dest.labelRes),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = tabFg,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+    }
 }

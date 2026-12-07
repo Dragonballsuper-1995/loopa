@@ -32,7 +32,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -188,7 +187,7 @@ fun SearchScreen(
         contentPadding = PaddingValues(
             start = 20.dp,
             end = 20.dp,
-            top = 12.dp,
+            top = 72.dp,
             bottom = contentPadding.calculateBottomPadding() + 108.dp,
         ),
         verticalArrangement = Arrangement.spacedBy(18.dp),
@@ -199,14 +198,13 @@ fun SearchScreen(
         item(key = "search_header") {
             Row(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .statusBarsPadding(),
+                    .fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     text = stringResource(R.string.search_header_title),
-                    style = MaterialTheme.typography.headlineMedium.copy(lineBreak = LineBreak.Heading),
+                    style = MaterialTheme.typography.displayMedium.copy(lineBreak = LineBreak.Heading),
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

@@ -34,7 +34,7 @@ val SyneDisplayFamily = FontFamily(
     Font(R.font.syne_bold, FontWeight.Medium),
     Font(R.font.syne_bold, FontWeight.SemiBold),
     Font(R.font.syne_bold, FontWeight.Bold),
-    Font(R.font.syne_bold, FontWeight.ExtraBold),
+    Font(R.font.syne_extrabold, FontWeight.ExtraBold),
 )
 
 val PlusJakartaSansFamily = FontFamily(

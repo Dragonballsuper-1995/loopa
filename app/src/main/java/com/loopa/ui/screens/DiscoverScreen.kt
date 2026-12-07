@@ -1,14 +1,22 @@
 package com.loopa.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -21,29 +29,19 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.filled.Login
-import androidx.compose.material.icons.filled.AccountCircle
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -56,21 +54,25 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.loopa.app.R
 import com.loopa.model.MediaItem
 import com.loopa.model.MediaType
 import com.loopa.model.WatchStatus
 import com.loopa.ui.components.CollectionIconChoices
-import com.loopa.ui.components.LoopaBrandMark
 import com.loopa.ui.components.LoopaCollectionIcon
 import com.loopa.ui.components.LoopaPosterImage
 import com.loopa.ui.components.WeightMorphingStatTile
+import com.loopa.ui.theme.JetBrainsMonoFamily
 import com.loopa.ui.theme.LoopaExpressiveText
 import com.loopa.ui.theme.LoopaThemeTokens
 import com.loopa.ui.theme.loopaSharedBounds
@@ -98,7 +100,7 @@ fun DiscoverScreen(
 ) {
     val expressive = LoopaThemeTokens.expressive
     var activeStatTile by remember { mutableIntStateOf(-1) }
-    var showCreateCollectionDialog by remember { mutableStateOf(false) }
+    var showNewCollectionCreator by remember { mutableStateOf(false) }
 
     val moviesWatched = remember(uiState.catalog) {
         uiState.catalog.count { it.mediaType == MediaType.MOVIE && it.watchStatus == WatchStatus.COMPLETED }
@@ -135,86 +137,12 @@ fun DiscoverScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.surface)
             .testTag("discover_lazy_column"),
-        contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 108.dp),
+        contentPadding = PaddingValues(
+            top = 72.dp,
+            bottom = contentPadding.calculateBottomPadding() + 108.dp,
+        ),
         verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
-        // ═══════════════════════════════════════════════════════════════════════
-        // 1. HOME HEADER (Loopa Brand Mark + "LOOPA" + Sign-in / Username Pill)
-        // ═══════════════════════════════════════════════════════════════════════
-        item(key = "discover_hub_header") {
-            val signedInUsername = remember(uiState.authEmail) {
-                uiState.authEmail?.trim()?.takeIf { it.isNotEmpty() }?.substringBefore("@")
-            }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .padding(start = 20.dp, end = 20.dp, top = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.weight(1f),
-                ) {
-                    LoopaBrandMark(
-                        size = 34.dp,
-                        loopColor = MaterialTheme.colorScheme.onSurface,
-                        cutoutColor = MaterialTheme.colorScheme.surface,
-                        accentColor = expressive.coralFabBg,
-                    )
-                    Text(
-                        text = stringResource(R.string.app_name).uppercase(),
-                        style = MaterialTheme.typography.displayMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-
-                Surface(
-                    onClick = onOpenAccount,
-                    shape = CircleShape,
-                    color = if (signedInUsername != null) {
-                        expressive.activePillBg
-                    } else {
-                        MaterialTheme.colorScheme.surfaceContainerHigh
-                    },
-                    contentColor = if (signedInUsername != null) {
-                        expressive.onActivePill
-                    } else {
-                        MaterialTheme.colorScheme.onSurface
-                    },
-                    modifier = Modifier
-                        .defaultMinSize(minHeight = 44.dp)
-                        .testTag("discover_account_toggle"),
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Icon(
-                            imageVector = if (signedInUsername != null) {
-                                Icons.Default.AccountCircle
-                            } else {
-                                Icons.AutoMirrored.Filled.Login
-                            },
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Text(
-                            text = signedInUsername ?: stringResource(R.string.settings_account_sign_in),
-                            style = MaterialTheme.typography.labelLarge,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-            }
-        }
-
         // ═══════════════════════════════════════════════════════════════════════
         // 2. FORMAT BREAKDOWN METRICS FIRST (2x2 Bento Grid)
         // ═══════════════════════════════════════════════════════════════════════
@@ -279,43 +207,76 @@ fun DiscoverScreen(
         // 3. VISUAL COLLECTIONS + "+ NEW COLLECTION"
         // ═══════════════════════════════════════════════════════════════════════
         item(key = "collections_header") {
-            Row(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = stringResource(R.string.discover_collections_heading),
-                    style = MaterialTheme.typography.headlineMedium.copy(lineBreak = LineBreak.Heading),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f),
-                )
-                Surface(
-                    onClick = { showCreateCollectionDialog = true },
-                    shape = CircleShape,
-                    color = expressive.activePillBg,
-                    contentColor = expressive.onActivePill,
-                    modifier = Modifier
-                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                        .testTag("discover_new_collection_btn"),
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    Text(
+                        text = stringResource(R.string.discover_collections_heading),
+                        style = MaterialTheme.typography.headlineMedium.copy(lineBreak = LineBreak.Heading),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Surface(
+                        onClick = { showNewCollectionCreator = !showNewCollectionCreator },
+                        shape = CircleShape,
+                        color = expressive.activePillBg,
+                        contentColor = expressive.onActivePill,
+                        modifier = Modifier
+                            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                            .testTag("discover_new_collection_btn"),
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Add,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Text(
-                            text = stringResource(R.string.discover_new_collection).removePrefix("+ "),
-                            style = MaterialTheme.typography.labelLarge,
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            if (showNewCollectionCreator) {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_ms_close),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Text(
+                                    text = stringResource(R.string.new_collection_cancel),
+                                    style = TextStyle(
+                                        fontFamily = JetBrainsMonoFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 12.sp,
+                                    ),
+                                )
+                            } else {
+                                Text(
+                                    text = stringResource(R.string.discover_new_collection),
+                                    style = TextStyle(
+                                        fontFamily = JetBrainsMonoFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 12.sp,
+                                    ),
+                                )
+                            }
+                        }
                     }
+                }
+
+                AnimatedVisibility(
+                    visible = showNewCollectionCreator,
+                    enter = fadeIn() + expandVertically(),
+                    exit = fadeOut() + shrinkVertically(),
+                ) {
+                    InlineCreateCollectionCard(
+                        onConfirm = { name, emoji, accentIndex ->
+                            onCreateCollection(name, emoji, accentIndex)
+                            showNewCollectionCreator = false
+                        },
+                        modifier = Modifier.padding(top = 14.dp),
+                    )
                 }
             }
         }
@@ -351,16 +312,6 @@ fun DiscoverScreen(
                 }
             }
         }
-    }
-
-    if (showCreateCollectionDialog) {
-        CreateCollectionDialog(
-            onDismiss = { showCreateCollectionDialog = false },
-            onConfirm = { name, emoji, accentIndex ->
-                onCreateCollection(name, emoji, accentIndex)
-                showCreateCollectionDialog = false
-            },
-        )
     }
 }
 
@@ -405,11 +356,11 @@ private fun VisualCollectionCard(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
                     ) {
-                        LoopaCollectionIcon(
-                            iconKey = model.emoji,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            size = 32.dp,
-                            modifier = Modifier.graphicsLayer { alpha = 0.72f },
+                        Icon(
+                            painter = painterResource(R.drawable.ic_ms_movie_filter),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+                            modifier = Modifier.size(34.dp),
                         )
                         Text(
                             text = "Add your first title",
@@ -570,76 +521,95 @@ private fun collectionAccentColors(accentIndex: Int): Pair<Color, Color> {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun CreateCollectionDialog(
-    onDismiss: () -> Unit,
+private fun InlineCreateCollectionCard(
     onConfirm: (name: String, emoji: String, accentIndex: Int) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
+    val expressive = LoopaThemeTokens.expressive
     var name by remember { mutableStateOf("") }
     var selectedEmoji by remember { mutableStateOf(CollectionIconChoices.first()) }
     var selectedAccent by remember { mutableIntStateOf(0) }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
+    Surface(
         shape = RoundedCornerShape(28.dp),
-        title = {
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("new_collection_creator_card"),
+    ) {
+        Column(
+            modifier = Modifier.padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
             Text(
-                text = stringResource(R.string.new_collection_title),
-                style = MaterialTheme.typography.headlineSmall,
+                text = "CREATE CUSTOM VISUAL COLLECTION",
+                style = LoopaExpressiveText.MonoMetaLabel,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text(stringResource(R.string.new_collection_name_hint)) },
-                    singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("new_collection_name_input"),
-                )
 
-                Text(
-                    text = stringResource(R.string.new_collection_emoji_label),
-                    style = MaterialTheme.typography.labelLarge,
-                )
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(CollectionIconChoices) { iconId ->
-                        val selected = selectedEmoji == iconId
-                        Surface(
-                            onClick = { selectedEmoji = iconId },
-                            shape = CircleShape,
-                            color = if (selected) MaterialTheme.colorScheme.primaryContainer
-                            else MaterialTheme.colorScheme.surfaceContainerHighest,
-                            modifier = Modifier
-                                .size(48.dp)
-                                .then(
-                                    if (selected) Modifier.border(
-                                        2.dp,
-                                        MaterialTheme.colorScheme.primary,
-                                        CircleShape,
-                                    ) else Modifier,
-                                ),
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                LoopaCollectionIcon(
-                                    iconKey = iconId,
-                                    tint = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
-                                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    size = 24.dp,
-                                )
-                            }
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                CollectionIconChoices.forEach { iconId ->
+                    val selected = selectedEmoji == iconId
+                    Surface(
+                        onClick = { selectedEmoji = iconId },
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (selected) {
+                            MaterialTheme.colorScheme.surface
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerHigh
+                        },
+                        border = if (selected) {
+                            BorderStroke(2.dp, expressive.activePillBg)
+                        } else {
+                            null
+                        },
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("new_collection_icon_$iconId"),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            LoopaCollectionIcon(
+                                iconKey = iconId,
+                                tint = if (selected) {
+                                    expressive.activePillBg
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                size = 22.dp,
+                            )
                         }
                     }
                 }
+            }
 
-                Text(
-                    text = stringResource(R.string.new_collection_accent_label),
-                    style = MaterialTheme.typography.labelLarge,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                placeholder = { Text(stringResource(R.string.new_collection_name_hint)) },
+                singleLine = true,
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("new_collection_name_input"),
+            )
+
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     (0..4).forEach { idx ->
                         val (bg, fg) = collectionAccentColors(idx)
                         val selected = selectedAccent == idx
@@ -648,12 +618,14 @@ private fun CreateCollectionDialog(
                                 .size(48.dp)
                                 .clip(CircleShape)
                                 .background(bg)
-                                .then(
-                                    if (selected) Modifier.border(
-                                        3.dp,
-                                        MaterialTheme.colorScheme.onSurface,
-                                        CircleShape,
-                                    ) else Modifier,
+                                .border(
+                                    width = if (selected) 3.dp else 1.dp,
+                                    color = if (selected) {
+                                        expressive.activePillBg
+                                    } else {
+                                        MaterialTheme.colorScheme.outlineVariant
+                                    },
+                                    shape = CircleShape,
                                 )
                                 .clickable(role = Role.RadioButton) { selectedAccent = idx },
                             contentAlignment = Alignment.Center,
@@ -669,27 +641,39 @@ private fun CreateCollectionDialog(
                         }
                     }
                 }
+
+                Surface(
+                    onClick = {
+                        onConfirm(name.trim(), selectedEmoji, selectedAccent)
+                        name = ""
+                    },
+                    enabled = name.isNotBlank(),
+                    shape = CircleShape,
+                    color = if (name.isNotBlank()) {
+                        expressive.activePillBg
+                    } else {
+                        expressive.activePillBg.copy(alpha = 0.45f)
+                    },
+                    contentColor = expressive.onActivePill,
+                    modifier = Modifier
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                        .testTag("new_collection_confirm"),
+                ) {
+                    Box(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.new_collection_create),
+                            style = TextStyle(
+                                fontFamily = JetBrainsMonoFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp,
+                            ),
+                        )
+                    }
+                }
             }
-        },
-        confirmButton = {
-            Button(
-                onClick = { onConfirm(name.trim(), selectedEmoji, selectedAccent) },
-                enabled = name.isNotBlank(),
-                shape = CircleShape,
-                modifier = Modifier
-                    .defaultMinSize(minHeight = 48.dp)
-                    .testTag("new_collection_confirm"),
-            ) {
-                Text(stringResource(R.string.new_collection_create))
-            }
-        },
-        dismissButton = {
-            TextButton(
-                onClick = onDismiss,
-                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
-            ) {
-                Text(stringResource(R.string.new_collection_cancel))
-            }
-        },
-    )
+        }
+    }
 }

@@ -3,10 +3,13 @@ package com.loopa.ui.screens
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,7 +19,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -27,14 +29,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Login
 import androidx.compose.material.icons.automirrored.filled.Logout
-import androidx.compose.material.icons.filled.BrightnessAuto
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.DarkMode
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Sync
-import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
@@ -56,11 +53,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -68,6 +66,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.loopa.app.R
 import com.loopa.model.ExpressivePalette
 import com.loopa.model.ThemeMode
@@ -75,10 +74,12 @@ import com.loopa.ui.components.paletteLabel
 import com.loopa.ui.components.themeModeLabel
 import com.loopa.ui.theme.LoopaExpressiveText
 import com.loopa.ui.theme.LoopaThemeTokens
+import com.loopa.ui.theme.PlusJakartaSansFamily
 import com.loopa.ui.theme.paletteSwatchPreview
 import com.loopa.ui.theme.segmentedItemShape
 import com.loopa.viewmodel.LoopaUiState
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
     uiState: LoopaUiState,
@@ -141,7 +142,7 @@ fun SettingsScreen(
             .background(MaterialTheme.colorScheme.surface)
             .testTag("settings_lazy_column"),
         contentPadding = PaddingValues(
-            top = 12.dp,
+            top = 72.dp,
             bottom = contentPadding.calculateBottomPadding() + 96.dp,
         ),
         verticalArrangement = Arrangement.spacedBy(20.dp),
@@ -151,7 +152,6 @@ fun SettingsScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .statusBarsPadding()
                     .padding(horizontal = 20.dp),
             ) {
                 Text(
@@ -495,43 +495,55 @@ fun SettingsScreen(
                         }
                     }
 
-                    Row(
+                    FlowRow(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 18.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         ThemeMode.entries.forEach { mode ->
                             val selected = prefs.themeMode == mode
-                            val modeIcon = when (mode) {
-                                ThemeMode.SYSTEM -> Icons.Default.BrightnessAuto
-                                ThemeMode.LIGHT -> Icons.Default.LightMode
-                                ThemeMode.DARK -> Icons.Default.DarkMode
+                            val modeIconRes = when (mode) {
+                                ThemeMode.SYSTEM -> R.drawable.ic_ms_brightness_auto
+                                ThemeMode.LIGHT -> R.drawable.ic_ms_light_mode
+                                ThemeMode.DARK -> R.drawable.ic_ms_dark_mode
                             }
                             Surface(
                                 onClick = { onThemeModeChange(mode) },
                                 shape = CircleShape,
-                                color = if (selected) expressive.activePillBg else MaterialTheme.colorScheme.surfaceContainerLowest,
-                                contentColor = if (selected) expressive.onActivePill else MaterialTheme.colorScheme.onSurface,
+                                color = if (selected) {
+                                    expressive.activePillBg
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainerHigh
+                                },
+                                contentColor = if (selected) {
+                                    expressive.onActivePill
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
                                 modifier = Modifier
-                                    .weight(1f)
-                                    .defaultMinSize(minHeight = 48.dp)
+                                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                                     .testTag("theme_mode_${mode.name.lowercase()}"),
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
-                                    horizontalArrangement = Arrangement.Center,
+                                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Icon(
-                                        imageVector = modeIcon,
+                                        painter = painterResource(modeIconRes),
                                         contentDescription = null,
-                                        modifier = Modifier.size(16.dp),
+                                        modifier = Modifier.size(18.dp),
                                     )
-                                    Spacer(modifier = Modifier.width(6.dp))
                                     Text(
                                         text = themeModeLabel(mode),
-                                        style = MaterialTheme.typography.labelLarge,
+                                        style = TextStyle(
+                                            fontFamily = PlusJakartaSansFamily,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 13.sp,
+                                        ),
+                                        maxLines = 1,
                                     )
                                 }
                             }
@@ -539,55 +551,73 @@ fun SettingsScreen(
                     }
 
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                        Row(
+                        Surface(
+                            shape = RoundedCornerShape(18.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainer,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 18.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                                    Text(
+                                        text = stringResource(R.string.settings_dynamic_color_title),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.settings_dynamic_color_subtitle),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                Switch(
+                                    checked = prefs.useDynamicColor,
+                                    onCheckedChange = onDynamicColorChange,
+                                    modifier = Modifier.testTag("settings_dynamic_color_switch"),
+                                )
+                            }
+                        }
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 18.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                                 Text(
-                                    text = stringResource(R.string.settings_dynamic_color_title),
+                                    text = stringResource(R.string.settings_duotone_posters_title),
                                     style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
                                 )
                                 Text(
-                                    text = stringResource(R.string.settings_dynamic_color_subtitle),
+                                    text = stringResource(R.string.settings_duotone_posters_subtitle),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                             Switch(
-                                checked = prefs.useDynamicColor,
-                                onCheckedChange = onDynamicColorChange,
-                                modifier = Modifier.testTag("settings_dynamic_color_switch"),
+                                checked = uiState.duotonePosters,
+                                onCheckedChange = { onToggleDuotone() },
+                                modifier = Modifier.testTag("settings_duotone_switch"),
                             )
                         }
-                    }
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 18.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = stringResource(R.string.settings_duotone_posters_title),
-                                style = MaterialTheme.typography.titleMedium,
-                            )
-                            Text(
-                                text = stringResource(R.string.settings_duotone_posters_subtitle),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        Switch(
-                            checked = uiState.duotonePosters,
-                            onCheckedChange = { onToggleDuotone() },
-                            modifier = Modifier.testTag("settings_duotone_switch"),
-                        )
                     }
                 }
             }
@@ -606,47 +636,45 @@ fun SettingsScreen(
             ) {
                 Column(
                     modifier = Modifier.padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Text(
                         text = "DATA PORTABILITY (IMPORT & EXPORT)",
                         style = LoopaExpressiveText.MonoMetaLabel,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(bottom = 4.dp),
                     )
 
-                    PortabilityRow(
-                        title = stringResource(R.string.settings_export_json),
-                        subtitle = stringResource(R.string.settings_export_json_sub),
-                        icon = Icons.Default.Download,
-                        shape = segmentedItemShape(0, 3),
-                        testTag = "settings_export_json",
-                        onClick = {
-                            pendingExportFormat = "json"
-                            createDocumentLauncher.launch("loopa-watchlist.json")
-                        },
-                    )
-                    PortabilityRow(
-                        title = stringResource(R.string.settings_export_csv),
-                        subtitle = stringResource(R.string.settings_export_csv_sub),
-                        icon = Icons.Default.Download,
-                        shape = segmentedItemShape(1, 3),
-                        testTag = "settings_export_csv",
-                        onClick = {
-                            pendingExportFormat = "csv"
-                            createDocumentLauncher.launch("loopa-watchlist.csv")
-                        },
-                    )
-                    PortabilityRow(
-                        title = stringResource(R.string.settings_import_file),
-                        subtitle = stringResource(R.string.settings_import_file_sub),
-                        icon = Icons.Default.UploadFile,
-                        shape = segmentedItemShape(2, 3),
-                        testTag = "settings_import_file",
-                        onClick = {
-                            openDocumentLauncher.launch(arrayOf("application/json", "text/*", "application/xml", "*/*"))
-                        },
-                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        PortabilityRow(
+                            title = stringResource(R.string.settings_export_json),
+                            iconRes = R.drawable.ic_ms_download,
+                            shape = segmentedItemShape(0, 3),
+                            testTag = "settings_export_json",
+                            onClick = {
+                                pendingExportFormat = "json"
+                                createDocumentLauncher.launch("loopa-watchlist.json")
+                            },
+                        )
+                        PortabilityRow(
+                            title = stringResource(R.string.settings_export_csv),
+                            iconRes = R.drawable.ic_ms_download,
+                            shape = segmentedItemShape(1, 3),
+                            testTag = "settings_export_csv",
+                            onClick = {
+                                pendingExportFormat = "csv"
+                                createDocumentLauncher.launch("loopa-watchlist.csv")
+                            },
+                        )
+                        PortabilityRow(
+                            title = stringResource(R.string.settings_import_file),
+                            iconRes = R.drawable.ic_ms_upload_file,
+                            shape = segmentedItemShape(2, 3),
+                            testTag = "settings_import_file",
+                            onClick = {
+                                openDocumentLauncher.launch(arrayOf("application/json", "text/*", "application/xml", "*/*"))
+                            },
+                        )
+                    }
                 }
             }
         }
@@ -656,8 +684,7 @@ fun SettingsScreen(
 @Composable
 private fun PortabilityRow(
     title: String,
-    subtitle: String,
-    icon: ImageVector,
+    @DrawableRes iconRes: Int,
     shape: RoundedCornerShape,
     testTag: String,
     onClick: () -> Unit,
@@ -665,7 +692,7 @@ private fun PortabilityRow(
     Surface(
         onClick = onClick,
         shape = shape,
-        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        color = MaterialTheme.colorScheme.surfaceContainer,
         modifier = Modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = 64.dp)
@@ -678,31 +705,23 @@ private fun PortabilityRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primaryContainer),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                )
-            }
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            Icon(
+                painter = painterResource(iconRes),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(24.dp),
+            )
+            Text(
+                text = title,
+                style = TextStyle(
+                    fontFamily = PlusJakartaSansFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.5.sp,
+                ),
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

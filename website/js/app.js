@@ -1176,29 +1176,8 @@ function renderHome() {
     { val: `${totalHours}H`, lbl: t('stat_total_hours', 'Total Hours') },
   ];
 
-  const effectiveTheme = resolveEffectiveTheme(state.theme);
-
   return `
     <div class="stage-container">
-      <!-- Open Page Header (De-boxed, sits cleanly on --surface) -->
-      <section class="page-header-open">
-        <div class="top-header-row">
-          <div class="brand-cluster">
-            ${renderLoopaBrandMark(34, { stroke: 'var(--on-surface)', cutout: 'var(--surface)' })}
-            <h1 class="brand-title">LOOPA</h1>
-          </div>
-          <button
-            type="button"
-            class="pill-toggle-btn header-auth-pill ${state.user ? 'signed-in' : ''}"
-            data-action="go-account"
-            aria-label="${state.user ? `Account: ${esc(displayUsername(state.user))}` : 'Sign in to Loopa'}"
-          >
-            <span class="material-symbols-rounded" style="font-size:18px;">${state.user ? 'account_circle' : 'login'}</span>
-            <span class="header-auth-name">${state.user ? esc(displayUsername(state.user)) : 'Sign in'}</span>
-          </button>
-        </div>
-      </section>
-
       <!-- 1. Format Breakdown Metrics (Top of Home) -->
       <section aria-labelledby="formatBreakdownHeading">
         <div class="section-heading">
@@ -2360,6 +2339,12 @@ function render() {
     { id: 'settings', icon: 'settings', label: t('nav_settings') },
   ];
 
+  const effectiveTheme = resolveEffectiveTheme(state.theme);
+  const themeIcon = effectiveTheme === 'dark' ? 'light_mode' : 'dark_mode';
+  const authLabel = state.user ? esc(displayUsername(state.user)) : 'Sign in';
+  const authAria = state.user ? `Account: ${esc(displayUsername(state.user))}` : 'Sign in to Loopa';
+  const authIcon = state.user ? 'account_circle' : 'login';
+
   const mainHtml = state.tab === 'search'
     ? renderSearch()
     : state.tab === 'settings'
@@ -2369,16 +2354,64 @@ function render() {
   const primaryAnimClass = state.primaryAnimate ? 'anim-primary' : '';
 
   appRoot.innerHTML = `
-    <div class="shell">
-      <aside class="nav-rail" aria-label="Primary navigation">
-        ${navItems.map((n) => `
-          <button type="button" class="nav-btn ${state.tab === n.id ? 'active' : ''}" data-nav="${n.id}" aria-current="${state.tab === n.id ? 'page' : 'false'}">
-            <span class="material-symbols-rounded">${n.icon}</span>
-            <span class="label">${esc(n.label)}</span>
-          </button>
-        `).join('')}
-      </aside>
+    <header class="loopa-header-outer" role="banner">
+      <div class="loopa-header-wrap">
+        <!-- Desktop Split Floating Islands (>= 1024px) -->
+        <nav class="loopa-nav-desktop" aria-label="Primary navigation">
+          <div class="island-group island-brand">
+            <button type="button" class="nav-brand-group" data-nav="home" aria-label="Loopa Home">
+              <span class="nav-brand-badge">
+                ${renderLoopaBrandMark(22, { stroke: 'var(--on-stage)', cutout: 'var(--stage-bg)' })}
+              </span>
+              <span>LOOPA</span>
+            </button>
+          </div>
 
+          <div class="island-group island-links nav-center-links" role="tablist" aria-label="Views">
+            ${navItems.map((n) => `
+              <button type="button" class="nav-link-item ${state.tab === n.id ? 'active' : ''}" data-nav="${n.id}" aria-current="${state.tab === n.id ? 'page' : 'false'}">
+                <span class="material-symbols-rounded">${n.icon}</span>
+                <span>${esc(n.label)}</span>
+              </button>
+            `).join('')}
+          </div>
+
+          <div class="island-group island-actions nav-actions-right">
+            <button type="button" class="nav-icon-btn" data-action="toggle-theme-quick" aria-label="Toggle light or dark theme" title="Toggle theme">
+              <span class="material-symbols-rounded" style="font-size:18px;">${themeIcon}</span>
+            </button>
+            <button type="button" class="nav-account-pill ${state.user ? 'signed-in' : ''}" data-action="go-account" aria-label="${authAria}">
+              <span class="material-symbols-rounded" style="font-size:18px;">${authIcon}</span>
+              <span class="header-auth-name">${authLabel}</span>
+            </button>
+          </div>
+        </nav>
+
+        <!-- Mobile Split Floating Islands (< 1024px) -->
+        <nav class="loopa-nav-mobile" aria-label="Mobile header">
+          <div class="mobile-island mobile-island-brand">
+            <button type="button" class="nav-brand-group" data-nav="home" aria-label="Loopa Home">
+              <span class="nav-brand-badge" style="width:30px;height:30px;border-radius:9px;">
+                ${renderLoopaBrandMark(19, { stroke: 'var(--on-stage)', cutout: 'var(--stage-bg)' })}
+              </span>
+              <span style="font-size:16px;">LOOPA</span>
+            </button>
+          </div>
+
+          <div class="mobile-island mobile-island-actions nav-actions-right">
+            <button type="button" class="nav-icon-btn" data-action="toggle-theme-quick" aria-label="Toggle theme" style="width:34px;height:34px;">
+              <span class="material-symbols-rounded" style="font-size:18px;">${themeIcon}</span>
+            </button>
+            <button type="button" class="nav-account-pill ${state.user ? 'signed-in' : ''}" data-action="go-account" aria-label="${authAria}" style="height:34px;padding:0 12px 0 9px;font-size:12.5px;">
+              <span class="material-symbols-rounded" style="font-size:17px;">${authIcon}</span>
+              <span class="header-auth-name">${authLabel}</span>
+            </button>
+          </div>
+        </nav>
+      </div>
+    </header>
+
+    <div class="shell">
       <main class="main-stage">
         <div class="${primaryAnimClass}">
           ${mainHtml}
@@ -2386,11 +2419,11 @@ function render() {
       </main>
     </div>
 
-    <nav class="bottom-nav" aria-label="Bottom navigation">
+    <nav class="mobile-bottom-pill" aria-label="Bottom navigation">
       ${navItems.map((n) => `
-        <button type="button" class="nav-btn ${state.tab === n.id ? 'active' : ''}" data-nav="${n.id}" aria-current="${state.tab === n.id ? 'page' : 'false'}">
+        <button type="button" class="nav-link-item ${state.tab === n.id ? 'active' : ''}" data-nav="${n.id}" aria-current="${state.tab === n.id ? 'page' : 'false'}">
           <span class="material-symbols-rounded">${n.icon}</span>
-          <span class="label">${esc(n.label)}</span>
+          <span>${esc(n.label)}</span>
         </button>
       `).join('')}
     </nav>
