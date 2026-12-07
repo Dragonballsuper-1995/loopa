@@ -1,11 +1,11 @@
-# Loopa V3.0 — System Architecture Blueprint
+# Loopa V3.2 — System Architecture Blueprint
 
 ## 1. Tech Stack Overview
 
 | Layer | Technology |
 | :--- | :--- |
-| **Android Client (`app/`)** | Kotlin, Jetpack Compose, Material 3 Expressive, MVVM (`StateFlow`), Room DB v9, Retrofit/Moshi, Supabase Android SDK (`auth`, `postgrest`, `realtime`), Coil, Roborazzi |
-| **Web PWA (`website/`)** | Zero-bundler HTML5 + Vanilla ES Modules (`< 200 KB`), M3E CSS Custom Properties (`m3-expressive-tokens.css` + `app.css`), `IndexedDB` (`IDBStore`), Service Worker (`sw.js` `loopa-m3e-cache-v17`), `supabase-js` v2. Hosted on Vercel, Netlify, and GitHub Pages |
+| **Android Client (`app/`)** | Kotlin, Jetpack Compose, Material 3 Expressive, Haze 2.2.0, MVVM (`StateFlow`), Room DB v9, Retrofit/Moshi, Supabase Android SDK (`auth`, `postgrest`, `realtime`), Coil, Roborazzi |
+| **Web PWA (`website/`)** | Zero-bundler HTML5 + Vanilla ES Modules (`< 200 KB`), M3E CSS Custom Properties (`m3-expressive-tokens.css` + `app.css`), `IndexedDB` (`IDBStore`), Service Worker (`sw.js` `loopa-m3e-cache-v20`), `supabase-js` v2. Hosted on Vercel, Netlify, and GitHub Pages |
 | **Database & Auth (`supabase/`)** | Supabase PostgreSQL 17 (`media_items`, `watched_episodes`, `collections`), GoTrue Email Auth, Realtime WebSockets, Row-Level Security (`(select auth.uid()) = user_id`), `ON DELETE CASCADE` FKs, server `BEFORE UPDATE` `set_updated_at()` triggers |
 | **Edge Proxy (`ai-proxy-worker/`)** | Cloudflare Worker (`loopa-ai-proxy`) with Wrangler secrets (`GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `TMDB_API_KEY`, `LOOPA_CLIENT_KEY`), `Vary: Origin` CORS, and in-memory + `caches.default` caching |
 
@@ -16,7 +16,7 @@
 ```text
 loopa/
 ├── app/
-│   ├── build.gradle.kts              # V3.0.0 (versionCode 6), Secrets Gradle Plugin
+│   ├── build.gradle.kts              # V3.2.0 (versionCode 8), Haze 2.2.0, Secrets Gradle Plugin
 │   └── src/main/
 │       ├── res/                      # Bundled TTF fonts, adaptive & monochrome vector icons
 │       └── java/com/loopa/
@@ -27,9 +27,9 @@ loopa/
 │           ├── ui/                   # LoopaAppShell, DiscoverScreen, SearchScreen, MyListsScreen, MediaDetailScreen, SettingsScreen
 │           └── viewmodel/            # LoopaViewModel (MVVM StateFlow + intent routing)
 ├── website/
-│   ├── index.html                    # SPA shell & ?v=17 cache-busted assets
+│   ├── index.html                    # SPA shell & ?v=20 cache-busted assets
 │   ├── manifest.json                 # PWA manifest (any + maskable icons)
-│   ├── sw.js                         # Service Worker (loopa-m3e-cache-v17)
+│   ├── sw.js                         # Service Worker (loopa-m3e-cache-v20)
 │   ├── assets/                       # logo.svg, favicon.svg, icon-192/512/maskable-512.png
 │   ├── css/                          # m3-expressive-tokens.css, app.css
 │   ├── i18n/                         # Locale bundles (LTR/RTL)
@@ -51,7 +51,7 @@ loopa/
 Both Android and Web share a unified **3-Primary + 2-Secondary** architecture:
 - **Primary Tabs**: `Home` (`DiscoverScreen`), `Search` (`SearchScreen`), `Settings` (`SettingsScreen`).
 - **Secondary Morph-Emerging Views**: `My Lists` (`MyListsScreen` / collection grid & list) and `Media Detail` (`MediaDetailScreen` / detail sheet).
-- **Home Header Quick Auth**: Displays a `Sign In` pill when signed out (navigating to Settings) and the user's username (`email.substringBefore("@")`) when signed in.
+- **Split Floating Islands Navigation**: Frosted top islands (`LOOPA` brand left, quick Theme toggle + `Sign In`/username pill right) paired with a concentric floating 3-tab pill (`Home`, `Search`, `Settings`) at the bottom on mobile/compact screens or centered at the top on expanded/desktop layouts.
 
 ---
 

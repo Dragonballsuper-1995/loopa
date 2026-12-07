@@ -826,6 +826,7 @@ private fun rememberLoopaGlassStyle(isDarkTheme: Boolean): HazeBlurStyle {
     val fallbackColor = baseColor.copy(alpha = if (isDarkTheme) 0.86f else 0.90f)
     return remember(baseColor, tintColor, fallbackColor) {
         HazeBlurStyle {
+            blurEnabled(true)
             blurRadius(22.dp)
             noiseFactor(0.10f)
             backgroundColor(baseColor)
