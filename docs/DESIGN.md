@@ -150,7 +150,7 @@ Both Android (`app/`) and Web (`website/`) share an identical **3-Primary + 2-Se
 ## 6. Brand Identity, SVG Logos & Multi-Platform Asset System
 
 > [!NOTE]
-> **Finalized Production Identity (v3.5)**: **Variant B — Tactile Loop + Seamless Intersection Play** (`9.5px` capsule infinity stroke paired with a `9.5px` rounded Play Triangle nested at the `(54, 54)` crossover) locked up with the **Syne Bold (`700`)** `Loopa` wordmark.
+> **Finalized Production Identity (v3.5)**: **Variant B: Tactile Loop + Seamless Intersection Play** (`9.5px` capsule infinity stroke paired with a `9.5px` rounded Play Triangle nested at the `(54, 54)` crossover) locked up with the **Syne ExtraBold (`800`)** `Loopa` wordmark.
 
 ### 6.1 Evolution from Legacy v2.3 Assets
 Legacy archives (`legacy_app/` and `legacy_website/assets/`) used a dark-only `#060608` obsidian canvas, a thin white infinity loop with an `#FF5A36` play triangle on the right lobe, hardcoded `#FFFFFF` wordmark text (invisible on light backgrounds), and `#E8A87C` amber documentation icons. Interim `app/` launcher builds wrapped a raster JPG (`loopa_app_icon_1795425577407.jpg`), which could not scale crisply or tint for Android 13+ Material You Monochrome icons.

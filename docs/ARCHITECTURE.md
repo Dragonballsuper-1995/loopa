@@ -1,4 +1,4 @@
-# Loopa V3.2 — System Architecture Blueprint
+# Loopa V3.2: System Architecture Blueprint
 
 ## 1. Tech Stack Overview
 

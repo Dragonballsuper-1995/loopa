@@ -2,7 +2,7 @@
   <br>
   <img src="website/assets/logo.svg" width="210" alt="Loopa Logo">
 
-  <h3>Track every movie, TV series, and anime you watch across Android and Web — with AI vibe search and real-time cloud sync.</h3>
+  <h3>Track every movie, TV series, and anime you watch across Android and Web, with AI vibe search and real-time cloud sync.</h3>
 
   [![Release V3.2](https://img.shields.io/badge/Release-V3.2-CA94FF?style=for-the-badge&logo=github&logoColor=150821&labelColor=260738)](https://github.com/Dragonballsuper-1995/loopa/releases/tag/V3.2)
   [![Android](https://img.shields.io/badge/Android-Kotlin_%C2%B7_Compose-CA94FF?style=for-the-badge&logo=android&logoColor=150821&labelColor=260738)](#quick-start)

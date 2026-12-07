@@ -1,6 +1,6 @@
 <div align="center">
   <img src="../website/assets/logo.svg" alt="Loopa Logo" width="56" />
-  <h1>Loopa V3.0 — Visual Gallery</h1>
+  <h1>Loopa V3.2: Visual Gallery</h1>
   <p><strong>Material 3 Expressive · Web PWA &amp; Android Jetpack Compose</strong></p>
 
   <p>
@@ -21,7 +21,7 @@
     <a href="#7-settings">Settings</a>
   </p>
 
-  <img src="gallery/gallery_preview.webp" alt="Loopa V3.0 Material 3 Visual Gallery Banner" width="100%" />
+  <img src="gallery/gallery_preview.webp" alt="Loopa V3.2 Material 3 Visual Gallery Banner" width="100%" />
 </div>
 
 ---
