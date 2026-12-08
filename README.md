@@ -4,7 +4,7 @@
 
   <h3>Track every movie, TV series, and anime you watch across Android and Web, with AI vibe search and real-time cloud sync.</h3>
 
-  [![Release V3.2](https://img.shields.io/badge/Release-V3.2-CA94FF?style=for-the-badge&logo=github&logoColor=150821&labelColor=260738)](https://github.com/Dragonballsuper-1995/loopa/releases/tag/V3.2)
+  [![Release V3.3](https://img.shields.io/badge/Release-V3.3-CA94FF?style=for-the-badge&logo=github&logoColor=150821&labelColor=260738)](https://github.com/Dragonballsuper-1995/loopa/releases/tag/V3.3)
   [![Android](https://img.shields.io/badge/Android-Kotlin_%C2%B7_Compose-CA94FF?style=for-the-badge&logo=android&logoColor=150821&labelColor=260738)](#quick-start)
   [![Web PWA](https://img.shields.io/badge/Web-PWA_%C2%B7_Zero_Bundler-CA94FF?style=for-the-badge&logo=html5&logoColor=150821&labelColor=260738)](#quick-start)
   [![Backend](https://img.shields.io/badge/Backend-Supabase_%C2%B7_Workers-CA94FF?style=for-the-badge&logo=supabase&logoColor=150821&labelColor=260738)](#architecture)
@@ -13,7 +13,7 @@
 
   [**Open Web App (Vercel)**](https://loopa1.vercel.app/) &nbsp;•&nbsp;
   [**Netlify Mirror**](https://loopa1.netlify.app/) &nbsp;•&nbsp;
-  [**Download Android APK (V3.2)**](https://github.com/Dragonballsuper-1995/loopa/releases/tag/V3.2) &nbsp;•&nbsp;
+  [**Download Android APK (V3.3)**](https://github.com/Dragonballsuper-1995/loopa/releases/tag/V3.3) &nbsp;•&nbsp;
   [**Gallery**](assets/GALLERY.md) &nbsp;•&nbsp;
   [**Design System**](docs/DESIGN.md)
 
@@ -33,7 +33,7 @@
 | **Hybrid Fast + AI Vibe Search** | Exact search across TMDB, AniList, Kitsu, and Jikan, plus natural-language mood search and personalized picks via Gemini 2.5 Flash Lite, Groq, and OpenRouter. |
 | **Unified Media & Episodes** | Log movies, multi-season TV series, and anime with per-episode checkmarks, `1–10` ratings, notes, diary dates, and starter collections (`Movies`, `Series`, `Animes`). |
 | **Offline-First Realtime Sync** | Local-first writes (`Room DB v9` on Android, `IndexedDB` on Web) with queued Last-Write-Wins (LWW) sync and Supabase Realtime updates across devices. |
-| **Material 3 Expressive UI** | Unified `Home`, `Search`, and `Settings` tabs with Split Floating Islands frosted navigation (Haze 2.2.0 on Android + glassmorphism on Web), Material Symbols Rounded icons, 12 unified duotone collection icons, 5 dual-mode Color Worlds (Light & Dark), Android 12+ Dynamic Color, `Reduced Motion`, RTL support, and Duotone posters. |
+| **Material 3 Expressive UI** | Unified `Home`, `Search`, and `Settings` tabs with Split Floating Islands frosted navigation (Haze 2.2.0 on Android + glassmorphism on Web), Material Symbols Rounded icons, 12 unified duotone collection icons, 5 dual-mode Color Worlds (Light & Dark), **Staggered Card Cascade** theme transitions, **Bento** long-press/right-click context menus, Android 12+ Dynamic Color, `Reduced Motion`, RTL support, and Duotone posters. |
 | **Data Portability** | Export to JSON or RFC 4180 CSV, and import from **Letterboxd**, **IMDb**, **MyAnimeList XML**, and **Trakt.tv**. |
 | **Server-Side Secret Isolation** | API keys stay inside the `loopa-ai-proxy` Cloudflare Worker (`Vary: Origin` CORS), while Supabase enforces Row-Level Security (`auth.uid() = user_id`). |
 
