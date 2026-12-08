@@ -232,6 +232,207 @@ function applyTheme(syncRemote = false) {
   }
 }
 
+let _cascadeRunning = false;
+function runCascadeThemeSwitch(triggerEl, updateFn) {
+  const reduced = state.reducedMotion ||
+    (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+  if (reduced || typeof document === 'undefined' || !triggerEl) {
+    updateFn();
+    render();
+    return;
+  }
+  if (_cascadeRunning) return;
+  _cascadeRunning = true;
+  closeBentoContextMenu();
+
+  const bRect = triggerEl.getBoundingClientRect();
+  const ox = bRect.left + bRect.width / 2;
+  const oy = bRect.top + bRect.height / 2;
+
+  const targets = document.querySelectorAll(
+    '.top-island, .nav-pill, .stat-tile, .collection-hero-card, .poster-grid-card, .seg-row, .settings-card, .search-capsule, .detail-sheet'
+  );
+  let maxDelay = 0;
+  targets.forEach((el) => {
+    const r = el.getBoundingClientRect();
+    if (r.width === 0 || r.height === 0) return;
+    const dist = Math.hypot((r.left + r.width / 2) - ox, (r.top + r.height / 2) - oy);
+    const delay = Math.min(260, Math.round(dist * 0.28));
+    if (delay > maxDelay) maxDelay = delay;
+    el.animate(
+      [
+        { transform: 'scale(1) translateY(0px)', opacity: 1 },
+        { transform: 'scale(0.93) translateY(6px)', opacity: 0.72, offset: 0.42 },
+        { transform: 'scale(1.018) translateY(-2px)', opacity: 1, offset: 0.78 },
+        { transform: 'scale(1) translateY(0px)', opacity: 1 }
+      ],
+      { duration: 420, delay, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)' }
+    );
+  });
+
+  setTimeout(() => {
+    updateFn();
+  }, 160);
+
+  setTimeout(() => {
+    _cascadeRunning = false;
+    render();
+  }, maxDelay + 430);
+}
+
+function closeBentoContextMenu() {
+  document.getElementById('loopaBentoOverlay')?.remove();
+}
+
+function openBentoContextMenu(cardEl, rawItem) {
+  closeBentoContextMenu();
+  if (!cardEl || !rawItem) return;
+
+  const item = findCatalogMatch(rawItem) || rawItem;
+  const inLib = Boolean(item.watchStatus && item.watchStatus !== 'none');
+  const isWatched = item.watchStatus === 'completed';
+  const total = totalEps(item);
+  const watched = watchedEps(item);
+  const scoreBadge = item.userRating
+    ? `★ ${item.userRating}/10`
+    : (item.communityScore ? `★ ${Number(item.communityScore).toFixed(1)}` : '—');
+
+  const overlay = document.createElement('div');
+  overlay.id = 'loopaBentoOverlay';
+
+  const backdrop = document.createElement('div');
+  backdrop.className = 'loopa-bento-backdrop';
+  backdrop.addEventListener('click', closeBentoContextMenu);
+  backdrop.addEventListener('contextmenu', (ev) => {
+    ev.preventDefault();
+    closeBentoContextMenu();
+  });
+
+  const rect = cardEl.getBoundingClientRect();
+  const menuWidth = Math.min(window.innerWidth * 0.88, 310);
+  const gap = 14;
+  const spaceRight = window.innerWidth - rect.right;
+  const placeRight = spaceRight >= menuWidth + gap + 12;
+  const left = placeRight
+    ? rect.right + gap
+    : Math.max(12, rect.left - menuWidth - gap);
+  const top = Math.max(14, Math.min(window.innerHeight - 310, rect.top + 8));
+
+  const menu = document.createElement('div');
+  menu.className = 'loopa-bento-menu';
+  menu.setAttribute('role', 'menu');
+  menu.style.left = `${left}px`;
+  menu.style.top = `${top}px`;
+  menu.style.setProperty('--bento-dir', placeRight ? '-14px' : '14px');
+
+  const header = document.createElement('div');
+  header.className = 'loopa-bento-header';
+  header.innerHTML = `
+    <span class="loopa-bento-title">${esc(item.title || 'Untitled')}</span>
+    <span class="loopa-bento-score">${esc(scoreBadge)}</span>
+  `;
+  menu.appendChild(header);
+
+  const actions = [
+    {
+      icon: item.mediaType !== 'movie' && total > 0 && !isWatched ? 'add_circle' : 'task_alt',
+      label: item.mediaType !== 'movie' && total > 0 && !isWatched
+        ? `+1 Ep (${watched}/${total})`
+        : (isWatched ? 'Mark Unwatched' : 'Mark Watched'),
+      hero: true,
+      run: () => {
+        if (item.mediaType !== 'movie' && total > 0 && inLib && !isWatched) {
+          incrementEp(item.id);
+        } else {
+          setItemWatched(rawItem, !isWatched);
+          render();
+        }
+      },
+    },
+    {
+      icon: 'star',
+      label: `Quick Rate (${item.userRating ? `${item.userRating}→${item.userRating >= 10 ? 1 : item.userRating + 1}` : 'Set ★1'})`,
+      run: () => {
+        const target = ensureInCatalog(rawItem, inLib ? item.watchStatus : 'plan_to_watch');
+        const nextRating = target.userRating ? (target.userRating >= 10 ? 1 : target.userRating + 1) : 1;
+        target.userRating = nextRating;
+        target.updatedAt = Date.now();
+        if (state.detailItem?.id === target.id) state.detailItem = target;
+        adapter.saveCatalog(state.catalog, target);
+        showToast(`Rated "${target.title}" ★ ${nextRating}/10`);
+        render();
+      },
+    },
+    {
+      icon: 'folder_open',
+      label: 'Collections',
+      run: () => {
+        state.collectionPickerItem = rawItem;
+        state.collectionPickerMulti = true;
+        state.pickerNewColOpen = false;
+        state.pickerNewColName = '';
+        render();
+      },
+    },
+    {
+      icon: isWatched ? 'replay' : 'check_circle',
+      label: isWatched ? 'Move to Watching' : 'Complete Title',
+      run: () => {
+        setItemWatched(rawItem, !isWatched);
+        render();
+      },
+    },
+    {
+      icon: 'info',
+      label: 'View Details',
+      run: () => {
+        captureMorphOrigin(cardEl);
+        openDetailSheet(rawItem);
+      },
+    },
+    {
+      icon: inLib ? 'delete' : 'add',
+      label: inLib ? 'Remove' : 'Add to Library',
+      danger: inLib,
+      run: () => {
+        if (inLib) {
+          const existing = findCatalogMatch(item.id);
+          if (existing) {
+            existing.watchStatus = 'none';
+            state.catalog = state.catalog.filter((m) => m.id !== existing.id);
+            adapter.saveCatalogLocalOnly(state.catalog);
+            adapter.removeMediaItem(existing);
+            if (state.detailItem?.id === existing.id) state.detailItem.watchStatus = 'none';
+            showToast(`Removed "${existing.title}"`);
+            render();
+          }
+        } else {
+          const added = ensureInCatalog(rawItem, 'plan_to_watch');
+          adapter.saveCatalog(state.catalog, added);
+          showToast(`Added "${added.title}" to Library`);
+          render();
+        }
+      },
+    },
+  ];
+
+  actions.forEach((act) => {
+    const tile = document.createElement('button');
+    tile.type = 'button';
+    tile.className = `loopa-bento-tile ${act.hero ? 'is-hero' : ''} ${act.danger ? 'is-danger' : ''}`;
+    tile.innerHTML = `<span class="material-symbols-rounded" style="font-size:19px;">${act.icon}</span><span>${esc(act.label)}</span>`;
+    tile.addEventListener('click', () => {
+      closeBentoContextMenu();
+      act.run();
+    });
+    menu.appendChild(tile);
+  });
+
+  overlay.appendChild(backdrop);
+  overlay.appendChild(menu);
+  document.body.appendChild(overlay);
+}
+
 function showToast(msg) {
   state.toast = msg;
   const existing = document.getElementById('loopaToast');
@@ -2462,8 +2663,7 @@ function bindActionEvents(scope = document) {
   });
 
   scope.querySelectorAll('[data-open-item]').forEach((el) => {
-    el.onclick = (e) => {
-      if (e.target.closest('button')) return;
+    const resolveRaw = () => {
       const itemId = el.dataset.openItem;
       const jsonStr = el.dataset.itemJson;
       let raw = findCatalogMatch(itemId);
@@ -2475,9 +2675,24 @@ function bindActionEvents(scope = document) {
           || state.personalizedRecs.find((x) => x.id === itemId)
           || state.trendingFeed.find((x) => x.id === itemId);
       }
+      return raw;
+    };
+
+    el.onclick = (e) => {
+      if (e.target.closest('button')) return;
+      const raw = resolveRaw();
       if (raw) {
         captureMorphOrigin(el);
         openDetailSheet(raw);
+      }
+    };
+
+    el.oncontextmenu = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const raw = resolveRaw();
+      if (raw) {
+        openBentoContextMenu(el, raw);
       }
     };
   });
@@ -2491,9 +2706,10 @@ function bindActionEvents(scope = document) {
         state.duotone = !state.duotone;
         render();
       } else if (act === 'toggle-theme-quick') {
-        state.theme = resolveEffectiveTheme(state.theme) === 'dark' ? 'light' : 'dark';
-        applyTheme(true);
-        render();
+        runCascadeThemeSwitch(el, () => {
+          state.theme = resolveEffectiveTheme(state.theme) === 'dark' ? 'light' : 'dark';
+          applyTheme(true);
+        });
       } else if (act === 'inc-ep') {
         incrementEp(el.dataset.id);
       } else if (act === 'toggle-watched') {
@@ -2851,13 +3067,15 @@ function bindActionEvents(scope = document) {
           showToast('Metadata synced');
         }
       } else if (act === 'set-palette') {
-        state.palette = el.dataset.val;
-        applyTheme(true);
-        render();
+        runCascadeThemeSwitch(el, () => {
+          state.palette = el.dataset.val;
+          applyTheme(true);
+        });
       } else if (act === 'set-theme') {
-        state.theme = el.dataset.val;
-        applyTheme(true);
-        render();
+        runCascadeThemeSwitch(el, () => {
+          state.theme = el.dataset.val;
+          applyTheme(true);
+        });
       } else if (act === 'sign-in') {
         const email = document.getElementById('authEmailInput')?.value.trim();
         const pass = document.getElementById('authPassInput')?.value;
@@ -3501,7 +3719,9 @@ export async function boot() {
   if (typeof document !== 'undefined') {
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
-        if (state.collectionPickerItem) {
+        if (document.getElementById('loopaBentoOverlay')) {
+          closeBentoContextMenu();
+        } else if (state.collectionPickerItem) {
           state.collectionPickerItem = null;
           render();
         } else if (state.detailItem) {

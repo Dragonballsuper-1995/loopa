@@ -2261,3 +2261,97 @@ p, .text-pretty {
 .loopa-splash-wordmark .wordmark-path {
   fill: var(--on-surface);
 }
+
+/* ==========================================================================
+   Loopa Finalized Bento Right-Click Context Menu (Bordered, No Blur, Left/Right)
+   ========================================================================== */
+.loopa-bento-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: transparent;
+  backdrop-filter: none;
+}
+
+.loopa-bento-menu {
+  position: fixed;
+  z-index: 1210;
+  width: min(88vw, 310px);
+  padding: 12px;
+  border-radius: 26px;
+  background: var(--surface-container-low);
+  color: var(--on-surface);
+  border: 2px solid var(--outline-variant);
+  box-shadow: var(--shadow-elevated);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  opacity: 0;
+  transform: translateX(var(--bento-dir, -14px)) scale(0.94);
+  animation: loopaBentoIn 220ms var(--spring-bouncy) forwards;
+}
+
+@keyframes loopaBentoIn {
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+.loopa-bento-header {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 4px 4px;
+  font-family: var(--font-wide);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.loopa-bento-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.loopa-bento-score {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--on-surface-variant);
+  flex-shrink: 0;
+}
+
+.loopa-bento-tile {
+  border: 0;
+  border-radius: 18px;
+  padding: 11px 12px;
+  background: var(--surface-container);
+  color: var(--on-surface);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  cursor: pointer;
+  font-family: var(--font-body);
+  font-size: 12.5px;
+  font-weight: 700;
+  text-align: left;
+  transition: transform 150ms var(--spring-bouncy), background 150ms ease;
+}
+
+.loopa-bento-tile:hover {
+  transform: scale(1.03);
+}
+
+.loopa-bento-tile.is-hero {
+  background: var(--stage-bg);
+  color: var(--on-stage);
+}
+
+.loopa-bento-tile.is-danger {
+  background: var(--coral-fab);
+  color: var(--on-coral-fab);
+}

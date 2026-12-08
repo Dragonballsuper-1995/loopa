@@ -62,7 +62,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -85,10 +89,16 @@ import com.loopa.app.R
 import com.loopa.model.MediaType
 import com.loopa.model.ThemeMode
 import com.loopa.model.WatchStatus
+import com.loopa.ui.components.BentoMediaMenuController
+import com.loopa.ui.components.BentoMediaMenuOverlay
 import com.loopa.ui.components.ExpandableCoralPillFabOverlay
 import com.loopa.ui.components.FabMenuAction
+import com.loopa.ui.components.LocalBentoMediaMenuController
+import com.loopa.ui.components.LocalThemeCascadeController
 import com.loopa.ui.components.LoopaBrandMark
 import com.loopa.ui.components.mediaTypeSingularLabel
+import com.loopa.ui.components.rememberThemeCascadeController
+import com.loopa.ui.components.themeCascadeWave
 import com.loopa.ui.screens.DiscoverScreen
 import com.loopa.ui.screens.EmptyExpressiveCard
 import com.loopa.ui.screens.MediaDetailScreen
@@ -238,8 +248,22 @@ fun LoopaAppShell(
             ThemeMode.SYSTEM -> isSystemInDarkTheme()
         }
         val hazeState = rememberHazeState()
+        val cascadeController = rememberThemeCascadeController()
+        val bentoMenuController = remember { BentoMediaMenuController() }
+        var rootSize by remember { mutableStateOf(Size.Zero) }
+        var pendingBentoCollectionMedia by remember { mutableStateOf<com.loopa.model.MediaItem?>(null) }
 
-        Box(modifier = Modifier.fillMaxSize()) {
+        CompositionLocalProvider(
+            LocalThemeCascadeController provides cascadeController,
+            LocalBentoMediaMenuController provides bentoMenuController,
+        ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .onGloballyPositioned { coords ->
+                    rootSize = Size(coords.size.width.toFloat(), coords.size.height.toFloat())
+                },
+        ) {
             Scaffold(
                 modifier = Modifier
                     .fillMaxSize()
@@ -345,7 +369,8 @@ fun LoopaAppShell(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                        .themeCascadeWave(),
                 )
             }
 
@@ -359,7 +384,8 @@ fun LoopaAppShell(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .navigationBarsPadding()
-                        .padding(bottom = 14.dp),
+                        .padding(bottom = 14.dp)
+                        .themeCascadeWave(),
                 )
             }
 
@@ -374,6 +400,97 @@ fun LoopaAppShell(
                         .navigationBarsPadding(),
                 )
             }
+
+            bentoMenuController.activeItem?.let { menuItem ->
+                val inLibrary = uiState.catalog.any { it.id == menuItem.id }
+                BentoMediaMenuOverlay(
+                    item = menuItem,
+                    anchorBounds = bentoMenuController.anchorBounds,
+                    rootSize = rootSize,
+                    inLibrary = inLibrary,
+                    hasCustomCollections = uiState.customCollections.isNotEmpty(),
+                    onIncrementEpisode = { media ->
+                        viewModel.incrementEpisode(media.id) { epNum, title ->
+                            context.getString(R.string.detail_episode_logged, epNum, title)
+                        }
+                    },
+                    onToggleWatched = { media ->
+                        val nextStatus = if (media.watchStatus == WatchStatus.COMPLETED) {
+                            if (media.watchedEpisodes > 0) WatchStatus.WATCHING else WatchStatus.PLAN_TO_WATCH
+                        } else {
+                            WatchStatus.COMPLETED
+                        }
+                        val msg = if (nextStatus == WatchStatus.COMPLETED) {
+                            "Marked \"${media.title}\" as Watched"
+                        } else {
+                            "Moved \"${media.title}\" to Watching"
+                        }
+                        viewModel.updateWatchStatus(media.id, nextStatus, msg)
+                    },
+                    onQuickRate = { media, nextRating ->
+                        viewModel.updateRating(media.id, nextRating)
+                        viewModel.emitMessage("Rated \"${media.title}\" ★ $nextRating/10")
+                    },
+                    onCycleOrAddCollection = { media ->
+                        if (uiState.customCollections.isNotEmpty()) {
+                            pendingBentoCollectionMedia = media
+                        } else {
+                            viewModel.addFromSearch(media)
+                        }
+                    },
+                    onOpenDetail = ::openMediaDetail,
+                    onRemoveFromLibrary = { media ->
+                        viewModel.removeMediaFromLibrary(media.id, "Removed \"${media.title}\"")
+                    },
+                    onAddToLibrary = { media ->
+                        viewModel.addFromSearch(media)
+                    },
+                    onDismiss = bentoMenuController::dismiss,
+                )
+            }
+
+            pendingBentoCollectionMedia?.let { target ->
+                AlertDialog(
+                    onDismissRequest = { pendingBentoCollectionMedia = null },
+                    title = { Text(target.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            uiState.customCollections.forEach { col ->
+                                val contains = target.id in col.mediaIds
+                                Surface(
+                                    onClick = {
+                                        if (uiState.catalog.none { it.id == target.id }) {
+                                            viewModel.addFromSearch(target, selectedCollectionId = col.id)
+                                        } else {
+                                            viewModel.toggleMediaInCollection(col.id, target.id)
+                                        }
+                                        viewModel.emitMessage(
+                                            if (contains) "Removed from ${col.name}" else "Added to ${col.name}",
+                                        )
+                                        pendingBentoCollectionMedia = null
+                                    },
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = if (contains) LoopaThemeTokens.expressive.activePillBg else MaterialTheme.colorScheme.surfaceContainer,
+                                    contentColor = if (contains) LoopaThemeTokens.expressive.onActivePill else MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Text(
+                                        text = if (contains) "✓ ${col.name}" else col.name,
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                }
+                            }
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = { pendingBentoCollectionMedia = null }) {
+                            Text(stringResource(android.R.string.cancel))
+                        }
+                    },
+                )
+            }
+        }
         }
     }
 
@@ -944,6 +1061,9 @@ private fun SplitFloatingTopIslands(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
             ) {
+                val cascadeController = LocalThemeCascadeController.current
+                val reducedMotion = LocalReducedMotion.current
+                var toggleOrigin by remember { mutableStateOf(Offset.Zero) }
                 Box(
                     modifier = Modifier
                         .size(38.dp)
@@ -954,7 +1074,16 @@ private fun SplitFloatingTopIslands(
                             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
                             shape = CircleShape,
                         )
-                        .clickable(onClick = onToggleTheme),
+                        .onGloballyPositioned { toggleOrigin = it.boundsInRoot().center }
+                        .clickable {
+                            if (cascadeController != null) {
+                                cascadeController.trigger(toggleOrigin, reducedMotion) {
+                                    onToggleTheme()
+                                }
+                            } else {
+                                onToggleTheme()
+                            }
+                        },
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(

@@ -72,6 +72,7 @@ import com.loopa.ui.components.CollectionIconChoices
 import com.loopa.ui.components.LoopaCollectionIcon
 import com.loopa.ui.components.LoopaPosterImage
 import com.loopa.ui.components.WeightMorphingStatTile
+import com.loopa.ui.components.themeCascadeWave
 import com.loopa.ui.theme.JetBrainsMonoFamily
 import com.loopa.ui.theme.LoopaExpressiveText
 import com.loopa.ui.theme.LoopaThemeTokens
@@ -167,7 +168,7 @@ fun DiscoverScreen(
                         label = stringResource(R.string.discover_stat_movies),
                         active = activeStatTile == 0,
                         onClick = { activeStatTile = if (activeStatTile == 0) -1 else 0 },
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).themeCascadeWave(),
                         testTagName = "discover_stat_movies",
                     )
                     WeightMorphingStatTile(
@@ -175,7 +176,7 @@ fun DiscoverScreen(
                         label = stringResource(R.string.discover_stat_series),
                         active = activeStatTile == 1,
                         onClick = { activeStatTile = if (activeStatTile == 1) -1 else 1 },
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).themeCascadeWave(),
                         testTagName = "discover_stat_series",
                     )
                 }
@@ -188,7 +189,7 @@ fun DiscoverScreen(
                         label = stringResource(R.string.discover_stat_anime),
                         active = activeStatTile == 2,
                         onClick = { activeStatTile = if (activeStatTile == 2) -1 else 2 },
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).themeCascadeWave(),
                         testTagName = "discover_stat_anime",
                     )
                     WeightMorphingStatTile(
@@ -196,7 +197,7 @@ fun DiscoverScreen(
                         label = stringResource(R.string.discover_stat_total_hours),
                         active = activeStatTile == 3,
                         onClick = { activeStatTile = if (activeStatTile == 3) -1 else 3 },
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).themeCascadeWave(),
                         testTagName = "discover_stat_hours",
                     )
                 }
@@ -332,6 +333,7 @@ private fun VisualCollectionCard(
         contentColor = MaterialTheme.colorScheme.onSurface,
         modifier = modifier
             .loopaSharedBounds("collection_${model.id}")
+            .themeCascadeWave()
             .height(232.dp)
             .testTag(model.testTag),
     ) {

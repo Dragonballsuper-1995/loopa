@@ -52,7 +52,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -70,8 +73,11 @@ import androidx.compose.ui.unit.sp
 import com.loopa.app.R
 import com.loopa.model.ExpressivePalette
 import com.loopa.model.ThemeMode
+import com.loopa.ui.components.LocalThemeCascadeController
 import com.loopa.ui.components.paletteLabel
+import com.loopa.ui.components.themeCascadeWave
 import com.loopa.ui.components.themeModeLabel
+import com.loopa.ui.theme.LocalReducedMotion
 import com.loopa.ui.theme.LoopaExpressiveText
 import com.loopa.ui.theme.LoopaThemeTokens
 import com.loopa.ui.theme.PlusJakartaSansFamily
@@ -100,6 +106,8 @@ fun SettingsScreen(
 ) {
     val context = LocalContext.current
     val expressive = LoopaThemeTokens.expressive
+    val cascadeController = LocalThemeCascadeController.current
+    val reducedMotion = LocalReducedMotion.current
     val prefs = uiState.themePreferences
     val sync = uiState.syncState
     var pendingExportFormat by remember { mutableStateOf("json") }
@@ -395,8 +403,17 @@ fun SettingsScreen(
                             val selected = !prefs.useDynamicColor && prefs.palette == palette
                             val (stageColor, pillColor, accentColor) = paletteSwatchPreview(palette)
 
+                            var swatchOrigin by remember { mutableStateOf(Offset.Zero) }
                             Surface(
-                                onClick = { onPaletteChange(palette) },
+                                onClick = {
+                                    if (cascadeController != null) {
+                                        cascadeController.trigger(swatchOrigin, reducedMotion) {
+                                            onPaletteChange(palette)
+                                        }
+                                    } else {
+                                        onPaletteChange(palette)
+                                    }
+                                },
                                 shape = RoundedCornerShape(24.dp),
                                 color = if (selected) {
                                     MaterialTheme.colorScheme.surfaceContainerHigh
@@ -405,6 +422,8 @@ fun SettingsScreen(
                                 },
                                 modifier = Modifier
                                     .width(122.dp)
+                                    .onGloballyPositioned { swatchOrigin = it.boundsInRoot().center }
+                                    .themeCascadeWave()
                                     .testTag("palette_swatch_${palette.name.lowercase()}"),
                             ) {
                                 Column(
@@ -509,8 +528,17 @@ fun SettingsScreen(
                                 ThemeMode.LIGHT -> R.drawable.ic_ms_light_mode
                                 ThemeMode.DARK -> R.drawable.ic_ms_dark_mode
                             }
+                            var modeOrigin by remember { mutableStateOf(Offset.Zero) }
                             Surface(
-                                onClick = { onThemeModeChange(mode) },
+                                onClick = {
+                                    if (cascadeController != null) {
+                                        cascadeController.trigger(modeOrigin, reducedMotion) {
+                                            onThemeModeChange(mode)
+                                        }
+                                    } else {
+                                        onThemeModeChange(mode)
+                                    }
+                                },
                                 shape = CircleShape,
                                 color = if (selected) {
                                     expressive.activePillBg
@@ -524,6 +552,7 @@ fun SettingsScreen(
                                 },
                                 modifier = Modifier
                                     .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                    .onGloballyPositioned { modeOrigin = it.boundsInRoot().center }
                                     .testTag("theme_mode_${mode.name.lowercase()}"),
                             ) {
                                 Row(
@@ -632,7 +661,8 @@ fun SettingsScreen(
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp),
+                    .padding(horizontal = 20.dp)
+                    .themeCascadeWave(),
             ) {
                 Column(
                     modifier = Modifier.padding(18.dp),

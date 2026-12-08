@@ -3,7 +3,9 @@ package com.loopa.ui.screens
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -45,6 +47,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -56,11 +63,13 @@ import com.loopa.app.R
 import com.loopa.model.MediaItem
 import com.loopa.model.MediaType
 import com.loopa.model.WatchStatus
+import com.loopa.ui.components.LocalBentoMediaMenuController
 import com.loopa.ui.components.LoopaCollectionIcon
 import com.loopa.ui.components.LoopaPosterImage
 import com.loopa.ui.components.PillInPillToggle
 import com.loopa.ui.components.mediaTypePluralLabel
 import com.loopa.ui.components.mediaTypeSingularLabel
+import com.loopa.ui.components.themeCascadeWave
 import com.loopa.ui.theme.LoopaExpressiveText
 import com.loopa.ui.theme.LoopaThemeTokens
 import com.loopa.ui.theme.loopaSharedBounds
@@ -494,12 +503,23 @@ fun MyListsScreen(
                 itemsIndexed(filteredItems, key = { idx, item -> "list_item_${idx}_${item.id}" }) { idx, item ->
                     val shape = segmentedItemShape(idx, filteredItems.size)
                     val isWatched = item.watchStatus == WatchStatus.COMPLETED
+                    val bentoMenu = LocalBentoMediaMenuController.current
+                    val haptic = LocalHapticFeedback.current
+                    var rowBounds by remember { mutableStateOf(Rect.Zero) }
                     Surface(
-                        onClick = { onMediaClick(item.id) },
                         shape = shape,
                         color = MaterialTheme.colorScheme.surfaceContainerHigh,
                         modifier = Modifier
                             .fillMaxWidth()
+                            .onGloballyPositioned { rowBounds = it.boundsInRoot() }
+                            .themeCascadeWave()
+                            .combinedClickable(
+                                onClick = { onMediaClick(item.id) },
+                                onLongClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    bentoMenu?.open(item, rowBounds)
+                                },
+                            )
                             .testTag("list_row_${item.id}"),
                     ) {
                         Row(
@@ -594,6 +614,7 @@ fun MyListsScreen(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun CollectionPosterGridCard(
     item: MediaItem,
@@ -602,12 +623,24 @@ private fun CollectionPosterGridCard(
     modifier: Modifier = Modifier,
 ) {
     val expressive = LoopaThemeTokens.expressive
+    val bentoMenu = LocalBentoMediaMenuController.current
+    val haptic = LocalHapticFeedback.current
+    var cardBounds by remember { mutableStateOf(Rect.Zero) }
     val isWatched = item.watchStatus == WatchStatus.COMPLETED
     Surface(
-        onClick = onClick,
         shape = RoundedCornerShape(22.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        modifier = modifier.testTag("list_grid_card_${item.id}"),
+        modifier = modifier
+            .onGloballyPositioned { cardBounds = it.boundsInRoot() }
+            .themeCascadeWave()
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    bentoMenu?.open(item, cardBounds)
+                },
+            )
+            .testTag("list_grid_card_${item.id}"),
     ) {
         Column(
             modifier = Modifier.padding(10.dp),
