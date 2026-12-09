@@ -121,7 +121,7 @@ fun rememberThemeCascadeController(): ThemeCascadeController {
 fun Modifier.themeCascadeWave(): Modifier {
     val controller = LocalThemeCascadeController.current ?: return this
     val reducedMotion = LocalReducedMotion.current
-    var center by remember { mutableStateOf(Offset.Zero) }
+    var center = remember { Offset.Zero }
     val scale = remember { Animatable(1f) }
     val offsetY = remember { Animatable(0f) }
     val alphaAnim = remember { Animatable(1f) }
@@ -147,10 +147,12 @@ fun Modifier.themeCascadeWave(): Modifier {
     return this
         .onGloballyPositioned { center = it.boundsInRoot().center }
         .graphicsLayer {
-            scaleX = scale.value
-            scaleY = scale.value
-            translationY = offsetY.value.dp.toPx()
-            alpha = alphaAnim.value
+            if (controller.cascadeTick > 0) {
+                scaleX = scale.value
+                scaleY = scale.value
+                translationY = offsetY.value.dp.toPx()
+                alpha = alphaAnim.value
+            }
         }
 }
 
