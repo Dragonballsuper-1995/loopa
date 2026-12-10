@@ -142,6 +142,7 @@ export const state = {
   collectionPickerMulti: false,
   pickerNewColOpen: false,
   pickerNewColName: '',
+  confirmDeleteColId: null,
   personalizedRecs: [],
   personalizedLoading: false,
   personalizedError: '',
@@ -275,6 +276,16 @@ function runCascadeThemeSwitch(triggerEl, updateFn) {
 
   setTimeout(() => {
     updateFn();
+    document.querySelectorAll('.mini-phone-card[data-action="set-palette"]').forEach((card) => {
+      const isActive = card.dataset.val === state.palette;
+      card.classList.toggle('active', isActive);
+      card.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+    });
+    document.querySelectorAll('.filter-chip[data-action="set-theme"]').forEach((chip) => {
+      const isActive = chip.dataset.val === state.theme;
+      chip.classList.toggle('active', isActive);
+      chip.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+    });
   }, 160);
 
   setTimeout(() => {
@@ -1181,8 +1192,13 @@ function renderCollectionDetail(collection) {
   if (state.collectionWatchedFilter === 'watched') {
     items = items.filter((i) => i.watchStatus === 'completed');
   }
+  const FORMAT_GENRE_LABELS = new Set(['movie', 'series', 'tv', 'anime']);
   const availableGenres = Array.from(
-    new Set(collection.items.flatMap((i) => i.genres || []).filter(Boolean))
+    new Set(
+      collection.items
+        .flatMap((i) => i.genres || [])
+        .filter((g) => g && !FORMAT_GENRE_LABELS.has(String(g).trim().toLowerCase()))
+    )
   ).sort();
   if (state.collectionGenreFilter !== 'all') {
     items = items.filter((i) => (i.genres || []).includes(state.collectionGenreFilter));
@@ -1218,8 +1234,8 @@ function renderCollectionDetail(collection) {
               <button type="button" class="${state.collectionViewMode === 'grid' ? 'active' : ''}" data-action="col-view-mode" data-val="grid">Grid</button>
               <button type="button" class="${state.collectionViewMode === 'list' ? 'active' : ''}" data-action="col-view-mode" data-val="list">List</button>
             </div>
-            ${collection.isCustom ? `
-              <button type="button" class="pill-toggle-btn" data-action="delete-col" data-col-id="${esc(collection.id)}" aria-label="Delete collection">
+            ${!DEFAULT_COLLECTION_IDS.has(collection.id) ? `
+              <button type="button" class="pill-toggle-btn" data-action="request-delete-col" data-col-id="${esc(collection.id)}" aria-label="Delete collection">
                 <span class="material-symbols-rounded" style="font-size:18px">delete</span>
                 Delete
               </button>
@@ -2027,7 +2043,7 @@ function renderSettings() {
         <div class="detail-label">${t('settings_worlds')}</div>
         <div class="world-studio-row">
           ${WORLDS.map((w) => `
-            <button type="button" class="mini-phone-card ${state.palette === w.id ? 'active' : ''}" data-action="set-palette" data-val="${w.id}">
+            <button type="button" class="mini-phone-card ${state.palette === w.id ? 'active' : ''}" data-action="set-palette" data-val="${w.id}" aria-pressed="${state.palette === w.id ? 'true' : 'false'}">
               <div class="mini-phone-screen" style="background:${w.stage};">
                 <div style="display:flex; gap:4px;">
                   <span style="width:32px; height:10px; border-radius:99px; background:${w.pill};"></span>
@@ -2042,15 +2058,15 @@ function renderSettings() {
         </div>
 
         <div class="pill-strip">
-          <button type="button" class="filter-chip ${state.theme === 'system' ? 'active' : ''}" data-action="set-theme" data-val="system">
+          <button type="button" class="filter-chip ${state.theme === 'system' ? 'active' : ''}" data-action="set-theme" data-val="system" aria-pressed="${state.theme === 'system' ? 'true' : 'false'}">
             <span class="material-symbols-rounded" style="font-size:18px;">brightness_auto</span>
             System
           </button>
-          <button type="button" class="filter-chip ${state.theme === 'light' ? 'active' : ''}" data-action="set-theme" data-val="light">
+          <button type="button" class="filter-chip ${state.theme === 'light' ? 'active' : ''}" data-action="set-theme" data-val="light" aria-pressed="${state.theme === 'light' ? 'true' : 'false'}">
             <span class="material-symbols-rounded" style="font-size:18px;">light_mode</span>
             Light
           </button>
-          <button type="button" class="filter-chip ${state.theme === 'dark' ? 'active' : ''}" data-action="set-theme" data-val="dark">
+          <button type="button" class="filter-chip ${state.theme === 'dark' ? 'active' : ''}" data-action="set-theme" data-val="dark" aria-pressed="${state.theme === 'dark' ? 'true' : 'false'}">
             <span class="material-symbols-rounded" style="font-size:18px;">dark_mode</span>
             Dark
           </button>
@@ -2259,7 +2275,7 @@ function submitQuickAdd() {
       mediaType: mType,
       releaseYear: year,
       creator: 'Custom Entry',
-      genres: [mType === 'movie' ? 'Movie' : mType === 'anime' ? 'Anime' : 'Series'],
+      genres: [],
       synopsis: 'Custom title added to your Loopa library.',
       runtimeMinutes: mType === 'movie' ? 120 : epRuntime,
       communityScore: null,
@@ -2521,6 +2537,36 @@ function renderCollectionPickerModal() {
   `;
 }
 
+function renderConfirmDeleteColModal() {
+  const colId = state.confirmDeleteColId;
+  if (!colId || DEFAULT_COLLECTION_IDS.has(colId)) return '';
+  const col = (state.customCollections || []).find((c) => c.id === colId);
+  if (!col) return '';
+  const count = (col.mediaIds || []).length;
+  return `
+    <div class="quick-add-scrim" data-action="close-confirm-delete-col-scrim">
+      <div class="quick-add-modal" role="dialog" aria-modal="true" aria-labelledby="confirmDeleteColHeading" style="max-width:420px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
+          <h2 id="confirmDeleteColHeading" style="margin:0; font-family:var(--font-wide); font-weight:700; font-size:20px;">Delete Collection?</h2>
+          <button type="button" class="icon-btn-48" data-action="close-confirm-delete-col" aria-label="Cancel">
+            <span class="material-symbols-rounded">close</span>
+          </button>
+        </div>
+        <p class="text-pretty" style="margin:0; font-size:14px; color:var(--on-surface-variant);">
+          Remove <strong>${esc(col.name)}</strong>?${count > 0 ? ` Any of its ${formatTitlesCount(count)} not in another list will be moved to their built-in My Lists category.` : ''}
+        </p>
+        <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:4px;">
+          <button type="button" class="pill-toggle-btn" data-action="close-confirm-delete-col">Cancel</button>
+          <button type="button" class="pill-toggle-btn primary" data-action="confirm-delete-col" data-col-id="${esc(col.id)}">
+            <span class="material-symbols-rounded" style="font-size:18px;">delete</span>
+            Delete Collection
+          </button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
 // ============================================================================
 // Root Render & Event Binding
 // ============================================================================
@@ -2636,6 +2682,7 @@ function render() {
     ${state.quickAddType ? renderQuickAddModal() : ''}
     ${state.detailItem ? renderDetailSheet() : ''}
     ${state.collectionPickerItem ? renderCollectionPickerModal() : ''}
+    ${state.confirmDeleteColId ? renderConfirmDeleteColModal() : ''}
     <div id="loopaToast" class="toast" style="display:${state.toast ? 'block' : 'none'};" role="status" aria-live="polite">${esc(state.toast)}</div>
   `;
 
@@ -2825,9 +2872,46 @@ function bindActionEvents(scope = document) {
         if (iconSpan) {
           iconSpan.textContent = state.authPassVisible ? 'visibility_off' : 'visibility';
         }
-      } else if (act === 'delete-col') {
+      } else if (act === 'request-delete-col') {
         const colId = el.dataset.colId;
-        state.customCollections = state.customCollections.filter((c) => c.id !== colId);
+        if (!colId || DEFAULT_COLLECTION_IDS.has(colId)) return;
+        state.confirmDeleteColId = colId;
+        render();
+      } else if (act === 'close-confirm-delete-col') {
+        state.confirmDeleteColId = null;
+        render();
+      } else if (act === 'close-confirm-delete-col-scrim') {
+        if (e.target === el) {
+          state.confirmDeleteColId = null;
+          render();
+        }
+      } else if (act === 'confirm-delete-col' || act === 'delete-col') {
+        const colId = el.dataset.colId || state.confirmDeleteColId;
+        if (!colId || DEFAULT_COLLECTION_IDS.has(colId)) {
+          state.confirmDeleteColId = null;
+          render();
+          return;
+        }
+        const targetCol = state.customCollections.find((c) => c.id === colId);
+        const remainingCols = state.customCollections.filter((c) => c.id !== colId);
+        const remainingMediaIds = new Set(remainingCols.flatMap((c) => c.mediaIds || []));
+        state.customCollections = remainingCols;
+
+        for (const mid of (targetCol?.mediaIds || [])) {
+          if (remainingMediaIds.has(mid)) continue;
+          const item = findCatalogMatch(mid);
+          if (!item) continue;
+          const defaultColId = defaultCollectionIdForMediaType(item.mediaType);
+          const defaultCol = defaultColId ? state.customCollections.find((c) => c.id === defaultColId) : null;
+          if (defaultCol) {
+            linkItemToCollection(defaultCol.id, item);
+          } else {
+            state.catalog = state.catalog.filter((m) => m.id !== item.id);
+            adapter.saveCatalogLocalOnly(state.catalog);
+            adapter.removeMediaItem(item);
+          }
+        }
+
         if (state.user && state.customCollections.length === 0) {
           state.collectionsUserCleared = true;
           root.SBAuth?.updateUserMetadata?.({ collections_user_cleared: true }).catch(() => {});
@@ -2837,7 +2921,8 @@ function bindActionEvents(scope = document) {
         } else {
           adapter.saveCustomCollections(state.customCollections);
         }
-        state.activeCollectionId = null;
+        state.confirmDeleteColId = null;
+        if (state.activeCollectionId === colId) state.activeCollectionId = null;
         showToast('Collection removed');
         render();
       } else if (act === 'col-view-mode') {
@@ -2911,7 +2996,15 @@ function bindActionEvents(scope = document) {
           || state.trendingFeed.find((x) => x.id === el.dataset.itemId)
           || findCatalogMatch(el.dataset.itemId);
         if (raw) {
-          handleQuickAddFromSearch(raw);
+          if (state.customCollections.length > 0) {
+            state.collectionPickerItem = raw;
+            state.collectionPickerMulti = true;
+            state.pickerNewColOpen = false;
+            state.pickerNewColName = '';
+            render();
+          } else {
+            handleQuickAddFromSearch(raw);
+          }
         }
       } else if (act === 'pick-search-collection') {
         const colId = el.dataset.colId;
@@ -3729,6 +3822,9 @@ export async function boot() {
       if (e.key === 'Escape') {
         if (document.getElementById('loopaBentoOverlay')) {
           closeBentoContextMenu();
+        } else if (state.confirmDeleteColId) {
+          state.confirmDeleteColId = null;
+          render();
         } else if (state.collectionPickerItem) {
           state.collectionPickerItem = null;
           render();

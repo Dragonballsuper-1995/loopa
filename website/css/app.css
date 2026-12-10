@@ -2071,13 +2071,14 @@ p, .text-pretty {
   z-index: 82;
   background: var(--scrim);
   display: grid;
-  place-items: center;
-  padding: 18px;
+  align-items: start;
+  justify-items: center;
+  padding: 84px 18px 24px;
 }
 
 .quick-add-modal {
   width: min(480px, 100%);
-  max-height: calc(100dvh - 36px);
+  max-height: calc(100dvh - 108px);
   overflow-y: auto;
   background: var(--surface);
   color: var(--on-surface);
@@ -2088,6 +2089,12 @@ p, .text-pretty {
   flex-direction: column;
   gap: 14px;
   box-shadow: var(--shadow-elevated);
+}
+
+#quickAddMatchRegion {
+  max-height: 156px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .quick-add-grid-2 {

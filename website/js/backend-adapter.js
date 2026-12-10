@@ -815,6 +815,7 @@ export const DefaultLoopaBackendAdapter = {
 
     // Offline local semantic fallback
     const tokens = cleanPrompt.toLowerCase().split(/[^a-z0-9]+/).filter((t) => t.length >= 3);
+    if (tokens.length === 0) return [];
     const pool = (catalog || []).filter((i) => !typeFilter || i.mediaType === typeFilter);
     return pool
       .map((item) => {
