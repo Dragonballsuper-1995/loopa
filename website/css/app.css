@@ -240,6 +240,7 @@ p, .text-pretty {
 .nav-icon-btn {
   width: 36px;
   height: 36px;
+  padding: 0;
   border-radius: 999px;
   border: 1px solid color-mix(in srgb, var(--outline-variant) 55%, transparent);
   background: var(--surface-container-lowest);
@@ -247,8 +248,20 @@ p, .text-pretty {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  line-height: 1;
   cursor: pointer;
   transition: transform 180ms var(--spring-quick), background-color 180ms ease;
+}
+
+.nav-icon-btn .material-symbols-rounded,
+.nav-account-pill .material-symbols-rounded,
+.pill-toggle-btn .material-symbols-rounded,
+.filter-chip .material-symbols-rounded,
+.icon-btn-48 .material-symbols-rounded {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
 }
 
 .nav-icon-btn:hover {
@@ -270,6 +283,7 @@ p, .text-pretty {
   font-family: var(--font-body);
   font-size: 13px;
   font-weight: 600;
+  line-height: 1;
   cursor: pointer;
   transition: transform 180ms var(--spring-quick), background-color 180ms ease;
 }
@@ -490,6 +504,7 @@ p, .text-pretty {
   font-family: var(--font-mono);
   font-size: 12px;
   font-weight: 700;
+  line-height: 1;
   cursor: pointer;
   transition: transform 200ms var(--spring-bouncy);
 }
@@ -525,6 +540,9 @@ p, .text-pretty {
   gap: 8px;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-start;
+  margin: 0;
+  padding: 0;
 }
 
 .search-filter-strip .filter-chip {
@@ -574,6 +592,7 @@ p, .text-pretty {
   font-family: var(--font-body);
   font-size: 13px;
   font-weight: 700;
+  line-height: 1;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -1142,7 +1161,7 @@ p, .text-pretty {
   width: 100%;
   min-height: 48px;
   padding: 10px 16px;
-  border-radius: 16px;
+  border-radius: 18px;
   border: 1.5px solid var(--outline-variant);
   background: var(--surface);
   color: var(--on-surface);
@@ -1419,12 +1438,16 @@ p, .text-pretty {
 
 .white-inner-input input {
   flex: 1;
+  height: 48px;
+  padding: 0;
+  margin: 0;
   border: none;
   outline: none;
   background: transparent;
   color: var(--on-surface);
   font-size: 15px;
   font-weight: 600;
+  line-height: 1.25;
   min-width: 0;
 }
 
@@ -1435,17 +1458,24 @@ p, .text-pretty {
 
 .white-inner-input input::placeholder {
   color: var(--on-surface-variant);
+  line-height: 1.25;
 }
 
 .icon-btn-48 {
+  width: 48px;
+  height: 48px;
   min-width: 48px;
   min-height: 48px;
+  padding: 0;
   border-radius: 999px;
   border: none;
   background: transparent;
   color: inherit;
-  display: grid;
-  place-items: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  flex-shrink: 0;
   cursor: pointer;
   transition: transform 180ms var(--spring-quick);
 }
@@ -1490,9 +1520,11 @@ p, .text-pretty {
   color: var(--on-surface);
   font-size: 13px;
   font-weight: 600;
+  line-height: 1.2;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
   transition: transform 180ms var(--spring-quick), background-color 160ms ease;
 }
@@ -1883,34 +1915,34 @@ p, .text-pretty {
    7. Settings Studio & Account Auth
    ========================================================================== */
 .world-studio-row {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 12px;
   overflow-x: visible;
   padding-bottom: 4px;
 }
 
-@media (min-width: 720px) {
-  .world-studio-row {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-  }
-}
-
 .mini-phone-card {
-  width: 100%;
+  width: 144px;
+  flex: 0 0 144px;
   min-width: 0;
   min-height: 48px;
-  background: var(--surface-container-high);
+  background: var(--surface-container-lowest);
   border-radius: 24px;
   padding: 10px;
-  border: 3px solid transparent;
+  border: none;
   cursor: pointer;
   text-align: center;
-  transition: transform 180ms var(--spring-quick);
+  transition: transform 180ms var(--spring-quick), background-color 180ms ease;
 }
 
 .theme-pill-strip {
   flex-wrap: nowrap;
+  align-items: stretch;
+}
+
+.theme-pill-strip .filter-chip {
+  height: 48px;
 }
 
 @media (max-width: 419px) {
@@ -1920,6 +1952,7 @@ p, .text-pretty {
   .theme-pill-strip .filter-chip {
     flex: 1 1 0;
     min-width: 0;
+    height: 36px;
     padding: 0 10px;
     font-size: 12.5px;
     white-space: nowrap;
@@ -1935,17 +1968,43 @@ p, .text-pretty {
 }
 
 .mini-phone-card.active {
-  border-color: var(--active-pill-bg);
+  background: var(--surface-container-high);
 }
 
 .mini-phone-screen {
-  height: 112px;
+  position: relative;
+  height: 108px;
   border-radius: 16px;
   padding: 10px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   margin-bottom: 8px;
+}
+
+.mini-phone-check {
+  position: absolute;
+  inset-inline-end: 8px;
+  bottom: 8px;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: #FFFFFF;
+  color: #12081E;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
+}
+
+.mini-phone-card.active .mini-phone-check {
+  display: inline-flex;
+}
+
+.mini-phone-check .material-symbols-rounded {
+  font-size: 14px;
+  line-height: 1;
+  font-variation-settings: 'FILL' 1, 'wght' 700, 'GRAD' 0, 'opsz' 20;
 }
 
 .auth-form-grid {

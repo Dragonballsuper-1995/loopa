@@ -300,76 +300,69 @@ fun MediaDetailScreen(
                         )
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            DetailMonoCell(
+                                label = stringResource(R.string.discover_meta_creator),
+                                value = safeCreator,
+                                inkColor = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.weight(1f, fill = false),
+                            )
+                            DetailMonoCell(
+                                label = stringResource(R.string.discover_meta_release),
+                                value = if (media.runtimeMinutes > 0) {
+                                    "${media.releaseYear} · ${media.runtimeMinutes}m"
+                                } else {
+                                    "${media.releaseYear}"
+                                },
+                                inkColor = MaterialTheme.colorScheme.onSurface,
+                            )
+                            DetailMonoCell(
+                                label = stringResource(R.string.discover_meta_format),
+                                value = if (media.communityScore.isFinite() && media.communityScore > 0.0) {
+                                    "★ ${String.format(Locale.US, "%.1f", media.communityScore)}"
+                                } else {
+                                    "★ —"
+                                },
+                                inkColor = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                        Surface(
+                            onClick = { showCollectionPickerDialog = true },
+                            shape = CircleShape,
+                            color = expressive.activePillBg,
+                            contentColor = expressive.onActivePill,
+                            modifier = Modifier
+                                .defaultMinSize(minHeight = 40.dp)
+                                .testTag("detail_add_collection_btn"),
                         ) {
                             Row(
-                                modifier = Modifier.weight(1f),
-                                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
-                                DetailMonoCell(
-                                    label = stringResource(R.string.discover_meta_creator),
-                                    value = safeCreator,
-                                    inkColor = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.weight(1f, fill = false),
-                                )
-                                DetailMonoCell(
-                                    label = stringResource(R.string.discover_meta_release),
-                                    value = if (media.runtimeMinutes > 0) {
-                                        "${media.releaseYear} · ${media.runtimeMinutes}m"
-                                    } else {
-                                        "${media.releaseYear}"
-                                    },
-                                    inkColor = MaterialTheme.colorScheme.onSurface,
-                                )
-                                DetailMonoCell(
-                                    label = stringResource(R.string.discover_meta_format),
-                                    value = if (media.communityScore.isFinite() && media.communityScore > 0.0) {
-                                        "★ ${String.format(Locale.US, "%.1f", media.communityScore)}"
-                                    } else {
-                                        "★ —"
-                                    },
-                                    inkColor = MaterialTheme.colorScheme.onSurface,
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Surface(
-                                onClick = { showCollectionPickerDialog = true },
-                                shape = CircleShape,
-                                color = expressive.activePillBg,
-                                contentColor = expressive.onActivePill,
-                                modifier = Modifier
-                                    .defaultMinSize(minHeight = 40.dp)
-                                    .testTag("detail_add_collection_btn"),
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                ) {
-                                    if (includedCollectionsCount == 0) {
-                                        Icon(
-                                            imageVector = Icons.Default.Add,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(15.dp),
-                                        )
-                                    } else {
-                                        Icon(
-                                            imageVector = Icons.Default.Check,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(15.dp),
-                                        )
-                                    }
-                                    Text(
-                                        text = if (includedCollectionsCount > 0) {
-                                            "In $includedCollectionsCount ${if (includedCollectionsCount == 1) "List" else "Lists"}"
-                                        } else {
-                                            "Add to List"
-                                        },
-                                        style = MaterialTheme.typography.labelMedium,
-                                        maxLines = 1,
+                                if (includedCollectionsCount == 0) {
+                                    Icon(
+                                        imageVector = Icons.Default.Add,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(15.dp),
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.Default.Check,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(15.dp),
                                     )
                                 }
+                                Text(
+                                    text = if (includedCollectionsCount > 0) {
+                                        "In $includedCollectionsCount ${if (includedCollectionsCount == 1) "List" else "Lists"}"
+                                    } else {
+                                        "Add to List"
+                                    },
+                                    style = MaterialTheme.typography.labelMedium,
+                                    maxLines = 1,
+                                )
                             }
                         }
                     }

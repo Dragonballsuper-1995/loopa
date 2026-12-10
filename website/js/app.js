@@ -1796,7 +1796,7 @@ function renderSearch() {
           </button>
           <div class="white-inner-input">
             <input id="searchInput" type="text" value="${esc(state.searchQuery)}" placeholder="${isAi ? 'Describe a mood, vibe, or era...' : 'Search title, genre, or vibe...'}" aria-label="Search movies, series, and anime" />
-            <button id="searchClearBtn" type="button" class="icon-btn-48" style="color:var(--on-surface); display:${state.searchQuery ? 'grid' : 'none'};" data-action="clear-search" aria-label="Clear search">
+            <button id="searchClearBtn" type="button" class="icon-btn-48" style="color:var(--on-surface); display:${state.searchQuery ? 'inline-flex' : 'none'};" data-action="clear-search" aria-label="Clear search">
               <span class="material-symbols-rounded" style="font-size:20px">close</span>
             </button>
           </div>
@@ -2197,6 +2197,9 @@ function renderSettings() {
                 </div>
                 <div style="height:40px; border-radius:10px; background:${w.accent};"></div>
                 <div style="width:48px; height:12px; border-radius:99px; background:${w.pill};"></div>
+                <span class="mini-phone-check" aria-hidden="true">
+                  <span class="material-symbols-rounded">check</span>
+                </span>
               </div>
               <div style="font-weight:700; font-size:12.5px; color:var(--on-surface);">${esc(w.name)}</div>
             </button>
@@ -3570,7 +3573,7 @@ function bindAllEvents() {
       state.searchQuery = e.target.value;
       const trimmed = state.searchQuery.trim();
       const clr = document.getElementById('searchClearBtn');
-      if (clr) clr.style.display = state.searchQuery ? 'grid' : 'none';
+      if (clr) clr.style.display = state.searchQuery ? 'inline-flex' : 'none';
       const promptsEl = document.getElementById('vibePromptsContainer') || document.getElementById('vibePromptsStrip');
       if (promptsEl) promptsEl.style.display = trimmed ? 'none' : 'flex';
       clearTimeout(_searchDebounce);

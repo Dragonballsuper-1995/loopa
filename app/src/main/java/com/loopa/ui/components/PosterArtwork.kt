@@ -5,7 +5,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,10 +23,12 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import com.loopa.app.R
 import com.loopa.ui.theme.LoopaThemeTokens
 
 /**
@@ -41,6 +45,7 @@ fun LoopaPosterImage(
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(18.dp),
     duotoneTint: Color? = null,
+    showFallbackTitleText: Boolean = false,
 ) {
     val cleanUrl = remoteUrl?.trim()?.takeIf { it.isNotEmpty() }
     var loadFailed by remember(cleanUrl) { mutableStateOf(false) }
@@ -78,7 +83,7 @@ fun LoopaPosterImage(
                         .background(duotoneTint.copy(alpha = 0.38f)),
                 )
             }
-        } else {
+        } else if (showFallbackTitleText) {
             val displayTitle = title.ifBlank { contentDescription }.ifBlank { "Untitled" }
             val titleStyle = if (maxWidth < 80.dp) {
                 MaterialTheme.typography.labelSmall
@@ -93,6 +98,13 @@ fun LoopaPosterImage(
                 maxLines = 4,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
+            )
+        } else {
+            Icon(
+                painter = painterResource(R.drawable.ic_ms_movie_filter),
+                contentDescription = contentDescription.ifBlank { null },
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                modifier = Modifier.size(32.dp),
             )
         }
     }
@@ -109,6 +121,7 @@ fun LoopaPosterImage(
     title: String = "",
     contentDescription: String = title,
     shape: Shape = RoundedCornerShape(18.dp),
+    showFallbackTitleText: Boolean = false,
 ) {
     val tint = if (duotone) LoopaThemeTokens.expressive.duotoneTint else null
     LoopaPosterImage(
@@ -118,5 +131,6 @@ fun LoopaPosterImage(
         modifier = modifier,
         shape = shape,
         duotoneTint = tint,
+        showFallbackTitleText = showFallbackTitleText,
     )
 }

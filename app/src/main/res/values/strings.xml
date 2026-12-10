@@ -164,7 +164,7 @@
     <string name="detail_watched_updated_no">Marked %1$s as unwatched</string>
     <string name="detail_episodes_empty">Episode list will appear once metadata is loaded.</string>
     <string name="detail_your_rating">Your Rating</string>
-    <string name="detail_unrated">Tap stars 1–10</string>
+    <string name="detail_unrated">Slide 1–10 to rate</string>
     <string name="detail_rate_star_cd">Rate %1$d out of 10</string>
     <string name="detail_synopsis">Synopsis</string>
     <string name="detail_genres_title">Genres &amp; Vibe</string>

@@ -71,9 +71,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -1022,8 +1024,13 @@ private fun SplitFloatingTopIslands(
                         fontFamily = SyneDisplayFamily,
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 18.sp,
-                        lineHeight = 20.sp,
+                        lineHeight = 18.sp,
                         letterSpacing = (-0.36).sp,
+                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        lineHeightStyle = LineHeightStyle(
+                            alignment = LineHeightStyle.Alignment.Center,
+                            trim = LineHeightStyle.Trim.Both,
+                        ),
                     ),
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
@@ -1142,7 +1149,13 @@ private fun SplitFloatingTopIslands(
                     )
                     Text(
                         text = signedInUsername ?: stringResource(R.string.settings_account_sign_in),
-                        style = MaterialTheme.typography.labelLarge,
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                            lineHeightStyle = LineHeightStyle(
+                                alignment = LineHeightStyle.Alignment.Center,
+                                trim = LineHeightStyle.Trim.Both,
+                            ),
+                        ),
                         color = accountFg,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,

@@ -140,9 +140,9 @@ fun DiscoverScreen(
             .testTag("discover_lazy_column"),
         contentPadding = PaddingValues(
             top = 72.dp,
-            bottom = contentPadding.calculateBottomPadding() + 108.dp,
+            bottom = contentPadding.calculateBottomPadding() + 116.dp,
         ),
-        verticalArrangement = Arrangement.spacedBy(24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         // ═══════════════════════════════════════════════════════════════════════
         // 2. FORMAT BREAKDOWN METRICS FIRST (2x2 Bento Grid)
@@ -307,9 +307,6 @@ fun DiscoverScreen(
                             modifier = Modifier.weight(1f),
                         )
                     }
-                    if (pair.size == 1) {
-                        Spacer(modifier = Modifier.weight(1f))
-                    }
                 }
             }
         }
@@ -334,7 +331,7 @@ private fun VisualCollectionCard(
         modifier = modifier
             .loopaSharedBounds("collection_${model.id}")
             .themeCascadeWave()
-            .height(232.dp)
+            .height(196.dp)
             .testTag(model.testTag),
     ) {
         Column(
