@@ -1116,7 +1116,7 @@ function renderMediaGridCard(rawItem, options = {}) {
     }))}">
       <div class="poster-2x3 ${state.duotone ? 'duotone' : ''} ${posterUrl ? '' : 'poster-fallback-active'}">
         ${renderPosterMedia(posterUrl, item.title)}
-        <span class="poster-format-tag">${esc(item.mediaType)}</span>
+        <span class="poster-format-tag">${esc(item.mediaType === 'tv' ? 'SERIES' : item.mediaType)}</span>
         ${item.communityScore ? `<span class="poster-score-tag tabular">★ ${Number(item.communityScore).toFixed(1)}</span>` : ''}
       </div>
       <div class="card-meta-title">${esc(item.title)}</div>
@@ -1773,7 +1773,7 @@ function renderDetailSheet() {
             <div class="detail-meta-row">
               <div class="detail-mono-grid">
                 <div class="detail-mono-cell">
-                  <span class="detail-mono-label">Creator</span>
+                  <span class="detail-mono-label">${item.mediaType === 'anime' ? 'Studio' : 'Creator'}</span>
                   <span class="detail-mono-value">${esc(item.creator || 'Unknown')}</span>
                 </div>
                 <div class="detail-mono-cell">
@@ -1892,9 +1892,11 @@ function renderDetailSheet() {
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
               <div>
                 <div class="detail-label">${t('detail_episodes')}</div>
-                <div class="tabular" style="font-family:var(--font-mono); font-size:12px; font-weight:700; margin-top:2px;">
-                  Season ${state.detailSeason}: ${seasonWatchedCount} / ${seasonEps.length} watched
-                </div>
+                ${state.detailSeasonLoading ? '' : `
+                  <div class="tabular" style="font-family:var(--font-mono); font-size:12px; font-weight:700; margin-top:2px;">
+                    Season ${state.detailSeason}: ${seasonWatchedCount} / ${seasonEps.length} watched
+                  </div>
+                `}
               </div>
               <button type="button" class="pill-toggle-btn primary" data-action="mark-season-watched" data-id="${esc(item.id)}" data-season="${state.detailSeason}" ${seasonEps.length === 0 ? 'disabled' : ''}>
                 <span class="material-symbols-rounded" style="font-size:18px;">done_all</span>
@@ -1944,15 +1946,19 @@ function renderDetailSheet() {
           <div class="detail-section-card">
             <div class="detail-label">Cast</div>
             <div class="continue-rail no-scrollbar" style="padding-block:4px;">
-              ${state.detailCast.map((c) => `
+              ${state.detailCast.map((c) => {
+                const initials = String(c.name || '?').trim().split(/\s+/).slice(0, 2).map((p) => p[0] || '').join('').toUpperCase() || '?';
+                return `
                 <div style="flex:0 0 84px; text-align:center;">
-                  <div style="width:68px; height:68px; margin-inline:auto; border-radius:18px; overflow:hidden; background:var(--surface-container-highest);">
+                  <div class="cast-avatar-box">
+                    <span class="cast-avatar-initial" aria-hidden="true">${esc(initials)}</span>
                     ${renderPosterMedia(c.profileUrl, c.name, { fallbackClass: 'micro', loadingAttr: 'lazy', imgStyle: 'width:100%; height:100%; object-fit:cover;' })}
                   </div>
                   <div style="font-size:11.5px; font-weight:700; margin-top:6px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(c.name)}</div>
                   <div style="font-size:10px; color:var(--on-surface-variant); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(c.character || '')}</div>
                 </div>
-              `).join('')}
+              `;
+              }).join('')}
             </div>
           </div>
         ` : ''}

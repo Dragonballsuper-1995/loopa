@@ -16,6 +16,10 @@ html, body {
   caret-color: var(--active-pill-bg);
 }
 
+html {
+  scroll-padding-top: 96px;
+}
+
 /* Theme native browser surfaces from active Color World */
 ::selection {
   background: var(--active-pill-bg);
@@ -109,7 +113,7 @@ p, .text-pretty {
   top: 0;
   inset-inline: 0;
   width: 100%;
-  z-index: 200;
+  z-index: 100;
   pointer-events: none;
 }
 
@@ -317,7 +321,7 @@ p, .text-pretty {
   bottom: calc(14px + env(safe-area-inset-bottom));
   left: 50%;
   transform: translateX(-50%);
-  z-index: 210;
+  z-index: 105;
   display: flex;
   align-items: center;
   gap: 4px;
@@ -343,7 +347,7 @@ p, .text-pretty {
 .stage-container {
   max-width: 1240px;
   margin-inline: auto;
-  padding: 78px 18px calc(96px + env(safe-area-inset-bottom));
+  padding: 78px 18px calc(116px + env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
   gap: 28px;
@@ -570,7 +574,47 @@ p, .text-pretty {
   gap: 16px;
   overflow-x: auto;
   padding-block: 4px 12px;
+  padding-inline-end: 20px;
   scroll-snap-type: x proximity;
+  -webkit-mask-image: linear-gradient(to right, black calc(100% - 28px), transparent);
+  mask-image: linear-gradient(to right, black calc(100% - 28px), transparent);
+}
+
+[dir="rtl"] .continue-rail {
+  -webkit-mask-image: linear-gradient(to left, black calc(100% - 28px), transparent);
+  mask-image: linear-gradient(to left, black calc(100% - 28px), transparent);
+}
+
+.cast-avatar-box {
+  position: relative;
+  width: 68px;
+  height: 68px;
+  margin-inline: auto;
+  border-radius: 18px;
+  overflow: hidden;
+  background: var(--surface-container-highest);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cast-avatar-box img {
+  position: relative;
+  z-index: 1;
+}
+
+.cast-avatar-initial {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-wide);
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--on-surface-variant);
+  user-select: none;
 }
 
 .continue-card {
@@ -1423,7 +1467,7 @@ p, .text-pretty {
 .detail-scrim {
   position: fixed;
   inset: 0;
-  z-index: 75;
+  z-index: 300;
   background: var(--scrim);
   backdrop-filter: blur(4px);
 }
@@ -1439,7 +1483,7 @@ p, .text-pretty {
   width: min(720px, calc(100vw - 32px));
   height: fit-content;
   max-height: 90dvh;
-  z-index: 80;
+  z-index: 310;
   background: var(--surface);
   color: var(--on-surface);
   border: none;
@@ -1472,14 +1516,14 @@ p, .text-pretty {
 
 .detail-hero {
   position: relative;
-  min-height: 276px;
+  min-height: 196px;
   background: var(--surface);
   color: var(--on-surface);
   padding: 20px 24px 12px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 28px;
+  gap: 16px;
   overflow: hidden;
   flex-shrink: 0;
 }
@@ -1645,6 +1689,18 @@ p, .text-pretty {
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--on-surface-variant);
+}
+
+#detailRatingValueLabel {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+@media (max-width: 420px) {
+  .detail-label {
+    font-size: 10px;
+    letter-spacing: 0.03em;
+  }
 }
 
 .rating-slider-wrap {
@@ -1865,7 +1921,7 @@ p, .text-pretty {
   bottom: calc(86px + env(safe-area-inset-bottom));
   left: 50%;
   transform: translateX(-50%);
-  z-index: 95;
+  z-index: 400;
   background: var(--active-pill-bg);
   color: var(--on-active-pill);
   padding: 12px 22px;
@@ -2068,7 +2124,7 @@ p, .text-pretty {
 .quick-add-scrim {
   position: fixed;
   inset: 0;
-  z-index: 82;
+  z-index: 320;
   background: var(--scrim);
   display: grid;
   align-items: start;
@@ -2077,6 +2133,8 @@ p, .text-pretty {
 }
 
 .quick-add-modal {
+  position: relative;
+  z-index: 330;
   width: min(480px, 100%);
   max-height: calc(100dvh - 108px);
   overflow-y: auto;
@@ -2275,14 +2333,14 @@ p, .text-pretty {
 .loopa-bento-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 1200;
+  z-index: 500;
   background: transparent;
   backdrop-filter: none;
 }
 
 .loopa-bento-menu {
   position: fixed;
-  z-index: 1210;
+  z-index: 510;
   width: min(88vw, 310px);
   padding: 12px;
   border-radius: 26px;
