@@ -220,9 +220,12 @@ function applyTheme(syncRemote = false) {
   if (typeof document === 'undefined') return;
   const pal = normalizePaletteId(state.palette);
   state.palette = pal;
+  const effectiveTheme = resolveEffectiveTheme(state.theme);
   document.documentElement.dataset.palette = pal;
-  document.documentElement.dataset.theme = resolveEffectiveTheme(state.theme);
+  document.documentElement.dataset.theme = effectiveTheme;
   document.documentElement.dataset.reducedMotion = String(state.reducedMotion);
+  const csMeta = document.querySelector('meta[name="color-scheme"]');
+  if (csMeta) csMeta.content = state.theme === 'system' ? 'light dark' : effectiveTheme;
   storage.setItem('loopa_palette_v2', pal);
   storage.setItem('loopa_theme_v2', state.theme);
   storage.setItem('loopa_reduced_motion', String(state.reducedMotion));
@@ -3198,6 +3201,7 @@ function bindAllEvents() {
     newColNameInput.oninput = (e) => { state.newColName = e.target.value; };
     newColNameInput.onkeydown = (e) => {
       if (e.key === 'Enter') {
+        if (e.isComposing || e.keyCode === 229) return;
         e.preventDefault();
         document.querySelector('[data-action="create-col"]')?.click();
       }
@@ -3214,6 +3218,7 @@ function bindAllEvents() {
     pickerNewColInput.oninput = (e) => { state.pickerNewColName = e.target.value; };
     pickerNewColInput.onkeydown = (e) => {
       if (e.key === 'Enter') {
+        if (e.isComposing || e.keyCode === 229) return;
         e.preventDefault();
         document.querySelector('[data-action="picker-create-col"]')?.click();
       }
@@ -3268,6 +3273,7 @@ function bindAllEvents() {
     };
     quickAddTitleInput.onkeydown = (e) => {
       if (e.key === 'Enter') {
+        if (e.isComposing || e.keyCode === 229) return;
         e.preventDefault();
         submitQuickAdd();
       }
@@ -3325,6 +3331,7 @@ function bindAllEvents() {
     };
     searchInput.onkeydown = (e) => {
       if (e.key === 'Enter') {
+        if (e.isComposing || e.keyCode === 229) return;
         e.preventDefault();
         clearTimeout(_searchDebounce);
         executeLiveSearch();
@@ -3342,6 +3349,7 @@ function bindAllEvents() {
     authPassInput.oninput = (e) => { state.authPassInput = e.target.value; };
     authPassInput.onkeydown = (e) => {
       if (e.key === 'Enter') {
+        if (e.isComposing || e.keyCode === 229) return;
         e.preventDefault();
         document.querySelector('[data-action="sign-in"]')?.click();
       }
