@@ -943,6 +943,8 @@ const BUILTIN_CURATED_PICKS = [
   { id: 'curated_bladerunner', provider: 'tmdb', numericId: 335984, mediaType: 'movie', title: 'Blade Runner 2049', releaseYear: 2017, communityScore: 8.0, poster: './assets/hero-synthwave.jpg', aiReasoning: 'Dystopian neon city with synthwave rain.' },
   { id: 'curated_aot', provider: 'anilist', numericId: 16498, mediaType: 'anime', title: 'Attack on Titan', releaseYear: 2013, communityScore: 8.9, poster: './assets/poster-anime.jpg', aiReasoning: 'High-stakes dark fantasy action epic.' },
   { id: 'curated_dark', provider: 'tmdb', numericId: 70523, mediaType: 'tv', title: 'Dark', releaseYear: 2017, communityScore: 8.7, poster: './assets/poster-thriller.jpg', aiReasoning: 'Atmospheric time-looping mystery series.' },
+  { id: 'curated_spirited', provider: 'anilist', numericId: 199, mediaType: 'anime', title: 'Spirited Away', releaseYear: 2001, communityScore: 8.6, poster: './assets/poster-anime.jpg', aiReasoning: 'Dreamlike animated masterpiece.' },
+  { id: 'curated_interstellar', provider: 'tmdb', numericId: 157336, mediaType: 'movie', title: 'Interstellar', releaseYear: 2014, communityScore: 8.4, poster: './assets/poster-odyssey.jpg', aiReasoning: 'Emotional deep-space odyssey.' },
 ];
 
 function getLocalFallbackRecommendations() {
@@ -960,7 +962,7 @@ function getLocalFallbackRecommendations() {
       item.aiReasoning = 'Curated pick matching your visual collection tastes.';
     }
     picks.push(item);
-    if (picks.length >= 6) break;
+    if (picks.length >= 8) break;
   }
   return picks;
 }
@@ -994,7 +996,7 @@ async function fetchPersonalizedRecommendations(force = false) {
     ]);
     const normalized = Array.isArray(recs) ? recs.map((r) => normalizeToCatalogItem(r, 'none')) : [];
     if (normalized.length > 0) {
-      state.personalizedRecs = normalized;
+      state.personalizedRecs = normalized.slice(0, 8);
     } else if (state.personalizedRecs.length === 0) {
       state.personalizedRecs = getLocalFallbackRecommendations();
     }
@@ -1051,7 +1053,7 @@ async function executeLiveSearch(queryOverride = null) {
         signal
       );
       if (seq !== _searchSeq) return;
-      state.searchResults = (matches || []).map((m) => ({
+      state.searchResults = (matches || []).slice(0, 8).map((m) => ({
         ...normalizeToCatalogItem(m.item, 'none'),
         aiReason: m.reasoning || m.item.aiReason || m.item.aiReasoning,
         aiMatchPercent: m.matchPercent,
@@ -1258,6 +1260,7 @@ function renderCollectionDetail(collection) {
               ${t('media_' + fmt)}
             </button>
           `).join('')}
+          <span class="pill-divider" aria-hidden="true"></span>
           <button type="button" class="filter-chip ${state.collectionWatchedFilter === 'all' ? 'active' : ''}" data-action="col-watched-filter" data-val="all">
             All Status
           </button>
@@ -1333,6 +1336,11 @@ function renderCollectionDetail(collection) {
                   <button type="button" class="pill-toggle-btn ${isWatched ? '' : 'primary'}" data-action="toggle-watched" data-id="${esc(item.id)}">
                     ${isWatched ? 'Watched' : 'Mark Watched'}
                   </button>
+                  ${collection.isCustom ? `
+                    <button type="button" class="icon-btn-48" style="background:var(--surface-container-high);" data-action="toggle-col-item" data-col-id="${esc(collection.id)}" data-id="${esc(item.id)}" aria-label="Remove from collection" title="Remove from collection">
+                      <span class="material-symbols-rounded" style="font-size:18px">bookmark_remove</span>
+                    </button>
+                  ` : ''}
                 </div>
               </article>
             `;
@@ -1518,7 +1526,7 @@ function renderSearchResultsBody() {
     if (state.searchLoading) {
       return `
         <div class="poster-grid" aria-busy="true" aria-label="Loading search results">
-          ${Array.from({ length: 6 }, () => '<div class="skeleton-poster"></div>').join('')}
+          ${Array.from({ length: 8 }, () => '<div class="skeleton-poster"></div>').join('')}
         </div>
       `;
     }
@@ -1655,7 +1663,7 @@ function renderSearch() {
             <span class="material-symbols-rounded" style="font-size:22px;">${isAi ? 'auto_awesome' : 'search'}</span>
           </button>
           <div class="white-inner-input">
-            <input id="searchInput" type="text" value="${esc(state.searchQuery)}" placeholder="${isAi ? 'Describe a mood, vibe, or era...' : 'Search title, genre, actor, or vibe...'}" aria-label="Search movies, series, and anime" />
+            <input id="searchInput" type="text" value="${esc(state.searchQuery)}" placeholder="${isAi ? 'Describe a mood, vibe, or era...' : 'Search title, genre, or vibe...'}" aria-label="Search movies, series, and anime" />
             <button id="searchClearBtn" type="button" class="icon-btn-48" style="color:var(--on-surface); display:${state.searchQuery ? 'grid' : 'none'};" data-action="clear-search" aria-label="Clear search">
               <span class="material-symbols-rounded" style="font-size:20px">close</span>
             </button>
@@ -2063,7 +2071,7 @@ function renderSettings() {
           `).join('')}
         </div>
 
-        <div class="pill-strip">
+        <div class="pill-strip theme-pill-strip">
           <button type="button" class="filter-chip ${state.theme === 'system' ? 'active' : ''}" data-action="set-theme" data-val="system" aria-pressed="${state.theme === 'system' ? 'true' : 'false'}">
             <span class="material-symbols-rounded" style="font-size:18px;">brightness_auto</span>
             System

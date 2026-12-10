@@ -406,6 +406,32 @@ p, .text-pretty {
   font-size: clamp(1.75rem, 3.2vw, 2.35rem);
   line-height: 1;
   letter-spacing: -0.025em;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+
+.top-header-band h1 {
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+
+@media (max-width: 479px) {
+  .top-header-row {
+    gap: 8px;
+  }
+  .top-header-row .header-actions {
+    gap: 6px;
+  }
+  .top-header-row .pill-toggle-btn {
+    padding: 0 12px;
+    font-size: 11.5px;
+    white-space: nowrap;
+  }
+  .top-header-row .pill-in-pill button {
+    padding: 0 12px;
+    min-width: 44px;
+    font-size: 12px;
+  }
 }
 
 .sync-status-chip {
@@ -504,6 +530,25 @@ p, .text-pretty {
 .search-filter-strip .filter-chip {
   text-transform: uppercase;
   letter-spacing: 0.04em;
+}
+
+@media (max-width: 419px) {
+  .search-filter-strip {
+    gap: 6px;
+  }
+  .search-filter-strip .filter-chip {
+    min-width: 44px;
+    padding: 0 12px;
+    font-size: 12.5px;
+  }
+}
+
+.pill-divider {
+  width: 1px;
+  height: 24px;
+  background: var(--outline-variant);
+  flex-shrink: 0;
+  margin: 0 2px;
 }
 
 .filter-chip {
@@ -689,7 +734,8 @@ p, .text-pretty {
   font-size: 14px;
   line-height: 1.25;
   text-wrap: balance;
-  word-break: break-word;
+  overflow-wrap: break-word;
+  word-break: normal;
   overflow: hidden;
 }
 
@@ -837,7 +883,7 @@ p, .text-pretty {
    ========================================================================== */
 .collections-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(248px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
   gap: 16px;
 }
 
@@ -1172,7 +1218,14 @@ p, .text-pretty {
 
 @media (min-width: 720px) {
   .poster-grid {
-    grid-template-columns: repeat(auto-fill, minmax(188px, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .poster-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 16px;
   }
 }
@@ -1817,14 +1870,22 @@ p, .text-pretty {
    7. Settings Studio & Account Auth
    ========================================================================== */
 .world-studio-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
   gap: 12px;
-  overflow-x: auto;
-  padding-bottom: 8px;
+  overflow-x: visible;
+  padding-bottom: 4px;
+}
+
+@media (min-width: 720px) {
+  .world-studio-row {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
 }
 
 .mini-phone-card {
-  flex: 0 0 138px;
+  width: 100%;
+  min-width: 0;
   min-height: 48px;
   background: var(--surface-container-high);
   border-radius: 24px;
@@ -1833,6 +1894,27 @@ p, .text-pretty {
   cursor: pointer;
   text-align: center;
   transition: transform 180ms var(--spring-quick);
+}
+
+.theme-pill-strip {
+  flex-wrap: nowrap;
+}
+
+@media (max-width: 419px) {
+  .theme-pill-strip {
+    gap: 6px;
+  }
+  .theme-pill-strip .filter-chip {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 0 10px;
+    font-size: 12.5px;
+    white-space: nowrap;
+  }
+}
+
+.settings-group .pill-toggle-btn {
+  white-space: nowrap;
 }
 
 .mini-phone-card:hover {
@@ -1918,9 +2000,10 @@ p, .text-pretty {
 /* Toast */
 .toast {
   position: fixed;
-  bottom: calc(86px + env(safe-area-inset-bottom));
+  bottom: calc(82px + env(safe-area-inset-bottom));
   left: 50%;
   transform: translateX(-50%);
+  max-width: calc(100vw - 32px);
   z-index: 400;
   background: var(--active-pill-bg);
   color: var(--on-active-pill);
@@ -1934,7 +2017,8 @@ p, .text-pretty {
 
 @media (min-width: 720px) {
   .toast {
-    bottom: 28px;
+    top: 84px;
+    bottom: auto;
   }
 }
 
