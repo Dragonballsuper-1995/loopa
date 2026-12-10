@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#CA94FF" />
+  <meta name="color-scheme" content="light dark" />
   <meta name="description" content="Loopa — Material 3 Expressive visual media tracker for movies, TV series, and anime." />
   <title>Loopa — Visual Media Collections &amp; AI Tracker</title>
   <link rel="manifest" href="./manifest.json?v=20" />
@@ -21,11 +22,14 @@
     (function () {
       try {
         var pal = localStorage.getItem('loopa_palette_v2') || 'electric_lavender';
-        var th = localStorage.getItem('loopa_theme_v2') || 'light';
+        var rawTh = localStorage.getItem('loopa_theme_v2') || 'light';
+        var th = rawTh;
         var rm = localStorage.getItem('loopa_reduced_motion') === 'true';
         if (th === 'system') {
           th = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
         }
+        var csMeta = document.querySelector('meta[name="color-scheme"]');
+        if (csMeta) csMeta.content = rawTh === 'system' ? 'light dark' : th;
         document.documentElement.dataset.palette = pal;
         document.documentElement.dataset.theme = th;
         document.documentElement.dataset.reducedMotion = String(rm);

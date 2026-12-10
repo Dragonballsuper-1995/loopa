@@ -68,22 +68,13 @@ const API = {
         const cached = this._cacheGet(cacheKey);
         if (cached) return cached;
 
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 2000); // Strict 2s timeout
-
-        try {
-            const url = new URL(`${CONFIG.JIKAN_BASE}${endpoint}`);
-            Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
-            let res = await fetch(url.toString(), { signal: controller.signal });
-            clearTimeout(timeoutId);
-            if (!res.ok) throw new Error(`Jikan ${res.status} on ${endpoint}`);
-            const data = await res.json();
-            this._cacheSet(cacheKey, data);
-            return data;
-        } catch (e) {
-            clearTimeout(timeoutId);
-            throw e;
-        }
+        const url = new URL(`${CONFIG.JIKAN_BASE}${endpoint}`);
+        Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
+        const res = await fetch(url.toString(), { signal: AbortSignal.timeout(2000) }); // Strict 2s timeout
+        if (!res.ok) throw new Error(`Jikan ${res.status} on ${endpoint}`);
+        const data = await res.json();
+        this._cacheSet(cacheKey, data);
+        return data;
     },
 
     async _kitsu(endpoint, params = {}) {
@@ -122,28 +113,19 @@ const API = {
         const cached = this._cacheGet(cacheKey);
         if (cached) return cached;
 
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 3000);
-
-        try {
-            const res = await fetch('https://graphql.anilist.co', {
-                method: 'POST',
-                signal: controller.signal,
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Accept': 'application/json',
-                },
-                body: JSON.stringify({ query, variables })
-            });
-            clearTimeout(timeoutId);
-            if (!res.ok) throw new Error(`AniList ${res.status}`);
-            const json = await res.json();
-            this._cacheSet(cacheKey, json.data);
-            return json.data;
-        } catch (e) {
-            clearTimeout(timeoutId);
-            throw e;
-        }
+        const res = await fetch('https://graphql.anilist.co', {
+            method: 'POST',
+            signal: AbortSignal.timeout(3000),
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+            },
+            body: JSON.stringify({ query, variables })
+        });
+        if (!res.ok) throw new Error(`AniList ${res.status}`);
+        const json = await res.json();
+        this._cacheSet(cacheKey, json.data);
+        return json.data;
     },
 
     // ── Normalise ─────────────────────────────────────────────────────────────
