@@ -1256,15 +1256,15 @@ function renderCollectionDetail(collection) {
       <section style="display:flex; flex-wrap:wrap; justify-content:space-between; gap:12px; align-items:center;">
         <div class="pill-strip">
           ${['all', 'movie', 'tv', 'anime'].map((fmt) => `
-            <button type="button" class="filter-chip ${state.collectionFormatFilter === fmt ? 'active' : ''}" data-action="col-format" data-val="${fmt}">
+            <button type="button" class="filter-chip ${state.collectionFormatFilter === fmt ? 'active' : ''}" data-action="col-format" data-val="${fmt}" aria-pressed="${state.collectionFormatFilter === fmt}">
               ${t('media_' + fmt)}
             </button>
           `).join('')}
           <span class="pill-divider" aria-hidden="true"></span>
-          <button type="button" class="filter-chip ${state.collectionWatchedFilter === 'all' ? 'active' : ''}" data-action="col-watched-filter" data-val="all">
+          <button type="button" class="filter-chip ${state.collectionWatchedFilter === 'all' ? 'active' : ''}" data-action="col-watched-filter" data-val="all" aria-pressed="${state.collectionWatchedFilter === 'all'}">
             All Status
           </button>
-          <button type="button" class="filter-chip ${state.collectionWatchedFilter === 'watched' ? 'active' : ''}" data-action="col-watched-filter" data-val="watched">
+          <button type="button" class="filter-chip ${state.collectionWatchedFilter === 'watched' ? 'active' : ''}" data-action="col-watched-filter" data-val="watched" aria-pressed="${state.collectionWatchedFilter === 'watched'}">
             Watched
           </button>
         </div>
@@ -1372,6 +1372,149 @@ function displayUsername(user) {
   return email.includes('@') ? email.split('@')[0] : email || 'Account';
 }
 
+function computeItemWatchMinutes(item) {
+  if (item.mediaType === 'movie') {
+    return item.watchStatus === 'completed' ? (item.runtimeMinutes || 120) : 0;
+  }
+  const epRuntime = item.runtimeMinutes || (item.mediaType === 'anime' ? 24 : 45);
+  const checkedEps = watchedEps(item);
+  const effectiveEps = item.watchStatus === 'completed'
+    ? Math.max(checkedEps, totalEps(item))
+    : checkedEps;
+  return effectiveEps * epRuntime;
+}
+
+function computeFormatStats() {
+  const watchedMovies = state.catalog.filter((i) => i.mediaType === 'movie' && i.watchStatus === 'completed');
+  const watchedSeries = state.catalog.filter((i) => i.mediaType === 'tv' && i.watchStatus === 'completed');
+  const watchedAnimes = state.catalog.filter((i) => i.mediaType === 'anime' && i.watchStatus === 'completed');
+  const allWatched = state.catalog.filter((i) => i.watchStatus === 'completed');
+  const totalMinutes = state.catalog.reduce((acc, item) => acc + computeItemWatchMinutes(item), 0);
+  const sumHours = (list) => Math.round(list.reduce((acc, item) => acc + computeItemWatchMinutes(item), 0) / 60);
+  return {
+    watchedMovies,
+    watchedSeries,
+    watchedAnimes,
+    allWatched,
+    totalHours: Math.round(totalMinutes / 60),
+    movieHours: sumHours(watchedMovies),
+    seriesHours: sumHours(state.catalog.filter((i) => i.mediaType === 'tv')),
+    animeHours: sumHours(state.catalog.filter((i) => i.mediaType === 'anime')),
+  };
+}
+
+function renderStatModal() {
+  const idx = state.activeStat;
+  if (idx === null || idx === undefined || idx < 0 || idx > 3) return '';
+
+  const {
+    watchedMovies,
+    watchedSeries,
+    watchedAnimes,
+    allWatched,
+    totalHours,
+    movieHours,
+    seriesHours,
+    animeHours,
+  } = computeFormatStats();
+
+  const configs = [
+    {
+      title: t('stat_movies_watched', 'Movies Watched'),
+      subtitle: `${formatTitlesCount(watchedMovies.length)} · ${movieHours}H`,
+      items: watchedMovies,
+      emptyText: 'No watched movies yet.',
+    },
+    {
+      title: t('stat_series_watched', 'Series Watched'),
+      subtitle: `${formatTitlesCount(watchedSeries.length)} · ${seriesHours}H`,
+      items: watchedSeries,
+      emptyText: 'No watched series yet.',
+    },
+    {
+      title: t('stat_anime_watched', 'Anime Watched'),
+      subtitle: `${formatTitlesCount(watchedAnimes.length)} · ${animeHours}H`,
+      items: watchedAnimes,
+      emptyText: 'No watched anime yet.',
+    },
+    {
+      title: t('stat_total_hours', 'Total Hours'),
+      subtitle: `${totalHours}H total across ${formatTitlesCount(allWatched.length)}`,
+      items: allWatched,
+      emptyText: 'No watched titles yet.',
+      isTotals: true,
+    },
+  ];
+
+  const cfg = configs[idx];
+
+  return `
+    <div class="quick-add-scrim" data-action="close-stat-modal-scrim">
+      <div class="quick-add-modal" role="dialog" aria-modal="true" aria-labelledby="statModalHeading">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
+          <div style="min-width:0;">
+            <h2 id="statModalHeading" style="margin:0; font-family:var(--font-wide); font-weight:700; font-size:20px;">${esc(cfg.title)}</h2>
+            <div class="tabular" style="font-family:var(--font-mono); font-size:11.5px; color:var(--on-surface-variant); margin-top:4px;">
+              ${esc(cfg.subtitle)}
+            </div>
+          </div>
+          <button type="button" class="icon-btn-48" data-action="close-stat-modal" aria-label="Close">
+            <span class="material-symbols-rounded">close</span>
+          </button>
+        </div>
+
+        ${cfg.isTotals ? `
+          <div style="display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px;">
+            <div style="padding:10px 12px; border-radius:14px; background:var(--surface-container-low); border:1px solid var(--outline-variant);">
+              <div class="tabular" style="font-family:var(--font-mono); font-size:11px; color:var(--on-surface-variant);">MOVIES</div>
+              <div class="tabular" style="font-weight:700; font-size:15px; margin-top:2px;">${watchedMovies.length} · ${movieHours}H</div>
+            </div>
+            <div style="padding:10px 12px; border-radius:14px; background:var(--surface-container-low); border:1px solid var(--outline-variant);">
+              <div class="tabular" style="font-family:var(--font-mono); font-size:11px; color:var(--on-surface-variant);">SERIES</div>
+              <div class="tabular" style="font-weight:700; font-size:15px; margin-top:2px;">${watchedSeries.length} · ${seriesHours}H</div>
+            </div>
+            <div style="padding:10px 12px; border-radius:14px; background:var(--surface-container-low); border:1px solid var(--outline-variant);">
+              <div class="tabular" style="font-family:var(--font-mono); font-size:11px; color:var(--on-surface-variant);">ANIME</div>
+              <div class="tabular" style="font-weight:700; font-size:15px; margin-top:2px;">${watchedAnimes.length} · ${animeHours}H</div>
+            </div>
+          </div>
+        ` : ''}
+
+        ${cfg.items.length === 0 ? `
+          <div class="empty-state-box" style="padding:28px 16px;">
+            <p style="margin:0; font-size:13.5px; color:var(--on-surface-variant);">${esc(cfg.emptyText)}</p>
+          </div>
+        ` : `
+          <div class="collection-picker-list" role="list">
+            ${cfg.items.map((item) => {
+              const formatLabel = item.mediaType === 'tv' ? 'SERIES' : String(item.mediaType || 'movie').toUpperCase();
+              const hrs = Math.round((computeItemWatchMinutes(item) / 60) * 10) / 10;
+              return `
+                <button type="button" class="collection-picker-row" data-action="open-stat-item" data-id="${esc(item.id)}">
+                  <div class="list-poster-2x3 ${cleanImageUrl(item.poster) ? '' : 'poster-fallback-active'}" style="width:36px; height:54px;">
+                    ${renderPosterMedia(item.poster, item.title, { fallbackClass: 'micro' })}
+                  </div>
+                  <div style="flex:1; min-width:0;">
+                    <div style="font-weight:700; font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(item.title)}</div>
+                    <div class="tabular" style="font-family:var(--font-mono); font-size:11px; color:var(--on-surface-variant); margin-top:2px;">
+                      ${esc(formatLabel)}${item.releaseYear ? ` · ${esc(item.releaseYear)}` : ''}${hrs > 0 ? ` · ${hrs}H` : ''}${item.userRating ? ` · ★ ${item.userRating}/10` : ''}
+                    </div>
+                  </div>
+                  <span class="material-symbols-rounded" style="font-size:20px; color:var(--on-surface-variant);">chevron_right</span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        `}
+
+        <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:4px;">
+          <button type="button" class="pill-toggle-btn primary" data-action="close-stat-modal">Close</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
 function renderHome() {
   const allCollections = getAllCollections();
   if (state.activeCollectionId) {
@@ -1380,22 +1523,10 @@ function renderHome() {
     state.activeCollectionId = null;
   }
 
-  const moviesWatched = state.catalog.filter((i) => i.mediaType === 'movie' && i.watchStatus === 'completed').length;
-  const seriesWatched = state.catalog.filter((i) => i.mediaType === 'tv' && i.watchStatus === 'completed').length;
-  const animeWatched = state.catalog.filter((i) => i.mediaType === 'anime' && i.watchStatus === 'completed').length;
-  const totalHours = Math.round(
-    state.catalog.reduce((acc, item) => {
-      if (item.mediaType === 'movie') {
-        return acc + (item.watchStatus === 'completed' ? (item.runtimeMinutes || 120) : 0);
-      }
-      const epRuntime = item.runtimeMinutes || (item.mediaType === 'anime' ? 24 : 45);
-      const checkedEps = watchedEps(item);
-      const effectiveEps = item.watchStatus === 'completed'
-        ? Math.max(checkedEps, totalEps(item))
-        : checkedEps;
-      return acc + effectiveEps * epRuntime;
-    }, 0) / 60
-  );
+  const { watchedMovies, watchedSeries, watchedAnimes, totalHours } = computeFormatStats();
+  const moviesWatched = watchedMovies.length;
+  const seriesWatched = watchedSeries.length;
+  const animeWatched = watchedAnimes.length;
 
   const stats = [
     { val: String(moviesWatched).padStart(2, '0'), lbl: t('stat_movies_watched', 'Movies Watched') },
@@ -1413,7 +1544,7 @@ function renderHome() {
         </div>
         <div class="stats-2x2">
           ${stats.map((st, idx) => `
-            <button type="button" class="morph-stat-tile ${state.activeStat === idx ? 'active' : ''}" data-action="stat-tile" data-idx="${idx}">
+            <button type="button" class="morph-stat-tile ${state.activeStat === idx ? 'active' : ''}" data-action="stat-tile" data-idx="${idx}" aria-pressed="${state.activeStat === idx}">
               <div class="num tabular">${esc(st.val)}</div>
               <div class="lbl">${esc(st.lbl)}</div>
             </button>
@@ -1657,6 +1788,7 @@ function renderSearch() {
             type="button"
             class="icon-btn-48"
             data-action="toggle-search-mode"
+            aria-pressed="${isAi}"
             aria-label="${isAi ? 'Vibe AI search mode (click for Fast search)' : 'Fast search mode (click for Vibe AI search)'}"
             title="${isAi ? 'Vibe AI Mode — click to switch to Fast' : 'Fast Mode — click to switch to Gemini AI Vibe'}"
           >
@@ -1678,7 +1810,7 @@ function renderSearch() {
 
       <div class="pill-strip search-filter-strip">
         ${['all', 'movie', 'tv', 'anime'].map((fmt) => `
-          <button type="button" class="filter-chip ${state.searchFilter === fmt ? 'active' : ''}" data-action="search-filter" data-val="${fmt}">
+          <button type="button" class="filter-chip ${state.searchFilter === fmt ? 'active' : ''}" data-action="search-filter" data-val="${fmt}" aria-pressed="${state.searchFilter === fmt}">
             ${esc(t('media_' + fmt).toUpperCase())}
           </button>
         `).join('')}
@@ -2117,11 +2249,11 @@ function renderSettings() {
             <span class="material-symbols-rounded">download</span>
             <strong>${t('settings_export_csv')}</strong>
           </button>
-          <label class="seg-row">
+          <button type="button" class="seg-row" style="text-align:start; font:inherit;" data-action="trigger-import">
             <span class="material-symbols-rounded">upload_file</span>
             <strong>${t('settings_import')}</strong>
-            <input type="file" id="importInput" style="display:none;" accept=".json,.csv,.xml,text/*" />
-          </label>
+          </button>
+          <input type="file" id="importInput" hidden accept=".json,.csv,.xml,text/*" />
         </div>
       </section>
     </div>
@@ -2693,6 +2825,7 @@ function render() {
     </nav>
 
     ${renderQuickAddFab()}
+    ${state.tab === 'home' && state.activeStat !== null ? renderStatModal() : ''}
     ${state.quickAddType ? renderQuickAddModal() : ''}
     ${state.detailItem ? renderDetailSheet() : ''}
     ${state.collectionPickerItem ? renderCollectionPickerModal() : ''}
@@ -2952,6 +3085,21 @@ function bindActionEvents(scope = document) {
         const idx = Number(el.dataset.idx);
         state.activeStat = state.activeStat === idx ? null : idx;
         render();
+      } else if (act === 'close-stat-modal') {
+        state.activeStat = null;
+        render();
+      } else if (act === 'close-stat-modal-scrim') {
+        if (e.target === el) {
+          state.activeStat = null;
+          render();
+        }
+      } else if (act === 'open-stat-item') {
+        const item = findCatalogMatch(el.dataset.id);
+        if (item) {
+          state.activeStat = null;
+          captureMorphOrigin(el);
+          openDetailSheet(item);
+        }
       } else if (act === 'toggle-search-mode') {
         state.searchMode = state.searchMode === 'ai' ? 'fast' : 'ai';
         if (state.searchMode === 'fast' && state.searchQuery.trim()) {
@@ -3279,6 +3427,8 @@ function bindActionEvents(scope = document) {
       } else if (act === 'export-csv') {
         downloadFile('loopa-watchlist.csv', exportToCsv(state.catalog), 'text/csv');
         showToast('Exported RFC 4180 CSV');
+      } else if (act === 'trigger-import') {
+        document.getElementById('importInput')?.click();
       }
     };
   });
@@ -3847,6 +3997,9 @@ export async function boot() {
           render();
         } else if (state.quickAddType) {
           state.quickAddType = null;
+          render();
+        } else if (state.activeStat !== null) {
+          state.activeStat = null;
           render();
         } else if (state.fabOpen) {
           state.fabOpen = false;
