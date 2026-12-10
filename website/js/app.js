@@ -2521,7 +2521,7 @@ function renderQuickAddModal() {
           `).join('')}
         </div>
 
-        <div class="quick-add-field">
+        <div class="quick-add-field quick-add-title-wrap">
           <label class="detail-label" for="quickAddTitleInput">Title</label>
           <input
             id="quickAddTitleInput"
@@ -2531,9 +2531,8 @@ function renderQuickAddModal() {
             value="${esc(state.quickAddTitle)}"
             ${state.quickAddDbSelected ? 'readonly' : ''}
           />
+          <div id="quickAddMatchRegion" class="${state.quickAddDbSelected ? 'is-selected' : ''}">${renderQuickAddMatchesInner()}</div>
         </div>
-
-        <div id="quickAddMatchRegion">${renderQuickAddMatchesInner()}</div>
 
         ${!state.quickAddDbSelected ? `
           <div class="quick-add-field">

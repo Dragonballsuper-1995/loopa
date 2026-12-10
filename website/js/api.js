@@ -503,6 +503,17 @@ const API = {
         if (!query || !query.trim()) return [];
         const cleanQ = query.trim();
 
+        // Reject obvious gibberish / random keysmash queries so UI shows empty state
+        const tokens = cleanQ.toLowerCase().split(/\s+/).filter(Boolean);
+        const looksGibberish = tokens.length > 0 && tokens.every((tok) => {
+            const alpha = tok.replace(/[^a-z]/g, '');
+            if (!alpha) return tok.length >= 4;
+            const hasRepeated = /(.)\1{3,}/.test(alpha);
+            const noVowels = alpha.length >= 5 && !/[aeiouy]/.test(alpha);
+            return hasRepeated || noVowels;
+        });
+        if (looksGibberish) return [];
+
         // 1. Dedicated /api/search/semantic endpoint
         try {
             const url = new URL(`${CONFIG.AI_PROXY_URL || 'https://loopa-ai-proxy.sujalsanjay-chhajed2023.workers.dev'}/api/search/semantic`);

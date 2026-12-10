@@ -543,7 +543,19 @@ p, .text-pretty {
   }
 }
 
+@media (max-width: 420px) {
+  .pill-strip {
+    gap: 6px;
+  }
+  .pill-strip .filter-chip {
+    min-height: 36px;
+    padding: 0 10px;
+    font-size: 12px;
+  }
+}
+
 .pill-divider {
+  display: inline-block;
   width: 1px;
   height: 24px;
   background: var(--outline-variant);
@@ -1569,13 +1581,13 @@ p, .text-pretty {
 
 .detail-hero {
   position: relative;
-  min-height: 196px;
+  min-height: auto;
   background: var(--surface);
   color: var(--on-surface);
   padding: 20px 24px 12px;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 16px;
   overflow: hidden;
   flex-shrink: 0;
@@ -1753,6 +1765,7 @@ p, .text-pretty {
   .detail-label {
     font-size: 10px;
     letter-spacing: 0.03em;
+    white-space: nowrap;
   }
 }
 
@@ -2233,8 +2246,22 @@ p, .text-pretty {
   box-shadow: var(--shadow-elevated);
 }
 
-#quickAddMatchRegion {
-  max-height: 156px;
+.quick-add-title-wrap {
+  position: relative;
+}
+
+#quickAddMatchRegion:not(.is-selected):not(:empty) {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 20;
+  background: var(--surface);
+  border: 1px solid var(--outline-variant);
+  border-radius: 16px;
+  padding: 10px;
+  box-shadow: var(--shadow-elevated);
+  max-height: 180px;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
