@@ -105,8 +105,8 @@ export const state = {
   collectionViewMode: 'grid', // 'grid' | 'list'
   collectionFormatFilter: 'all',
   collectionWatchedFilter: 'all', // 'all' | 'watched'
-  collectionGenreFilter: 'all',
   collectionSort: 'recent',
+  openDropdownId: null,
   newColOpen: false,
   newColName: '',
   newColEmoji: DEFAULT_COLLECTION_ICON,
@@ -237,6 +237,38 @@ function applyTheme(syncRemote = false) {
 }
 
 let _cascadeRunning = false;
+function bounceFloatingIslands() {
+  const reduced = state.reducedMotion ||
+    (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+  if (reduced || typeof document === 'undefined') return;
+  document.querySelectorAll('.island-group, .mobile-island').forEach((el, idx) => {
+    const r = el.getBoundingClientRect();
+    if (r.width === 0 || r.height === 0) return;
+    el.animate(
+      [
+        { transform: 'scale(0.94) translateY(3px)' },
+        { transform: 'scale(1.035) translateY(-2px)', offset: 0.55 },
+        { transform: 'scale(1) translateY(0px)' }
+      ],
+      { duration: 420, delay: idx * 24, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)' }
+    );
+  });
+  const bottomPill = document.querySelector('.mobile-bottom-pill');
+  if (bottomPill) {
+    const r = bottomPill.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0) {
+      bottomPill.animate(
+        [
+          { transform: 'translateX(-50%) scale(0.94) translateY(4px)' },
+          { transform: 'translateX(-50%) scale(1.035) translateY(-2px)', offset: 0.55 },
+          { transform: 'translateX(-50%) scale(1) translateY(0px)' }
+        ],
+        { duration: 420, delay: 32, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)' }
+      );
+    }
+  }
+}
+
 function runCascadeThemeSwitch(triggerEl, updateFn) {
   const reduced = state.reducedMotion ||
     (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
@@ -254,7 +286,7 @@ function runCascadeThemeSwitch(triggerEl, updateFn) {
   const oy = bRect.top + bRect.height / 2;
 
   const targets = document.querySelectorAll(
-    '.top-island, .nav-pill, .stat-tile, .collection-hero-card, .poster-grid-card, .seg-row, .settings-card, .search-capsule, .detail-sheet'
+    '.island-group, .mobile-island, .stat-tile, .collection-card, .poster-grid-card, .seg-row, .settings-group, .vivid-search-capsule, .detail-drawer'
   );
   let maxDelay = 0;
   targets.forEach((el) => {
@@ -273,9 +305,11 @@ function runCascadeThemeSwitch(triggerEl, updateFn) {
       { duration: 420, delay, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)' }
     );
   });
+  bounceFloatingIslands();
 
   setTimeout(() => {
     updateFn();
+    bounceFloatingIslands();
     document.querySelectorAll('.mini-phone-card[data-action="set-palette"]').forEach((card) => {
       const isActive = card.dataset.val === state.palette;
       card.classList.toggle('active', isActive);
@@ -1185,25 +1219,57 @@ function renderMediaGridCard(rawItem, options = {}) {
 // View 1: Home = Format Breakdown Metrics + Listy Visual Collections Hub
 // ============================================================================
 
+function renderM3Dropdown({ id, value, options, ariaLabel, fullWidth = false }) {
+  const isOpen = state.openDropdownId === id;
+  const selectedOpt = options.find((o) => String(o.value) === String(value)) || options[0];
+  return `
+    <div class="m3-dropdown ${isOpen ? 'open' : ''} ${fullWidth ? 'full-width' : ''}" data-dropdown-id="${esc(id)}">
+      <button
+        type="button"
+        class="m3-dropdown-trigger ${fullWidth ? 'field-style' : ''}"
+        data-action="toggle-m3-dropdown"
+        data-dropdown="${esc(id)}"
+        aria-haspopup="listbox"
+        aria-expanded="${isOpen ? 'true' : 'false'}"
+        aria-label="${esc(ariaLabel)}"
+      >
+        <span class="m3-dropdown-label">${esc(selectedOpt?.label || '')}</span>
+        <span class="material-symbols-rounded m3-dropdown-chevron" aria-hidden="true">expand_more</span>
+      </button>
+      ${isOpen ? `
+        <div class="m3-dropdown-menu" role="listbox" aria-label="${esc(ariaLabel)}">
+          ${options.map((opt) => {
+            const active = String(opt.value) === String(value);
+            return `
+              <button
+                type="button"
+                role="option"
+                aria-selected="${active ? 'true' : 'false'}"
+                class="m3-dropdown-item ${active ? 'active' : ''}"
+                data-action="pick-m3-dropdown"
+                data-dropdown="${esc(id)}"
+                data-val="${esc(opt.value)}"
+              >
+                <span>${esc(opt.label)}</span>
+                ${active ? '<span class="material-symbols-rounded" style="font-size:18px;">check</span>' : ''}
+              </button>
+            `;
+          }).join('')}
+        </div>
+      ` : ''}
+    </div>
+  `;
+}
+
 function renderCollectionDetail(collection) {
+  const isDefaultCol = DEFAULT_COLLECTION_IDS.has(collection.id);
   let items = [...collection.items];
 
-  if (state.collectionFormatFilter !== 'all') {
+  if (!isDefaultCol && state.collectionFormatFilter !== 'all') {
     items = items.filter((i) => i.mediaType === state.collectionFormatFilter);
   }
   if (state.collectionWatchedFilter === 'watched') {
     items = items.filter((i) => i.watchStatus === 'completed');
-  }
-  const FORMAT_GENRE_LABELS = new Set(['movie', 'series', 'tv', 'anime']);
-  const availableGenres = Array.from(
-    new Set(
-      collection.items
-        .flatMap((i) => i.genres || [])
-        .filter((g) => g && !FORMAT_GENRE_LABELS.has(String(g).trim().toLowerCase()))
-    )
-  ).sort();
-  if (state.collectionGenreFilter !== 'all') {
-    items = items.filter((i) => (i.genres || []).includes(state.collectionGenreFilter));
   }
 
   items.sort((a, b) => {
@@ -1219,8 +1285,16 @@ function renderCollectionDetail(collection) {
     ? `style="--morph-x:${state.morphOrigin.x}; --morph-y:${state.morphOrigin.y};"`
     : '';
 
+  const sortOptions = [
+    { value: 'recent', label: 'Sort: Recently Updated' },
+    { value: 'score', label: 'Sort: Highest Score' },
+    { value: 'rating', label: 'Sort: My Rating' },
+    { value: 'year', label: 'Sort: Release Year' },
+    { value: 'title', label: 'Sort: Title A–Z' },
+  ];
+
   return `
-    <div class="stage-container ${colMorphClass}" ${colMorphStyle}>
+    <div id="collectionDetailStage" class="stage-container ${colMorphClass}" ${colMorphStyle}>
       <section class="top-header-band">
         <div class="top-header-row">
           <button type="button" class="pill-toggle-btn" data-action="close-collection">
@@ -1236,7 +1310,7 @@ function renderCollectionDetail(collection) {
               <button type="button" class="${state.collectionViewMode === 'grid' ? 'active' : ''}" data-action="col-view-mode" data-val="grid">Grid</button>
               <button type="button" class="${state.collectionViewMode === 'list' ? 'active' : ''}" data-action="col-view-mode" data-val="list">List</button>
             </div>
-            ${!DEFAULT_COLLECTION_IDS.has(collection.id) ? `
+            ${!isDefaultCol ? `
               <button type="button" class="pill-toggle-btn" data-action="request-delete-col" data-col-id="${esc(collection.id)}" aria-label="Delete collection">
                 <span class="material-symbols-rounded" style="font-size:18px">delete</span>
                 Delete
@@ -1255,12 +1329,14 @@ function renderCollectionDetail(collection) {
 
       <section style="display:flex; flex-wrap:wrap; justify-content:space-between; gap:12px; align-items:center;">
         <div class="pill-strip">
-          ${['all', 'movie', 'tv', 'anime'].map((fmt) => `
-            <button type="button" class="filter-chip ${state.collectionFormatFilter === fmt ? 'active' : ''}" data-action="col-format" data-val="${fmt}" aria-pressed="${state.collectionFormatFilter === fmt}">
-              ${t('media_' + fmt)}
-            </button>
-          `).join('')}
-          <span class="pill-divider" aria-hidden="true"></span>
+          ${!isDefaultCol ? `
+            ${['all', 'movie', 'tv', 'anime'].map((fmt) => `
+              <button type="button" class="filter-chip ${state.collectionFormatFilter === fmt ? 'active' : ''}" data-action="col-format" data-val="${fmt}" aria-pressed="${state.collectionFormatFilter === fmt}">
+                ${t('media_' + fmt)}
+              </button>
+            `).join('')}
+            <span class="pill-divider" aria-hidden="true"></span>
+          ` : ''}
           <button type="button" class="filter-chip ${state.collectionWatchedFilter === 'all' ? 'active' : ''}" data-action="col-watched-filter" data-val="all" aria-pressed="${state.collectionWatchedFilter === 'all'}">
             All Status
           </button>
@@ -1269,17 +1345,7 @@ function renderCollectionDetail(collection) {
           </button>
         </div>
         <div style="display:flex; gap:10px; flex-wrap:wrap;">
-          <select class="m3-select" id="colGenreSelect" aria-label="Filter by genre">
-            <option value="all" ${state.collectionGenreFilter === 'all' ? 'selected' : ''}>All Genres</option>
-            ${availableGenres.map((g) => `<option value="${esc(g)}" ${state.collectionGenreFilter === g ? 'selected' : ''}>${esc(g)}</option>`).join('')}
-          </select>
-          <select class="m3-select" id="colSortSelect" aria-label="Sort collection">
-            <option value="recent" ${state.collectionSort === 'recent' ? 'selected' : ''}>Sort: Recently Updated</option>
-            <option value="score" ${state.collectionSort === 'score' ? 'selected' : ''}>Sort: Highest Score</option>
-            <option value="rating" ${state.collectionSort === 'rating' ? 'selected' : ''}>Sort: My Rating</option>
-            <option value="year" ${state.collectionSort === 'year' ? 'selected' : ''}>Sort: Release Year</option>
-            <option value="title" ${state.collectionSort === 'title' ? 'selected' : ''}>Sort: Title A–Z</option>
-          </select>
+          ${renderM3Dropdown({ id: 'colSort', value: state.collectionSort, options: sortOptions, ariaLabel: 'Sort collection' })}
         </div>
       </section>
 
@@ -2171,14 +2237,14 @@ function renderSettings() {
           </div>
           ${state.authError ? `<p class="inline-error">${esc(state.authError)}</p>` : ''}
           ${state.authMessage ? `<p style="margin:0; font-size:13px; font-weight:700; color:var(--active-pill-bg);">${esc(state.authMessage)}</p>` : ''}
-          <div style="display:flex; gap:10px; flex-wrap:wrap;">
+          <div class="auth-actions-row" style="display:flex; gap:10px; flex-wrap:wrap;">
             <button type="button" class="pill-toggle-btn primary" data-action="sign-in" ${state.authLoading ? 'disabled' : ''}>
               <span class="material-symbols-rounded" style="font-size:18px;">login</span>
               ${state.authLoading ? 'Signing in…' : 'Sign In'}
             </button>
-            <button type="button" class="pill-toggle-btn" data-action="sign-up" ${state.authLoading ? 'disabled' : ''}>
+            <button type="button" class="pill-toggle-btn outlined" data-action="sign-up" ${state.authLoading ? 'disabled' : ''}>
               <span class="material-symbols-rounded" style="font-size:18px;">person_add</span>
-              Create Account (Sign Up)
+              Sign Up
             </button>
           </div>
         `}
@@ -2591,13 +2657,17 @@ function renderQuickAddModal() {
 
         ${state.customCollections.length > 0 ? `
           <div class="quick-add-field">
-            <label class="detail-label" for="quickAddCollectionSelect">Collection (Optional)</label>
-            <select id="quickAddCollectionSelect" class="m3-select" style="width:100%;">
-              <option value="">None</option>
-              ${state.customCollections.map((col) => `
-                <option value="${esc(col.id)}" ${state.quickAddCollectionId === col.id ? 'selected' : ''}>${esc(col.name)}</option>
-              `).join('')}
-            </select>
+            <label class="detail-label">Collection (Optional)</label>
+            ${renderM3Dropdown({
+              id: 'quickAddCol',
+              value: state.quickAddCollectionId || '',
+              fullWidth: true,
+              ariaLabel: 'Select collection',
+              options: [
+                { value: '', label: 'None' },
+                ...state.customCollections.map((col) => ({ value: col.id, label: col.name })),
+              ],
+            })}
           </div>
         ` : ''}
 
@@ -2739,8 +2809,8 @@ function render() {
 
   const effectiveTheme = resolveEffectiveTheme(state.theme);
   const themeIcon = effectiveTheme === 'dark' ? 'light_mode' : 'dark_mode';
-  const authLabel = state.user ? esc(displayUsername(state.user)) : 'Sign in';
-  const authAria = state.user ? `Account: ${esc(displayUsername(state.user))}` : 'Sign in to Loopa';
+  const authLabel = state.user ? esc(displayUsername(state.user)) : 'Sign In';
+  const authAria = state.user ? `Account: ${esc(displayUsername(state.user))}` : 'Sign In to Loopa';
   const authIcon = state.user ? 'account_circle' : 'login';
 
   const mainHtml = state.tab === 'search'
@@ -2850,10 +2920,12 @@ function bindActionEvents(scope = document) {
   scope.querySelectorAll('[data-nav]').forEach((el) => {
     el.onclick = () => {
       const next = el.dataset.nav;
-      state.primaryAnimate = state.tab !== next || Boolean(state.activeCollectionId);
+      const shouldBounce = state.tab !== next || Boolean(state.activeCollectionId);
+      state.primaryAnimate = shouldBounce;
       state.tab = next;
       if (next === 'home') state.activeCollectionId = null;
       render();
+      if (shouldBounce) bounceFloatingIslands();
       if (next === 'search') {
         fetchPersonalizedRecommendations(false);
         fetchTrendingIfNeeded();
@@ -2990,17 +3062,45 @@ function bindActionEvents(scope = document) {
         state.newColError = '';
         if (created) showToast(`Created "${created.name}"`);
         render();
+      } else if (act === 'toggle-m3-dropdown') {
+        const ddId = el.dataset.dropdown;
+        state.openDropdownId = state.openDropdownId === ddId ? null : ddId;
+        render();
+      } else if (act === 'pick-m3-dropdown') {
+        const ddId = el.dataset.dropdown;
+        const val = el.dataset.val ?? '';
+        state.openDropdownId = null;
+        if (ddId === 'colSort') {
+          state.collectionSort = val;
+        } else if (ddId === 'quickAddCol') {
+          state.quickAddCollectionId = val;
+        }
+        render();
       } else if (act === 'open-collection') {
         captureMorphOrigin(el);
         state.collectionAnimateOpen = true;
         state.activeCollectionId = el.dataset.colId;
         state.collectionFormatFilter = 'all';
         state.collectionWatchedFilter = 'all';
-        state.collectionGenreFilter = 'all';
+        state.openDropdownId = null;
         render();
       } else if (act === 'close-collection') {
-        state.activeCollectionId = null;
-        render();
+        state.openDropdownId = null;
+        const stage = document.getElementById('collectionDetailStage');
+        const reduced = state.reducedMotion || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        if (stage && !reduced) {
+          stage.style.setProperty('--morph-x', state.morphOrigin.x);
+          stage.style.setProperty('--morph-y', state.morphOrigin.y);
+          stage.classList.remove('morph-emerge');
+          stage.classList.add('morph-collapse');
+          setTimeout(() => {
+            state.activeCollectionId = null;
+            render();
+          }, 190);
+        } else {
+          state.activeCollectionId = null;
+          render();
+        }
       } else if (act === 'go-account') {
         state.tab = 'settings';
         state.activeCollectionId = null;
@@ -3439,20 +3539,14 @@ function bindActionEvents(scope = document) {
 function bindAllEvents() {
   bindActionEvents(document);
 
-  const colGenreSelect = document.getElementById('colGenreSelect');
-  if (colGenreSelect) {
-    colGenreSelect.onchange = (e) => {
-      state.collectionGenreFilter = e.target.value;
-      render();
-    };
-  }
-
-  const colSortSelect = document.getElementById('colSortSelect');
-  if (colSortSelect) {
-    colSortSelect.onchange = (e) => {
-      state.collectionSort = e.target.value;
-      render();
-    };
+  if (!window._loopaDropdownClickBound) {
+    window._loopaDropdownClickBound = true;
+    document.addEventListener('click', (e) => {
+      if (state.openDropdownId && !e.target.closest('.m3-dropdown')) {
+        state.openDropdownId = null;
+        render();
+      }
+    });
   }
 
   const newColNameInput = document.getElementById('newColNameInput');
@@ -3557,13 +3651,6 @@ function bindAllEvents() {
     quickAddEpsPerSeasonInput.oninput = (e) => {
       state.quickAddEpisodesPerSeason = e.target.value;
       updateQuickAddEpPreview();
-    };
-  }
-
-  const quickAddCollectionSelect = document.getElementById('quickAddCollectionSelect');
-  if (quickAddCollectionSelect) {
-    quickAddCollectionSelect.onchange = (e) => {
-      state.quickAddCollectionId = e.target.value;
     };
   }
 

@@ -3,6 +3,7 @@ package com.loopa.ui.screens
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -10,6 +11,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,6 +20,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -32,7 +36,10 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -47,7 +54,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -75,6 +84,7 @@ import com.loopa.ui.theme.LoopaThemeTokens
 import com.loopa.ui.theme.loopaSharedBounds
 import com.loopa.ui.theme.segmentedItemShape
 import com.loopa.viewmodel.LoopaUiState
+import com.loopa.viewmodel.LoopaViewModel
 import java.util.Locale
 
 private enum class ListSortOption(val labelRes: Int) {
@@ -109,10 +119,17 @@ fun MyListsScreen(
     var showWatchedOnly by remember(selectedCollectionId, selectedTypeFilter, selectedFavoritesOnly) {
         mutableStateOf(false)
     }
+    var customFormatFilter by remember(selectedCollectionId, selectedTypeFilter, selectedFavoritesOnly) {
+        mutableStateOf<MediaType?>(null)
+    }
     var sortOption by remember { mutableStateOf(ListSortOption.RECENT) }
+    var sortDropdownExpanded by remember { mutableStateOf(false) }
     var useGrid by remember(selectedCollectionId, selectedTypeFilter, selectedFavoritesOnly, uiState.listsGridView) {
         mutableStateOf(true)
     }
+
+    val isDefaultCollection = activeCollection != null && activeCollection.id in LoopaViewModel.DEFAULT_COLLECTION_IDS
+    val showFormatFilterStrip = activeCollection != null && !isDefaultCollection
 
     val scopedCatalog = remember(uiState.catalog, activeCollection, selectedTypeFilter, selectedFavoritesOnly) {
         uiState.catalog.filter { item ->
@@ -127,11 +144,14 @@ fun MyListsScreen(
         scopedCatalog.count { it.watchStatus == WatchStatus.COMPLETED }
     }
 
-    val filteredItems = remember(scopedCatalog, showWatchedOnly, sortOption) {
-        val base = if (showWatchedOnly) {
+    val filteredItems = remember(scopedCatalog, showWatchedOnly, customFormatFilter, showFormatFilterStrip, sortOption) {
+        var base = if (showWatchedOnly) {
             scopedCatalog.filter { it.watchStatus == WatchStatus.COMPLETED }
         } else {
             scopedCatalog
+        }
+        if (showFormatFilterStrip && customFormatFilter != null) {
+            base = base.filter { it.mediaType == customFormatFilter }
         }
         when (sortOption) {
             ListSortOption.RECENT -> base.sortedByDescending { it.updatedAtMillis }
@@ -186,143 +206,166 @@ fun MyListsScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             // ═══════════════════════════════════════════════════════════════════════
-            // 1. HEADER + BACK + COLLECTION SCOPE & GRID/LIST TOGGLE
+            // 1. EXPRESSIVE HEADER BAND (MATCHING WEBSITE, ADAPTED FOR MOBILE)
             // ═══════════════════════════════════════════════════════════════════════
             item(key = "collection_detail_header") {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                Surface(
+                    shape = RoundedCornerShape(28.dp),
+                    color = expressive.stageBg,
+                    contentColor = expressive.onStage,
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
                         Row(
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             if (showBackButton) {
                                 Surface(
                                     onClick = onBack,
                                     shape = CircleShape,
-                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                    contentColor = MaterialTheme.colorScheme.onSurface,
+                                    color = expressive.inactivePillBg,
+                                    contentColor = expressive.onInactivePill,
                                     modifier = Modifier
-                                        .size(48.dp)
+                                        .height(40.dp)
                                         .testTag("lists_back_button"),
                                 ) {
-                                    Box(contentAlignment = Alignment.Center) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 14.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
                                         Icon(
                                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                                             contentDescription = stringResource(R.string.cd_nav_back),
+                                            modifier = Modifier.size(16.dp),
                                         )
+                                        Text(
+                                            text = "Back",
+                                            style = MaterialTheme.typography.labelLarge,
+                                        )
+                                    }
+                                }
+                            } else {
+                                Spacer(modifier = Modifier.width(1.dp))
+                            }
+
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Surface(
+                                    onClick = onQuickLogClick,
+                                    shape = CircleShape,
+                                    color = expressive.activePillBg,
+                                    contentColor = expressive.onActivePill,
+                                    modifier = Modifier
+                                        .height(40.dp)
+                                        .testTag("lists_quick_log_button"),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Add,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.lists_quick_log_cta),
+                                            style = MaterialTheme.typography.labelLarge,
+                                            maxLines = 1,
+                                        )
+                                    }
+                                }
+
+                                PillInPillToggle(
+                                    leftLabel = stringResource(R.string.lists_toggle_grid),
+                                    rightLabel = stringResource(R.string.lists_toggle_list),
+                                    leftSelected = useGrid,
+                                    onSelectLeft = {
+                                        useGrid = true
+                                        onSetGridView(true)
+                                    },
+                                    onSelectRight = {
+                                        useGrid = false
+                                        onSetGridView(false)
+                                    },
+                                    containerColor = expressive.inactivePillBg,
+                                    activePillColor = expressive.activePillBg,
+                                    activeContentColor = expressive.onActivePill,
+                                    inactiveContentColor = expressive.onInactivePill,
+                                    leftTestTag = "lists_mode_grid",
+                                    rightTestTag = "lists_mode_list",
+                                )
+
+                                if (activeCollection != null && !isDefaultCollection) {
+                                    Surface(
+                                        onClick = { onDeleteCollection(activeCollection.id) },
+                                        shape = CircleShape,
+                                        color = expressive.inactivePillBg,
+                                        contentColor = MaterialTheme.colorScheme.error,
+                                        modifier = Modifier
+                                            .size(40.dp)
+                                            .testTag("lists_delete_collection"),
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                imageVector = Icons.Default.DeleteOutline,
+                                                contentDescription = stringResource(R.string.lists_delete_collection),
+                                                modifier = Modifier.size(18.dp),
+                                            )
+                                        }
                                     }
                                 }
                             }
+                        }
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(expressive.inactivePillBg),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                LoopaCollectionIcon(
+                                    iconKey = headerIconKey ?: "clapper",
+                                    tint = expressive.onInactivePill,
+                                    size = 24.dp,
+                                )
+                            }
                             Column(modifier = Modifier.weight(1f)) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                ) {
-                                    if (headerIconKey != null) {
-                                        LoopaCollectionIcon(
-                                            iconKey = headerIconKey,
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            size = 28.dp,
-                                        )
-                                    }
-                                    Text(
-                                        text = headerTitle,
-                                        style = MaterialTheme.typography.displaySmall.copy(lineBreak = LineBreak.Heading),
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
+                                Text(
+                                    text = if (activeCollection != null) "My Lists · $headerTitle" else headerTitle,
+                                    style = MaterialTheme.typography.headlineSmall.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        lineBreak = LineBreak.Heading,
+                                    ),
+                                    color = expressive.onStage,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
                                 Text(
                                     text = pluralStringResource(
                                         R.plurals.titles_count,
                                         filteredItems.size,
                                         filteredItems.size,
-                                    ) + " · " + if (showWatchedOnly) {
-                                        stringResource(R.string.lists_filter_watched)
-                                    } else {
-                                        stringResource(R.string.lists_all_statuses)
-                                    },
+                                    ),
                                     style = LoopaExpressiveText.MonoMetaLabel.copy(fontFeatureSettings = "tnum"),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = expressive.onStage.copy(alpha = 0.85f),
                                 )
-                            }
-                        }
-
-                        PillInPillToggle(
-                            leftLabel = stringResource(R.string.lists_toggle_grid),
-                            rightLabel = stringResource(R.string.lists_toggle_list),
-                            leftSelected = useGrid,
-                            onSelectLeft = {
-                                useGrid = true
-                                onSetGridView(true)
-                            },
-                            onSelectRight = {
-                                useGrid = false
-                                onSetGridView(false)
-                            },
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                            activePillColor = expressive.activePillBg,
-                            activeContentColor = expressive.onActivePill,
-                            inactiveContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            leftTestTag = "lists_mode_grid",
-                            rightTestTag = "lists_mode_list",
-                        )
-                    }
-
-                    if (activeCollection != null || selectedTypeFilter != null || selectedFavoritesOnly) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Surface(
-                                onClick = onClearScopeFilter,
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.secondaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                                modifier = Modifier
-                                    .defaultMinSize(minHeight = 48.dp)
-                                    .testTag("lists_clear_scope_filter"),
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Close,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp),
-                                    )
-                                    Text(
-                                        text = stringResource(R.string.lists_clear_filter),
-                                        style = MaterialTheme.typography.labelLarge,
-                                    )
-                                }
-                            }
-
-                            if (activeCollection != null) {
-                                IconButton(
-                                    onClick = { onDeleteCollection(activeCollection.id) },
-                                    modifier = Modifier
-                                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                                        .testTag("lists_delete_collection"),
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.DeleteOutline,
-                                        contentDescription = stringResource(R.string.lists_delete_collection),
-                                        tint = MaterialTheme.colorScheme.error,
-                                    )
-                                }
                             }
                         }
                     }
@@ -330,138 +373,161 @@ fun MyListsScreen(
             }
 
             // ═══════════════════════════════════════════════════════════════════════
-            // 2. SINGLE WATCHED FILTER CHIPS: ALL vs WATCHED ONLY
+            // 2. FILTER PILLS (CUSTOM FORMAT + STATUS) & CUSTOM M3 SORT DROPDOWN
             // ═══════════════════════════════════════════════════════════════════════
-            item(key = "status_filter_chips") {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(
-                        selected = !showWatchedOnly,
+            item(key = "filter_and_sort_bar") {
+                @OptIn(ExperimentalLayoutApi::class)
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (showFormatFilterStrip) {
+                        val formatOpts: List<Pair<MediaType?, String>> = listOf(
+                            null to "All",
+                            MediaType.MOVIE to "Movies",
+                            MediaType.TV to "Series",
+                            MediaType.ANIME to "Anime",
+                        )
+                        formatOpts.forEach { (fmt, label) ->
+                            val selected = customFormatFilter == fmt
+                            Surface(
+                                onClick = { customFormatFilter = fmt },
+                                shape = CircleShape,
+                                color = if (selected) expressive.activePillBg else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                contentColor = if (selected) expressive.onActivePill else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.height(40.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier.padding(horizontal = 14.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(text = label, style = MaterialTheme.typography.labelLarge)
+                                }
+                            }
+                        }
+                        Box(
+                            modifier = Modifier
+                                .padding(horizontal = 2.dp, vertical = 8.dp)
+                                .width(1.dp)
+                                .height(24.dp)
+                                .background(MaterialTheme.colorScheme.outlineVariant),
+                        )
+                    }
+
+                    Surface(
                         onClick = {
                             showWatchedOnly = false
                             onStatusFilterSelected(WatchStatus.NONE)
                         },
-                        label = {
-                            Text(
-                                text = "${stringResource(R.string.lists_all_statuses)} (${scopedCatalog.size})",
-                                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
-                            )
-                        },
-                        leadingIcon = if (!showWatchedOnly) {
-                            {
-                                Icon(
-                                    imageVector = Icons.Default.Check,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                            }
-                        } else null,
                         shape = CircleShape,
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = expressive.activePillBg,
-                            selectedLabelColor = expressive.onActivePill,
-                            selectedLeadingIconColor = expressive.onActivePill,
-                        ),
+                        color = if (!showWatchedOnly) expressive.activePillBg else MaterialTheme.colorScheme.surfaceContainerHigh,
+                        contentColor = if (!showWatchedOnly) expressive.onActivePill else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier
-                            .defaultMinSize(minHeight = 48.dp)
+                            .height(40.dp)
                             .testTag("list_tab_all"),
-                    )
+                    ) {
+                        Box(
+                            modifier = Modifier.padding(horizontal = 14.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.lists_all_statuses),
+                                style = MaterialTheme.typography.labelLarge,
+                            )
+                        }
+                    }
 
-                    FilterChip(
-                        selected = showWatchedOnly,
+                    Surface(
                         onClick = {
                             showWatchedOnly = true
                             onStatusFilterSelected(WatchStatus.COMPLETED)
                         },
-                        label = {
-                            Text(
-                                text = "${stringResource(R.string.lists_filter_watched)} ($watchedCount)",
-                                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
-                            )
-                        },
-                        leadingIcon = if (showWatchedOnly) {
-                            {
-                                Icon(
-                                    imageVector = Icons.Default.Check,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                            }
-                        } else null,
                         shape = CircleShape,
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = expressive.activePillBg,
-                            selectedLabelColor = expressive.onActivePill,
-                            selectedLeadingIconColor = expressive.onActivePill,
-                        ),
+                        color = if (showWatchedOnly) expressive.activePillBg else MaterialTheme.colorScheme.surfaceContainerHigh,
+                        contentColor = if (showWatchedOnly) expressive.onActivePill else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier
-                            .defaultMinSize(minHeight = 48.dp)
+                            .height(40.dp)
                             .testTag("list_tab_completed"),
-                    )
-                }
-            }
-
-            // ═══════════════════════════════════════════════════════════════════════
-            // 3. SORT CONTROLS + QUICK LOG CTA
-            // ═══════════════════════════════════════════════════════════════════════
-            item(key = "sort_controls") {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    LazyRow(
-                        modifier = Modifier.weight(1f),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        items(ListSortOption.entries, key = { it.name }) { option ->
-                            val selected = sortOption == option
-                            Surface(
-                                onClick = { sortOption = option },
-                                shape = CircleShape,
-                                color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-                                contentColor = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier
-                                    .defaultMinSize(minHeight = 48.dp)
-                                    .testTag("lists_sort_${option.name.lowercase()}"),
-                            ) {
-                                Box(
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(
-                                        text = stringResource(option.labelRes),
-                                        style = MaterialTheme.typography.labelMedium,
-                                    )
-                                }
-                            }
+                        Box(
+                            modifier = Modifier.padding(horizontal = 14.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.lists_filter_watched),
+                                style = MaterialTheme.typography.labelLarge,
+                            )
                         }
                     }
 
-                    Spacer(modifier = Modifier.width(8.dp))
-
-                    Surface(
-                        onClick = onQuickLogClick,
-                        shape = CircleShape,
-                        color = expressive.coralFabBg,
-                        contentColor = expressive.onCoralFab,
-                        modifier = Modifier
-                            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                            .testTag("lists_quick_log_button"),
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    Box {
+                        Surface(
+                            onClick = { sortDropdownExpanded = true },
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            modifier = Modifier
+                                .height(40.dp)
+                                .testTag("lists_sort_dropdown"),
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Add,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Text(
-                                text = stringResource(R.string.lists_quick_log_cta),
-                                style = MaterialTheme.typography.labelLarge,
-                            )
+                            Row(
+                                modifier = Modifier.padding(start = 14.dp, end = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Text(
+                                    text = "Sort: ${stringResource(sortOption.labelRes)}",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    maxLines = 1,
+                                )
+                                Icon(
+                                    imageVector = Icons.Default.ExpandMore,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
+
+                        DropdownMenu(
+                            expanded = sortDropdownExpanded,
+                            onDismissRequest = { sortDropdownExpanded = false },
+                            shape = RoundedCornerShape(20.dp),
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        ) {
+                            ListSortOption.entries.forEach { option ->
+                                val isSel = sortOption == option
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = "Sort: ${stringResource(option.labelRes)}",
+                                            style = MaterialTheme.typography.labelLarge.copy(
+                                                fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
+                                            ),
+                                            color = if (isSel) expressive.onActivePill else MaterialTheme.colorScheme.onSurface,
+                                        )
+                                    },
+                                    trailingIcon = if (isSel) {
+                                        {
+                                            Icon(
+                                                imageVector = Icons.Default.Check,
+                                                contentDescription = null,
+                                                tint = expressive.onActivePill,
+                                                modifier = Modifier.size(18.dp),
+                                            )
+                                        }
+                                    } else null,
+                                    onClick = {
+                                        sortOption = option
+                                        sortDropdownExpanded = false
+                                    },
+                                    modifier = Modifier
+                                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(if (isSel) expressive.activePillBg else Color.Transparent),
+                                )
+                            }
                         }
                     }
                 }

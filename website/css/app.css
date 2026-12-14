@@ -518,6 +518,20 @@ p, .text-pretty {
   color: var(--on-active-pill);
 }
 
+.pill-toggle-btn.outlined {
+  background: transparent;
+  color: var(--on-surface);
+  border: 1px solid var(--outline-variant);
+}
+
+.auth-actions-row .pill-toggle-btn {
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 600;
+  min-width: 120px;
+  padding: 0 22px;
+}
+
 .section-heading {
   display: flex;
   justify-content: space-between;
@@ -2424,14 +2438,150 @@ p, .text-pretty {
   }
 }
 
+.m3-dropdown {
+  position: relative;
+  display: inline-block;
+}
+
+.m3-dropdown.full-width {
+  display: block;
+  width: 100%;
+}
+
+.m3-dropdown-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px 0 16px;
+  border-radius: 999px;
+  border: 1px solid var(--outline-variant);
+  background: var(--surface-container-low);
+  color: var(--on-surface);
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease;
+}
+
+.m3-dropdown-trigger.field-style {
+  width: 100%;
+  min-height: 48px;
+  border-radius: 18px;
+  padding: 0 14px 0 18px;
+}
+
+.m3-dropdown-trigger:hover,
+.m3-dropdown.open .m3-dropdown-trigger {
+  background: var(--surface-container);
+  border-color: var(--active-pill-bg);
+}
+
+.m3-dropdown-chevron {
+  font-size: 18px;
+  transition: transform 200ms var(--spring-quick);
+}
+
+.m3-dropdown.open .m3-dropdown-chevron {
+  transform: rotate(180deg);
+}
+
+.m3-dropdown-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  inset-inline-end: 0;
+  min-width: max(100%, 220px);
+  max-width: calc(100vw - 36px);
+  z-index: 450;
+  padding: 6px;
+  border-radius: 20px;
+  background: var(--surface-container-high);
+  border: 1px solid var(--outline-variant);
+  box-shadow: var(--shadow-elevated);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  animation: m3MenuIn 180ms var(--spring-quick) both;
+}
+
+@media (max-width: 719px) {
+  .m3-dropdown-menu {
+    inset-inline-start: 0;
+    inset-inline-end: auto;
+  }
+}
+
+.m3-dropdown.full-width .m3-dropdown-menu {
+  inset-inline: 0;
+  min-width: 100%;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+@keyframes m3MenuIn {
+  from { opacity: 0; transform: translateY(-6px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.m3-dropdown-item {
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 12px;
+  border: none;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--on-surface);
+  font-family: var(--font-body);
+  font-size: 13.5px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: start;
+  cursor: pointer;
+  transition: background-color 140ms ease;
+}
+
+.m3-dropdown-item:hover {
+  background: var(--surface-container-highest);
+}
+
+.m3-dropdown-item.active {
+  background: var(--active-pill-bg);
+  color: var(--on-active-pill);
+  font-weight: 700;
+}
+
 .morph-emerge {
   transform-origin: var(--morph-x, 50%) var(--morph-y, 50%);
   animation: morphEmerge 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
   will-change: transform, opacity;
 }
 
+@keyframes morphCollapse {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+}
+
+.morph-collapse {
+  transform-origin: var(--morph-x, 50%) var(--morph-y, 50%);
+  animation: morphCollapse 190ms cubic-bezier(0.32, 0, 0.67, 0) forwards;
+  will-change: transform, opacity;
+  pointer-events: none;
+}
+
 /* ==========================================================================
-   Loopa v3.1 — Ribbon Draw Start Splash Screen
+   Loopa — Finalized "Runaway Loop" Start Splash Screen (Syne Bold / 800)
    ========================================================================== */
 .loopa-splash-overlay {
   position: fixed;
@@ -2446,19 +2596,19 @@ p, .text-pretty {
 }
 
 .loopa-splash-lockup {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 0px;
+  will-change: transform, opacity;
 }
 
 .loopa-splash-badge {
   position: relative;
-  width: clamp(78px, 14vw, 96px);
-  height: clamp(78px, 14vw, 96px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  width: clamp(74px, 11vw, 88px);
+  height: clamp(74px, 11vw, 88px);
+  flex-shrink: 0;
+  z-index: 3;
   will-change: transform, opacity;
 }
 
@@ -2473,28 +2623,63 @@ p, .text-pretty {
   transform-origin: center;
 }
 
+.loopa-splash-badge .badge-ring-stroke {
+  stroke: rgba(58, 0, 110, 0.22);
+}
+
+[data-theme="dark"] .loopa-splash-badge .badge-ring-stroke {
+  stroke: rgba(202, 148, 255, 0.34);
+}
+
 .loopa-splash-badge .play-group {
   transform-origin: 54px 54px;
 }
 
 .loopa-splash-wordmark {
-  overflow: hidden;
+  position: absolute;
+  left: 100%;
+  top: 50%;
+  transform: translateY(-50%);
+  margin-left: clamp(14px, 1.8vw, 16px);
+  pointer-events: none;
+}
+
+.wordmark-font-row {
   display: flex;
-  align-items: center;
+  align-items: baseline;
+  gap: clamp(2px, 0.35vw, 3px);
+  color: var(--on-surface);
+  font-family: 'Syne', 'Plus Jakarta Sans', system-ui, sans-serif;
+  font-size: clamp(21px, 3.6vw, 26px);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  position: relative;
+  white-space: nowrap;
+  user-select: none;
+}
+
+.font-letter {
+  display: inline-block;
   opacity: 0;
-  max-width: 0;
-  will-change: transform, opacity, max-width, clip-path;
+  will-change: transform, opacity;
+  transform-origin: center bottom;
 }
 
-.loopa-splash-wordmark svg {
-  height: clamp(30px, 5vw, 38px);
-  width: auto;
-  flex-shrink: 0;
-  display: block;
+.font-letter.fl-o1,
+.font-letter.fl-o2 {
+  transform-origin: center center;
 }
 
-.loopa-splash-wordmark .wordmark-path {
-  fill: var(--on-surface);
+.font-spark-star {
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  width: 12px;
+  height: 12px;
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
 }
 
 /* ==========================================================================

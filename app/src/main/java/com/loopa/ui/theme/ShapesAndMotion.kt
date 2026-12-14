@@ -14,6 +14,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.geometry.Rect
@@ -215,9 +216,10 @@ object LoopaMotion {
         ExitTransition.None
     } else {
         scaleOut(
-            targetScale = 0.94f,
-            animationSpec = tween(durationMillis = 180),
-        ) + fadeOut(animationSpec = tween(durationMillis = 180))
+            targetScale = 0.88f,
+            animationSpec = tween(durationMillis = 220),
+        ) + slideOutVertically(animationSpec = tween(durationMillis = 220)) { it / 14 } +
+            fadeOut(animationSpec = tween(durationMillis = 200))
     }
 }
 

@@ -579,6 +579,7 @@ class LoopaViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun deleteCollection(collectionId: String) {
+        if (collectionId in DEFAULT_COLLECTION_IDS) return
         viewModelScope.launch {
             syncRepo().deleteCollection(collectionId)
         }
