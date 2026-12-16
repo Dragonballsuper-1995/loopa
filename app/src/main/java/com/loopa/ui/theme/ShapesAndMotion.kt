@@ -184,14 +184,21 @@ object LoopaMotion {
     fun primaryEnterTransition(reducedMotion: Boolean): EnterTransition = if (reducedMotion) {
         EnterTransition.None
     } else {
-        fadeIn(animationSpec = tween(durationMillis = 160)) +
-            slideInVertically(animationSpec = tween(durationMillis = 160)) { 12 }
+        fadeIn(animationSpec = tween(durationMillis = 180)) +
+            scaleIn(
+                initialScale = 0.955f,
+                animationSpec = spring(dampingRatio = 0.56f, stiffness = 440f),
+            ) +
+            slideInVertically(
+                animationSpec = spring(dampingRatio = 0.58f, stiffness = 440f),
+            ) { (it * 0.025f).toInt().coerceIn(20, 52) }
     }
 
     fun primaryExitTransition(reducedMotion: Boolean): ExitTransition = if (reducedMotion) {
         ExitTransition.None
     } else {
-        fadeOut(animationSpec = tween(durationMillis = 120))
+        fadeOut(animationSpec = tween(durationMillis = 110)) +
+            scaleOut(targetScale = 0.985f, animationSpec = tween(durationMillis = 110))
     }
 
     fun morphBoundsSpring(reducedMotion: Boolean): SpringSpec<Rect> = if (reducedMotion) {

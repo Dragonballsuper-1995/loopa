@@ -1,6 +1,8 @@
 package com.loopa.ui.components
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -114,6 +116,71 @@ fun rememberThemeCascadeController(): ThemeCascadeController {
     return remember(scope) { ThemeCascadeController(scope) }
 }
 
+private val WebsiteSpringEasing = CubicBezierEasing(0.34f, 1.56f, 0.64f, 1f)
+
+/**
+ * Matches the website's `bounceFloatingIslands()` squish -> spring overshoot -> settle motion
+ * on floating islands and the bottom navigation pill during primary tab switches.
+ */
+@Composable
+fun Modifier.tabIslandBounce(
+    bounceTick: Int,
+    delayMs: Long = 0L,
+    compressOffsetDp: Float = 3f,
+): Modifier {
+    val reducedMotion = LocalReducedMotion.current
+    var lastHandledTick by remember { mutableIntStateOf(bounceTick) }
+    val scale = remember { Animatable(1f) }
+    val offsetY = remember { Animatable(0f) }
+
+    LaunchedEffect(bounceTick, reducedMotion) {
+        if (reducedMotion || bounceTick == lastHandledTick) {
+            lastHandledTick = bounceTick
+            if (reducedMotion) {
+                scale.snapTo(1f)
+                offsetY.snapTo(0f)
+            }
+            return@LaunchedEffect
+        }
+        lastHandledTick = bounceTick
+        if (delayMs > 0L) delay(delayMs)
+
+        // Phase 1: Crisp squish & dip
+        val compressScale = launch {
+            scale.animateTo(0.94f, tween(durationMillis = 80, easing = FastOutLinearInEasing))
+        }
+        val compressY = launch {
+            offsetY.animateTo(compressOffsetDp, tween(durationMillis = 80, easing = FastOutLinearInEasing))
+        }
+        compressScale.join()
+        compressY.join()
+
+        // Phase 2: Overshoot pop past resting scale/height (matches cubic-bezier(0.34, 1.56, 0.64, 1) @ 0.55)
+        val popScale = launch {
+            scale.animateTo(1.035f, tween(durationMillis = 150, easing = WebsiteSpringEasing))
+        }
+        val popY = launch {
+            offsetY.animateTo(-2f, tween(durationMillis = 150, easing = WebsiteSpringEasing))
+        }
+        popScale.join()
+        popY.join()
+
+        // Phase 3: Elastic spring settle back to rest
+        launch {
+            scale.animateTo(1f, spring(dampingRatio = 0.52f, stiffness = 500f))
+        }
+        launch {
+            offsetY.animateTo(0f, spring(dampingRatio = 0.52f, stiffness = 500f))
+        }
+    }
+
+    return this.graphicsLayer {
+        scaleX = scale.value
+        scaleY = scale.value
+        translationY = offsetY.value.dp.toPx()
+    }
+}
+
 /**
  * Compresses and springs a surface back in a radial wave timed by distance from [ThemeCascadeController.toggleOrigin].
  */
@@ -122,37 +189,42 @@ fun Modifier.themeCascadeWave(): Modifier {
     val controller = LocalThemeCascadeController.current ?: return this
     val reducedMotion = LocalReducedMotion.current
     var center = remember { Offset.Zero }
+    var lastHandledTick by remember { mutableIntStateOf(controller.cascadeTick) }
     val scale = remember { Animatable(1f) }
     val offsetY = remember { Animatable(0f) }
     val alphaAnim = remember { Animatable(1f) }
 
     LaunchedEffect(controller.cascadeTick) {
-        if (reducedMotion || controller.cascadeTick == 0) return@LaunchedEffect
+        if (reducedMotion || controller.cascadeTick == lastHandledTick) {
+            lastHandledTick = controller.cascadeTick
+            return@LaunchedEffect
+        }
+        lastHandledTick = controller.cascadeTick
         val dist = hypot(center.x - controller.toggleOrigin.x, center.y - controller.toggleOrigin.y)
         delay((dist * 0.22f).toLong().coerceAtMost(260L))
         launch {
-            scale.animateTo(0.91f, tween(130))
-            scale.animateTo(1f, spring(dampingRatio = 0.6f, stiffness = 380f))
+            scale.animateTo(0.93f, tween(120, easing = FastOutLinearInEasing))
+            scale.animateTo(1.018f, tween(140, easing = WebsiteSpringEasing))
+            scale.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = 480f))
         }
         launch {
-            offsetY.animateTo(8f, tween(130))
-            offsetY.animateTo(0f, spring(dampingRatio = 0.6f, stiffness = 380f))
+            offsetY.animateTo(6f, tween(120, easing = FastOutLinearInEasing))
+            offsetY.animateTo(-2f, tween(140, easing = WebsiteSpringEasing))
+            offsetY.animateTo(0f, spring(dampingRatio = 0.55f, stiffness = 480f))
         }
         launch {
-            alphaAnim.animateTo(0.7f, tween(130))
-            alphaAnim.animateTo(1f, tween(220))
+            alphaAnim.animateTo(0.72f, tween(120))
+            alphaAnim.animateTo(1f, tween(200))
         }
     }
 
     return this
         .onGloballyPositioned { center = it.boundsInRoot().center }
         .graphicsLayer {
-            if (controller.cascadeTick > 0) {
-                scaleX = scale.value
-                scaleY = scale.value
-                translationY = offsetY.value.dp.toPx()
-                alpha = alphaAnim.value
-            }
+            scaleX = scale.value
+            scaleY = scale.value
+            translationY = offsetY.value.dp.toPx()
+            alpha = alphaAnim.value
         }
 }
 

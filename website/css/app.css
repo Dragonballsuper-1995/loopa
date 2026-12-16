@@ -194,13 +194,33 @@ p, .text-pretty {
 }
 
 .nav-center-links {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 4px;
 }
 
+.nav-pill-indicator {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 0;
+  height: 0;
+  border-radius: 999px;
+  background: var(--active-pill-bg);
+  z-index: 0;
+  pointer-events: none;
+  transform: translate3d(0, -50%, 0);
+  transition:
+    transform 420ms cubic-bezier(0.34, 1.48, 0.56, 1),
+    width 360ms cubic-bezier(0.34, 1.38, 0.56, 1),
+    background-color 180ms ease;
+  will-change: transform, width;
+}
+
 .nav-link-item {
   position: relative;
+  z-index: 1;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -218,6 +238,7 @@ p, .text-pretty {
 
 .nav-link-item .material-symbols-rounded {
   font-size: 18px;
+  transition: transform 320ms var(--spring-bouncy);
 }
 
 .nav-link-item:hover {
@@ -227,6 +248,20 @@ p, .text-pretty {
 
 .nav-link-item.active {
   color: var(--on-active-pill);
+  background: transparent;
+}
+
+.nav-link-item.active:hover {
+  color: var(--on-active-pill);
+  background: transparent;
+}
+
+.nav-link-item.active .material-symbols-rounded {
+  transform: scale(1.1);
+}
+
+.nav-center-links:not([data-pill-ready="1"]) .nav-link-item.active,
+.mobile-bottom-pill:not([data-pill-ready="1"]) .nav-link-item.active {
   background: var(--active-pill-bg);
 }
 
@@ -354,8 +389,25 @@ p, .text-pretty {
 }
 
 .main-stage {
+  position: relative;
   min-width: 0;
   width: 100%;
+}
+
+.stage-incoming {
+  position: relative;
+  z-index: 1;
+  transform-origin: center top;
+}
+
+.stage-outgoing {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 0;
+  pointer-events: none;
+  transform-origin: center top;
 }
 
 .stage-container {
@@ -2409,22 +2461,36 @@ p, .text-pretty {
 }
 
 /* ==========================================================================
-   Unified Motion: Primary Switch (~160ms) & Secondary Morph-Emerge (~240ms)
+   Unified Motion: Bouncy Cross-Transition (~320ms) & Morph-Emerge (~240ms)
    ========================================================================== */
 @keyframes primarySwitch {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 6px, 0) scale(0.992);
+  0% {
+    opacity: 0.28;
+    transform: translate3d(0, 18px, 0) scale(0.955);
   }
-  to {
+  62% {
+    opacity: 1;
+    transform: translate3d(0, -2px, 0) scale(1.008);
+  }
+  100% {
     opacity: 1;
     transform: translate3d(0, 0, 0) scale(1);
   }
 }
 
 .anim-primary {
-  animation: primarySwitch 160ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: primarySwitch 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
   will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-pill-indicator,
+  .nav-link-item .material-symbols-rounded {
+    transition: none !important;
+  }
+  .anim-primary {
+    animation: none !important;
+  }
 }
 
 @keyframes morphEmerge {

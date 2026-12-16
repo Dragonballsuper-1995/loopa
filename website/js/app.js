@@ -237,36 +237,72 @@ function applyTheme(syncRemote = false) {
 }
 
 let _cascadeRunning = false;
-function bounceFloatingIslands() {
-  const reduced = state.reducedMotion ||
+function isReducedMotionEnabled() {
+  return state.reducedMotion ||
     (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
-  if (reduced || typeof document === 'undefined') return;
-  document.querySelectorAll('.island-group, .mobile-island').forEach((el, idx) => {
+}
+
+function bounceFloatingIslands() {
+  if (isReducedMotionEnabled() || typeof document === 'undefined') return;
+  let visibleIdx = 0;
+  document.querySelectorAll('.island-group, .mobile-island').forEach((el) => {
     const r = el.getBoundingClientRect();
     if (r.width === 0 || r.height === 0) return;
-    el.animate(
+    const delay = visibleIdx * 24;
+    visibleIdx += 1;
+    el._bounceAnim?.cancel?.();
+    el._bounceAnim = el.animate(
       [
         { transform: 'scale(0.94) translateY(3px)' },
-        { transform: 'scale(1.035) translateY(-2px)', offset: 0.55 },
+        { transform: 'scale(1.036) translateY(-2.5px)', offset: 0.45 },
         { transform: 'scale(1) translateY(0px)' }
       ],
-      { duration: 420, delay: idx * 24, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)' }
+      { duration: 420, delay, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)' }
     );
   });
   const bottomPill = document.querySelector('.mobile-bottom-pill');
   if (bottomPill) {
     const r = bottomPill.getBoundingClientRect();
     if (r.width > 0 && r.height > 0) {
-      bottomPill.animate(
+      bottomPill._bounceAnim?.cancel?.();
+      bottomPill._bounceAnim = bottomPill.animate(
         [
           { transform: 'translateX(-50%) scale(0.94) translateY(4px)' },
-          { transform: 'translateX(-50%) scale(1.035) translateY(-2px)', offset: 0.55 },
+          { transform: 'translateX(-50%) scale(1.036) translateY(-2.5px)', offset: 0.45 },
           { transform: 'translateX(-50%) scale(1) translateY(0px)' }
         ],
         { duration: 420, delay: 32, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)' }
       );
     }
   }
+}
+
+function syncNavPillIndicators({ animate = false } = {}) {
+  if (typeof document === 'undefined') return;
+  const noAnim = !animate || isReducedMotionEnabled();
+  document.querySelectorAll('.nav-center-links, .mobile-bottom-pill').forEach((container) => {
+    const indicator = container.querySelector('.nav-pill-indicator');
+    const activeBtn = container.querySelector('.nav-link-item.active');
+    if (!indicator || !activeBtn) return;
+    const w = activeBtn.offsetWidth;
+    const h = activeBtn.offsetHeight;
+    if (w === 0 || h === 0) return;
+    const x = activeBtn.offsetLeft;
+    const isInitialSnap = container.dataset.pillReady !== '1';
+    if (isInitialSnap || noAnim) {
+      indicator.style.transition = 'none';
+      indicator.style.width = `${w}px`;
+      indicator.style.height = `${h}px`;
+      indicator.style.transform = `translate3d(${x}px, -50%, 0)`;
+      void indicator.offsetWidth;
+      container.dataset.pillReady = '1';
+      indicator.style.transition = '';
+    } else {
+      indicator.style.width = `${w}px`;
+      indicator.style.height = `${h}px`;
+      indicator.style.transform = `translate3d(${x}px, -50%, 0)`;
+    }
+  });
 }
 
 function runCascadeThemeSwitch(triggerEl, updateFn) {
@@ -2819,83 +2855,8 @@ function render() {
       ? renderSettings()
       : renderHome();
 
-  const primaryAnimClass = state.primaryAnimate ? 'anim-primary' : '';
-
-  appRoot.innerHTML = `
-    <header class="loopa-header-outer" role="banner">
-      <div class="loopa-header-wrap">
-        <!-- Desktop Split Floating Islands (>= 1024px) -->
-        <nav class="loopa-nav-desktop" aria-label="Primary navigation">
-          <div class="island-group island-brand">
-            <button type="button" class="nav-brand-group" data-nav="home" aria-label="Loopa Home">
-              <span class="nav-brand-badge">
-                ${renderLoopaBrandMark(22, { stroke: 'var(--on-stage)', cutout: 'var(--stage-bg)' })}
-              </span>
-              <span>LOOPA</span>
-            </button>
-          </div>
-
-          <div class="island-group island-links nav-center-links" role="tablist" aria-label="Views">
-            ${navItems.map((n) => `
-              <button type="button" class="nav-link-item ${state.tab === n.id ? 'active' : ''}" data-nav="${n.id}" aria-current="${state.tab === n.id ? 'page' : 'false'}">
-                <span class="material-symbols-rounded">${n.icon}</span>
-                <span>${esc(n.label)}</span>
-              </button>
-            `).join('')}
-          </div>
-
-          <div class="island-group island-actions nav-actions-right">
-            <button type="button" class="nav-icon-btn" data-action="toggle-theme-quick" aria-label="Toggle light or dark theme" title="Toggle theme">
-              <span class="material-symbols-rounded" style="font-size:18px;">${themeIcon}</span>
-            </button>
-            <button type="button" class="nav-account-pill ${state.user ? 'signed-in' : ''}" data-action="go-account" aria-label="${authAria}">
-              <span class="material-symbols-rounded" style="font-size:18px;">${authIcon}</span>
-              <span class="header-auth-name">${authLabel}</span>
-            </button>
-          </div>
-        </nav>
-
-        <!-- Mobile Split Floating Islands (< 1024px) -->
-        <nav class="loopa-nav-mobile" aria-label="Mobile header">
-          <div class="mobile-island mobile-island-brand">
-            <button type="button" class="nav-brand-group" data-nav="home" aria-label="Loopa Home">
-              <span class="nav-brand-badge" style="width:30px;height:30px;border-radius:9px;">
-                ${renderLoopaBrandMark(19, { stroke: 'var(--on-stage)', cutout: 'var(--stage-bg)' })}
-              </span>
-              <span style="font-size:16px;">LOOPA</span>
-            </button>
-          </div>
-
-          <div class="mobile-island mobile-island-actions nav-actions-right">
-            <button type="button" class="nav-icon-btn" data-action="toggle-theme-quick" aria-label="Toggle theme" style="width:34px;height:34px;">
-              <span class="material-symbols-rounded" style="font-size:18px;">${themeIcon}</span>
-            </button>
-            <button type="button" class="nav-account-pill ${state.user ? 'signed-in' : ''}" data-action="go-account" aria-label="${authAria}" style="height:34px;padding:0 12px 0 9px;font-size:12.5px;">
-              <span class="material-symbols-rounded" style="font-size:17px;">${authIcon}</span>
-              <span class="header-auth-name">${authLabel}</span>
-            </button>
-          </div>
-        </nav>
-      </div>
-    </header>
-
-    <div class="shell">
-      <main class="main-stage">
-        <div class="${primaryAnimClass}">
-          ${mainHtml}
-        </div>
-      </main>
-    </div>
-
-    <nav class="mobile-bottom-pill" aria-label="Bottom navigation">
-      ${navItems.map((n) => `
-        <button type="button" class="nav-link-item ${state.tab === n.id ? 'active' : ''}" data-nav="${n.id}" aria-current="${state.tab === n.id ? 'page' : 'false'}">
-          <span class="material-symbols-rounded">${n.icon}</span>
-          <span>${esc(n.label)}</span>
-        </button>
-      `).join('')}
-    </nav>
-
+  const shouldAnimatePrimary = Boolean(state.primaryAnimate);
+  const overlaysHtml = `
     ${renderQuickAddFab()}
     ${state.tab === 'home' && state.activeStat !== null ? renderStatModal() : ''}
     ${state.quickAddType ? renderQuickAddModal() : ''}
@@ -2905,6 +2866,157 @@ function render() {
     <div id="loopaToast" class="toast" style="display:${state.toast ? 'block' : 'none'};" role="status" aria-live="polite">${esc(state.toast)}</div>
   `;
 
+  const hasShell = Boolean(
+    document.getElementById('loopaHeader') &&
+    document.getElementById('loopaMainStage') &&
+    document.getElementById('loopaStageActive') &&
+    document.getElementById('loopaMobileBottomPill') &&
+    document.getElementById('loopaOverlays')
+  );
+
+  if (!hasShell) {
+    appRoot.innerHTML = `
+      <header id="loopaHeader" class="loopa-header-outer" role="banner">
+        <div class="loopa-header-wrap">
+          <!-- Desktop Split Floating Islands (>= 1024px) -->
+          <nav class="loopa-nav-desktop" aria-label="Primary navigation">
+            <div class="island-group island-brand">
+              <button type="button" class="nav-brand-group" data-nav="home" aria-label="Loopa Home">
+                <span class="nav-brand-badge">
+                  ${renderLoopaBrandMark(22, { stroke: 'var(--on-stage)', cutout: 'var(--stage-bg)' })}
+                </span>
+                <span>LOOPA</span>
+              </button>
+            </div>
+
+            <div class="island-group island-links nav-center-links" role="tablist" aria-label="Views">
+              <span class="nav-pill-indicator" aria-hidden="true"></span>
+              ${navItems.map((n) => `
+                <button type="button" class="nav-link-item ${state.tab === n.id ? 'active' : ''}" data-nav="${n.id}" aria-current="${state.tab === n.id ? 'page' : 'false'}">
+                  <span class="material-symbols-rounded">${n.icon}</span>
+                  <span class="nav-link-label">${esc(n.label)}</span>
+                </button>
+              `).join('')}
+            </div>
+
+            <div class="island-group island-actions nav-actions-right">
+              <button type="button" class="nav-icon-btn" data-action="toggle-theme-quick" aria-label="Toggle light or dark theme" title="Toggle theme">
+                <span class="material-symbols-rounded" style="font-size:18px;">${themeIcon}</span>
+              </button>
+              <button type="button" class="nav-account-pill ${state.user ? 'signed-in' : ''}" data-action="go-account" aria-label="${authAria}">
+                <span class="material-symbols-rounded" style="font-size:18px;">${authIcon}</span>
+                <span class="header-auth-name">${authLabel}</span>
+              </button>
+            </div>
+          </nav>
+
+          <!-- Mobile Split Floating Islands (< 1024px) -->
+          <nav class="loopa-nav-mobile" aria-label="Mobile header">
+            <div class="mobile-island mobile-island-brand">
+              <button type="button" class="nav-brand-group" data-nav="home" aria-label="Loopa Home">
+                <span class="nav-brand-badge" style="width:30px;height:30px;border-radius:9px;">
+                  ${renderLoopaBrandMark(19, { stroke: 'var(--on-stage)', cutout: 'var(--stage-bg)' })}
+                </span>
+                <span style="font-size:16px;">LOOPA</span>
+              </button>
+            </div>
+
+            <div class="mobile-island mobile-island-actions nav-actions-right">
+              <button type="button" class="nav-icon-btn" data-action="toggle-theme-quick" aria-label="Toggle theme" style="width:34px;height:34px;">
+                <span class="material-symbols-rounded" style="font-size:18px;">${themeIcon}</span>
+              </button>
+              <button type="button" class="nav-account-pill ${state.user ? 'signed-in' : ''}" data-action="go-account" aria-label="${authAria}" style="height:34px;padding:0 12px 0 9px;font-size:12.5px;">
+                <span class="material-symbols-rounded" style="font-size:17px;">${authIcon}</span>
+                <span class="header-auth-name">${authLabel}</span>
+              </button>
+            </div>
+          </nav>
+        </div>
+      </header>
+
+      <div class="shell">
+        <main id="loopaMainStage" class="main-stage">
+          <div id="loopaStageActive" class="stage-incoming ${shouldAnimatePrimary ? 'anim-primary' : ''}">
+            ${mainHtml}
+          </div>
+        </main>
+      </div>
+
+      <nav id="loopaMobileBottomPill" class="mobile-bottom-pill" aria-label="Bottom navigation">
+        <span class="nav-pill-indicator" aria-hidden="true"></span>
+        ${navItems.map((n) => `
+          <button type="button" class="nav-link-item ${state.tab === n.id ? 'active' : ''}" data-nav="${n.id}" aria-current="${state.tab === n.id ? 'page' : 'false'}">
+            <span class="material-symbols-rounded">${n.icon}</span>
+            <span class="nav-link-label">${esc(n.label)}</span>
+          </button>
+        `).join('')}
+      </nav>
+
+      <div id="loopaOverlays">${overlaysHtml}</div>
+    `;
+
+    if (!window._loopaNavResizeBound) {
+      window._loopaNavResizeBound = true;
+      window.addEventListener('resize', () => syncNavPillIndicators({ animate: false }));
+    }
+  } else {
+    // Update persistent chrome in-place so floating pills & sliding indicators never tear down
+    const navLabelMap = Object.fromEntries(navItems.map((n) => [n.id, n.label]));
+    document.querySelectorAll('.nav-center-links .nav-link-item, .mobile-bottom-pill .nav-link-item').forEach((btn) => {
+      const id = btn.dataset.nav;
+      const isActive = state.tab === id;
+      btn.classList.toggle('active', isActive);
+      btn.setAttribute('aria-current', isActive ? 'page' : 'false');
+      const labelEl = btn.querySelector('.nav-link-label');
+      if (labelEl && navLabelMap[id]) labelEl.textContent = navLabelMap[id];
+    });
+    document.querySelectorAll('#loopaHeader [data-action="toggle-theme-quick"] .material-symbols-rounded').forEach((ic) => {
+      ic.textContent = themeIcon;
+    });
+    document.querySelectorAll('#loopaHeader [data-action="go-account"]').forEach((btn) => {
+      btn.classList.toggle('signed-in', Boolean(state.user));
+      btn.setAttribute('aria-label', authAria);
+      const ic = btn.querySelector('.material-symbols-rounded');
+      if (ic) ic.textContent = authIcon;
+      const nameEl = btn.querySelector('.header-auth-name');
+      if (nameEl) nameEl.innerHTML = authLabel;
+    });
+
+    const mainStage = document.getElementById('loopaMainStage');
+    const stageActive = document.getElementById('loopaStageActive');
+    mainStage.querySelectorAll('.stage-outgoing').forEach((oldEl) => oldEl.remove());
+
+    if (shouldAnimatePrimary && !isReducedMotionEnabled() && stageActive.innerHTML.trim() !== '') {
+      const outgoing = stageActive.cloneNode(true);
+      outgoing.removeAttribute('id');
+      outgoing.querySelectorAll('[id]').forEach((el) => el.removeAttribute('id'));
+      outgoing.className = 'stage-outgoing';
+      outgoing.setAttribute('aria-hidden', 'true');
+      const prevScrollY = typeof window !== 'undefined' ? window.scrollY : 0;
+      if (prevScrollY > 0) {
+        outgoing.style.top = `${-prevScrollY}px`;
+      }
+      mainStage.insertBefore(outgoing, stageActive);
+      const exitAnim = outgoing.animate(
+        [
+          { opacity: 1, transform: 'scale(1)' },
+          { opacity: 0, transform: 'scale(0.985)' }
+        ],
+        { duration: 120, easing: 'ease-out', fill: 'forwards' }
+      );
+      exitAnim.onfinish = () => outgoing.remove();
+    }
+
+    stageActive.innerHTML = mainHtml;
+    stageActive.classList.remove('anim-primary');
+    if (shouldAnimatePrimary && !isReducedMotionEnabled()) {
+      void stageActive.offsetWidth;
+      stageActive.classList.add('anim-primary');
+    }
+
+    document.getElementById('loopaOverlays').innerHTML = overlaysHtml;
+  }
+
   _lastRenderedDetailId = state.detailItem ? state.detailItem.id : null;
   if (state.detailItem && prevDetailId === state.detailItem.id && prevDetailScroll > 0) {
     const nextDetailEl = document.querySelector('.detail-drawer');
@@ -2913,6 +3025,7 @@ function render() {
 
   state.primaryAnimate = false;
   state.collectionAnimateOpen = false;
+  syncNavPillIndicators({ animate: shouldAnimatePrimary });
   bindAllEvents();
 }
 
@@ -3102,9 +3215,12 @@ function bindActionEvents(scope = document) {
           render();
         }
       } else if (act === 'go-account') {
+        const shouldBounce = state.tab !== 'settings' || Boolean(state.activeCollectionId);
+        state.primaryAnimate = shouldBounce;
         state.tab = 'settings';
         state.activeCollectionId = null;
         render();
+        if (shouldBounce) bounceFloatingIslands();
         window.scrollTo?.({ top: 0, behavior: 'smooth' });
         if (!state.user) {
           setTimeout(() => document.getElementById('authEmailInput')?.focus(), 40);

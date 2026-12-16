@@ -51,7 +51,7 @@ loopa/
 Both Android and Web share a unified **3-Primary + 2-Secondary** architecture:
 - **Primary Tabs**: `Home` (`DiscoverScreen`), `Search` (`SearchScreen`), `Settings` (`SettingsScreen`).
 - **Secondary Morph-Emerging Views**: `My Lists` (`MyListsScreen` / collection grid & list) and `Media Detail` (`MediaDetailScreen` / detail sheet).
-- **Split Floating Islands Navigation**: Frosted top islands (`LOOPA` brand left, quick Theme toggle + `Sign In`/username pill right) paired with a concentric floating 3-tab pill (`Home`, `Search`, `Settings`) at the bottom on mobile/compact screens or centered at the top on expanded/desktop layouts.
+- **Split Floating Islands Navigation**: Persistent frosted top islands (`LOOPA` brand left, quick Theme toggle + `Sign In`/username pill right) paired with a concentric floating 3-tab pill (`Home`, `Search`, `Settings`) at the bottom on mobile/compact screens or centered at the top on expanded/desktop layouts, featuring a spring-gliding active pill indicator, staggered island bounce, and crossfading stage transitions on both Android and Web.
 
 ---
 

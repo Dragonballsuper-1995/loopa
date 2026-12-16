@@ -122,7 +122,8 @@ All geometry is implemented natively on Android via Compose `GenericShape` / vec
 12. **Expressive Morphing Polygon Loader**:
     - Continuous rotating and shape-morphing multi-lobe bloom ↔ starburst loader for AI Semantic Search and sync operations.
 13. **Staggered Card Cascade Theme Transition (`themeCascadeWave` / `runCascadeThemeSwitch`)**:
-    - Switching Light/Dark mode or any of the 5 Color Worlds triggers a radial spring-physics compression (`0.91`–`0.93` scale, `+6dp`–`8dp` vertical dip) and overshoot bounce timed by Euclidean distance from the tapped control, swapping theme tokens at peak compression (`150ms`–`160ms`).
+    - Switching Light/Dark mode or any of the 5 Color Worlds triggers a radial spring-physics compression (`0.93` scale, `+6dp` vertical dip), overshoot (`1.018`–`1.022` scale, `-2dp` lift), and spring settle timed by Euclidean distance from the tapped control, swapping theme tokens at peak compression (`150ms`–`160ms`) without replaying on subsequent tab switches.
+    - Switching primary tabs (`Home`, `Search`, `Settings`) triggers a staggered floating-island bounce (`0ms` / `24ms` / `32ms` / `48ms`, `0.94` → `1.035`–`1.036` → `1.0` scale), a spring-gliding active pill indicator across the navbar, and a crossfading stage entrance (`scale 0.955` → `1.0`) on both Android (`tabIslandBounce` + `SplitFloatingNavPill`) and Web (`bounceFloatingIslands` + `.nav-pill-indicator` + `.stage-outgoing`/`.anim-primary`).
 14. **Bento Context Menu (`BentoMediaMenuOverlay` / `.loopa-bento-menu`)**:
     - Long-pressing media cards/rows on Android or right-clicking on Web opens a bordered `26dp` M3 Bento action container positioned to the right or left of the item with zero backdrop blur, exposing `+1 Ep` / `Mark Watched`, `Quick Rate`, `Collections`, `View Details`, and `Remove / Add to Library`.
 
