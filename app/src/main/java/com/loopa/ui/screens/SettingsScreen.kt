@@ -5,6 +5,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,6 +14,8 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -158,7 +162,7 @@ fun SettingsScreen(
             .background(MaterialTheme.colorScheme.surface)
             .testTag("settings_lazy_column"),
         contentPadding = PaddingValues(
-            top = 72.dp,
+            top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 72.dp,
             bottom = contentPadding.calculateBottomPadding() + 116.dp,
         ),
         verticalArrangement = Arrangement.spacedBy(20.dp),
@@ -543,14 +547,15 @@ fun SettingsScreen(
                                                         modifier = Modifier
                                                             .size(20.dp)
                                                             .clip(CircleShape)
-                                                            .background(Color.White),
+                                                            .background(MaterialTheme.colorScheme.primary)
+                                                            .border(1.5.dp, Color.White, CircleShape),
                                                         contentAlignment = Alignment.Center,
                                                     ) {
                                                         Icon(
                                                             imageVector = Icons.Default.Check,
-                                                            contentDescription = null,
+                                                            contentDescription = "Selected",
                                                             tint = MaterialTheme.colorScheme.onPrimary,
-                                                            modifier = Modifier.size(14.dp),
+                                                            modifier = Modifier.size(13.dp),
                                                         )
                                                     }
                                                 }

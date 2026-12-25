@@ -101,9 +101,6 @@ const API = {
             return data;
         } catch (e) {
             clearTimeout(timeoutId);
-            if (e.name === 'AbortError') {
-                return { data: [] }; // Silent abort fallback
-            }
             throw e;
         }
     },
@@ -391,9 +388,12 @@ const API = {
     },
 
     async searchAnime(query) {
+        let anySucceeded = false;
+
         // 1. Kitsu API (Fastest, rate-limit free, exact episode counts)
         try {
             const d = await this._kitsu('/anime', { 'filter[text]': query, 'page[limit]': 12 });
+            anySucceeded = true;
             const list = (d.data || []).map(a => this._normKitsu(a));
             if (list.length > 0) return list;
         } catch (e) {
@@ -421,6 +421,7 @@ const API = {
             }
             `;
             const data = await this._anilist(gql, { search: query });
+            anySucceeded = true;
             const list = data?.Page?.media || [];
             if (list.length > 0) {
                 return list.map(a => this._normAniList(a));
@@ -432,6 +433,7 @@ const API = {
         // 3. Jikan fallback (with 2s timeout)
         try {
             const d = await this._jikan('/anime', { q: query, limit: 12, sfw: true });
+            anySucceeded = true;
             const results = (d.data || []).filter(a => a.images?.jpg?.large_image_url).slice(0, 12)
                 .map(a => this._normJikan(a));
             if (results.length > 0) return results;
@@ -442,6 +444,7 @@ const API = {
         // 4. TMDB fallback (Japanese Animation only)
         try {
             const d = await this._tmdb('/search/tv', { query });
+            anySucceeded = true;
             return (d.results || [])
                 .filter(i => i.poster_path && (
                     (i.genre_ids && i.genre_ids.includes(16)) ||
@@ -452,6 +455,9 @@ const API = {
                 .map(i => this._normTMDB(i, 'anime'));
         } catch (e) {
             console.warn('[Anime Search] TMDB fallback failed:', e.message);
+            if (!anySucceeded) {
+                throw e;
+            }
             return [];
         }
     },
@@ -514,6 +520,9 @@ const API = {
         });
         if (looksGibberish) return [];
 
+        let anySucceeded = false;
+        let lastError = null;
+
         // 1. Dedicated /api/search/semantic endpoint
         try {
             const url = new URL(`${CONFIG.AI_PROXY_URL || 'https://loopa-ai-proxy.sujalsanjay-chhajed2023.workers.dev'}/api/search/semantic`);
@@ -527,6 +536,7 @@ const API = {
                 headers: CONFIG.CLIENT_KEY ? { 'X-Loopa-Client-Key': CONFIG.CLIENT_KEY } : {},
             });
             if (res.ok) {
+                anySucceeded = true;
                 const data = await res.json();
                 if (Array.isArray(data) && data.length > 0) {
                     return data.map((item) => ({
@@ -535,9 +545,12 @@ const API = {
                         isAiMatch: true,
                     }));
                 }
+            } else {
+                lastError = new Error(`Semantic search returned HTTP ${res.status}`);
             }
         } catch (e) {
             if (e.name === 'AbortError') throw e;
+            lastError = e;
             console.warn('[searchSemantic] Direct semantic endpoint failed:', e.message);
         }
 
@@ -555,6 +568,7 @@ const API = {
                 body: JSON.stringify({ prompt })
             });
             if (res.ok) {
+                anySucceeded = true;
                 let text = await res.text();
                 text = text.replace(/```json?/g, '').replace(/```/g, '').trim();
                 let parsed = [];
@@ -586,25 +600,36 @@ const API = {
                     const valid = enriched.filter(Boolean);
                     if (valid.length > 0) return valid;
                 }
+            } else {
+                lastError = new Error(`AI recommendation fallback returned HTTP ${res.status}`);
             }
         } catch (err) {
             if (err.name === 'AbortError') throw err;
+            lastError = err;
             console.warn('[searchSemantic] AI fallback failed:', err.message);
+        }
+
+        if (!anySucceeded && lastError) {
+            throw new Error('Unable to reach AI Vibe search services. Check your connection.');
         }
 
         return [];
     },
 
     async searchAll(query) {
-        const [movies, tv, anime] = await Promise.allSettled([
+        const results = await Promise.allSettled([
             this.searchMovies(query),
             this.searchTV(query),
             this.searchAnime(query),
         ]);
+        const rejectedCount = results.filter((r) => r.status === 'rejected').length;
+        if (rejectedCount === results.length) {
+            throw new Error('Unable to reach search services. Check your connection.');
+        }
         return [
-            ...(movies.status === 'fulfilled' ? movies.value : []),
-            ...(tv.status === 'fulfilled' ? tv.value : []),
-            ...(anime.status === 'fulfilled' ? anime.value : []),
+            ...(results[0].status === 'fulfilled' ? results[0].value : []),
+            ...(results[1].status === 'fulfilled' ? results[1].value : []),
+            ...(results[2].status === 'fulfilled' ? results[2].value : []),
         ];
     },
 

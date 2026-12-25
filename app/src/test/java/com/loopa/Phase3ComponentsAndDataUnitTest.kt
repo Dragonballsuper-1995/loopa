@@ -12,6 +12,7 @@ import com.loopa.ui.components.collectionIconRes
 import com.loopa.ui.components.normalizeCollectionIconId
 import com.loopa.model.AiRecommendationParser
 import com.loopa.model.ArtworkKey
+import com.loopa.model.CustomCollection
 import com.loopa.model.Episode
 import com.loopa.model.ExpressivePalette
 import com.loopa.model.FastSearchResult
@@ -336,7 +337,19 @@ class Phase3ComponentsAndDataUnitTest {
         store.resetCustomCollectionsToStarter()
         val starter = store.customCollectionsFlow.first()
         assertEquals(listOf("col_movies", "col_series", "col_animes"), starter.map { it.id })
-        assertEquals(listOf("Movies", "Series", "Animes"), starter.map { it.name })
+        assertEquals(listOf("Movies", "Series", "Anime"), starter.map { it.name })
+
+        // Legacy persisted starter label "Animes" migrates to "Anime", while user-created names are kept verbatim
+        store.setCustomCollections(
+            listOf(
+                CustomCollection(id = "col_animes", name = "Animes", emoji = "torii", accentIndex = 2),
+                CustomCollection(id = "col_custom_1", name = "Animes", emoji = "flame", accentIndex = 0),
+            ),
+        )
+        val migrated = store.customCollectionsFlow.first()
+        assertEquals("Anime", migrated.first { it.id == "col_animes" }.name)
+        assertEquals("Animes", migrated.first { it.id == "col_custom_1" }.name)
+        store.resetCustomCollectionsToStarter()
     }
 
     @Test

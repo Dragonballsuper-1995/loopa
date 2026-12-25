@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -54,6 +55,7 @@ class CleanGuestUiRobolectricTest {
                     remoteUrl = null,
                     title = "Spirited Away",
                     contentDescription = "Open details for Spirited Away",
+                    showFallbackTitleText = true,
                     modifier = Modifier.size(120.dp, 180.dp),
                 )
             }
@@ -61,6 +63,23 @@ class CleanGuestUiRobolectricTest {
 
         composeTestRule.onNodeWithText("Spirited Away").assertIsDisplayed()
         composeTestRule.onAllNodesWithText("Open details for Spirited Away").assertCountEquals(0)
+    }
+
+    @Test
+    fun posterImageWithoutUrlDisplaysFallbackIconByDefault() {
+        composeTestRule.setContent {
+            LoopaTheme {
+                LoopaPosterImage(
+                    remoteUrl = null,
+                    title = "Spirited Away",
+                    contentDescription = "Open details for Spirited Away",
+                    modifier = Modifier.size(120.dp, 180.dp),
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithContentDescription("Open details for Spirited Away").assertIsDisplayed()
+        composeTestRule.onAllNodesWithText("Spirited Away").assertCountEquals(0)
     }
 
     @Test

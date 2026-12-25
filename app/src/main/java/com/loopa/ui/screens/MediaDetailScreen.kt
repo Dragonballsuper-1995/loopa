@@ -1,5 +1,8 @@
 package com.loopa.ui.screens
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -21,6 +24,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -56,6 +60,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -68,8 +75,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.core.view.WindowCompat
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -139,24 +151,58 @@ fun MediaDetailScreen(
     var showCollectionPickerDialog by remember { mutableStateOf(false) }
     var showNewCollectionInline by remember { mutableStateOf(false) }
     var newCollectionDraft by remember { mutableStateOf("") }
+    var backdropError by remember(media.remoteBackdropUrl) { mutableStateOf(false) }
+    val hasBackdrop = !media.remoteBackdropUrl.isNullOrBlank() && !backdropError
+    val surfaceColor = MaterialTheme.colorScheme.surface
+    val isDarkTheme = LoopaThemeTokens.isDark
+    val lazyListState = rememberLazyListState()
+    val statusBarThresholdPx = with(LocalDensity.current) { 140.dp.roundToPx() }
+    val isHeroUnderStatusBar by remember(statusBarThresholdPx) {
+        derivedStateOf {
+            lazyListState.firstVisibleItemIndex == 0 &&
+                lazyListState.firstVisibleItemScrollOffset < statusBarThresholdPx
+        }
+    }
+    val useLightStatusBarIcons = when {
+        isDarkTheme -> false
+        !isHeroUnderStatusBar -> true
+        hasBackdrop -> false
+        else -> lerp(surfaceColor, expressive.stageBg, 0.78f).luminance() > 0.4f
+    }
+    val view = LocalView.current
+    if (!view.isInEditMode) {
+        LaunchedEffect(view, isDarkTheme, useLightStatusBarIcons) {
+            val window = view.context.findActivity()?.window ?: return@LaunchedEffect
+            val controller = WindowCompat.getInsetsController(window, view)
+            controller.isAppearanceLightStatusBars = useLightStatusBarIcons
+            controller.isAppearanceLightNavigationBars = !isDarkTheme
+        }
+        DisposableEffect(view, isDarkTheme) {
+            val window = view.context.findActivity()?.window
+            onDispose {
+                val controller = window?.let { WindowCompat.getInsetsController(it, view) }
+                if (controller != null) {
+                    controller.isAppearanceLightStatusBars = !isDarkTheme
+                    controller.isAppearanceLightNavigationBars = !isDarkTheme
+                }
+            }
+        }
+    }
 
     LazyColumn(
+        state = lazyListState,
         modifier = modifier
             .loopaSharedBounds("media_${media.id}")
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.surface)
+            .background(surfaceColor)
             .navigationBarsPadding()
             .testTag("detail_lazy_column"),
         contentPadding = PaddingValues(bottom = 40.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         // ═══════════════════════════════════════════════════════════════════════
         // 1. SEAMLESS BACKDROP HERO (No Poster, Fades Cleanly Into Surface)
         // ═══════════════════════════════════════════════════════════════════════
         item(key = "detail_media_header") {
-            var backdropError by remember(media.remoteBackdropUrl) { mutableStateOf(false) }
-            val hasBackdrop = !media.remoteBackdropUrl.isNullOrBlank() && !backdropError
-            val surfaceColor = MaterialTheme.colorScheme.surface
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -318,7 +364,7 @@ fun MediaDetailScreen(
                                 inkColor = MaterialTheme.colorScheme.onSurface,
                             )
                             DetailMonoCell(
-                                label = stringResource(R.string.discover_meta_format),
+                                label = stringResource(R.string.detail_meta_rating),
                                 value = if (media.communityScore.isFinite() && media.communityScore > 0.0) {
                                     "★ ${String.format(Locale.US, "%.1f", media.communityScore)}"
                                 } else {
@@ -379,7 +425,7 @@ fun MediaDetailScreen(
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp),
+                    .padding(start = 20.dp, end = 20.dp, top = 20.dp),
             ) {
                 Row(
                     modifier = Modifier
@@ -399,8 +445,8 @@ fun MediaDetailScreen(
                         )
                         Text(
                             text = stringResource(
-                                if (isWatched) R.string.detail_watched_yes
-                                else R.string.detail_watched_no,
+                                if (isWatched) R.string.detail_watched_status_yes
+                                else R.string.detail_watched_status_no,
                             ),
                             style = LoopaExpressiveText.MonoMetaLabel,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -437,7 +483,7 @@ fun MediaDetailScreen(
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp),
+                    .padding(start = 20.dp, end = 20.dp, top = 20.dp),
             ) {
                 Column(
                     modifier = Modifier.padding(18.dp),
@@ -544,7 +590,7 @@ fun MediaDetailScreen(
                 contentColor = expressive.onOrchidSheet,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp),
+                    .padding(start = 20.dp, end = 20.dp, top = 20.dp),
             ) {
                 Column(
                     modifier = Modifier.padding(18.dp),
@@ -605,7 +651,7 @@ fun MediaDetailScreen(
                         color = MaterialTheme.colorScheme.surfaceContainerHigh,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 20.dp),
+                            .padding(start = 20.dp, end = 20.dp, top = 20.dp),
                     ) {
                         Column(
                             modifier = Modifier.padding(18.dp),
@@ -630,7 +676,9 @@ fun MediaDetailScreen(
 
                 item(key = "detail_episodes_header") {
                     Column(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 20.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Row(
@@ -713,7 +761,7 @@ fun MediaDetailScreen(
 
                 if (activeSeason.episodes.isEmpty()) {
                     item(key = "detail_season_episodes_empty_${activeSeason.seasonNumber}") {
-                        Box(modifier = Modifier.padding(horizontal = 20.dp)) {
+                        Box(modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp)) {
                             EmptyExpressiveCard(
                                 title = stringResource(R.string.detail_season_label, activeSeason.seasonNumber),
                                 subtitle = stringResource(R.string.detail_episodes_empty),
@@ -729,10 +777,12 @@ fun MediaDetailScreen(
                     }
                     itemsIndexed(
                         items = visibleEpisodes,
-                        key = { idx, ep -> "ep_${activeSeason.seasonNumber}_${idx}_${ep.id}" },
+                        key = { _, ep -> "ep_s${activeSeason.seasonNumber}_e${ep.episodeNumber}_${ep.id}" },
+                        contentType = { _, _ -> "episode_row" },
                     ) { idx, ep ->
                         val shape = segmentedItemShape(idx, visibleEpisodes.size)
                         val epTitle = ep.title.ifBlank { "Episode ${ep.episodeNumber}" }
+                        val topSpacing = if (idx == 0) 20.dp else 4.dp
                         Surface(
                             onClick = { onToggleEpisode(ep.seasonNumber, ep.episodeNumber) },
                             shape = shape,
@@ -740,7 +790,7 @@ fun MediaDetailScreen(
                             else MaterialTheme.colorScheme.surfaceContainerHigh,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 20.dp)
+                                .padding(start = 20.dp, end = 20.dp, top = topSpacing)
                                 .defaultMinSize(minHeight = 56.dp)
                                 .testTag("episode_row_${ep.id}"),
                         ) {
@@ -796,7 +846,7 @@ fun MediaDetailScreen(
                                 contentColor = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 20.dp)
+                                    .padding(start = 20.dp, end = 20.dp, top = 20.dp)
                                     .defaultMinSize(minHeight = 48.dp)
                                     .testTag("detail_episodes_expand_toggle"),
                             ) {
@@ -838,7 +888,7 @@ fun MediaDetailScreen(
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp),
+                    .padding(start = 20.dp, end = 20.dp, top = 20.dp),
             ) {
                 Column(
                     modifier = Modifier.padding(18.dp),
@@ -936,6 +986,7 @@ fun MediaDetailScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .padding(top = 20.dp)
                         .testTag("detail_cast_section"),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
@@ -1198,6 +1249,12 @@ fun MediaDetailScreen(
             DatePicker(state = datePickerState)
         }
     }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }
 
 @Composable

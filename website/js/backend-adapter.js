@@ -5,7 +5,7 @@
  * and IndexedDB/localStorage offline persistence with a clean empty guest catalog start.
  */
 
-import { DEFAULT_COLLECTION_ICON, normalizeCollectionIcon } from './collection-icons.js?v=19';
+import { DEFAULT_COLLECTION_ICON, normalizeCollectionIcon } from './collection-icons.js?v=26';
 
 const root = typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : {});
 
@@ -17,11 +17,22 @@ const getStorage = () => {
   }
 };
 
+const LOCAL_FALLBACK_POSTERS = new Set([
+  './assets/fallback-odyssey.webp',
+  './assets/fallback-thriller.webp',
+  './assets/fallback-anime.webp',
+  './assets/fallback-synthwave.webp',
+]);
+
 function cleanMediaUrl(url) {
   if (!url || typeof url !== 'string') return '';
   const trimmed = url.trim();
-  if (!trimmed || trimmed.startsWith('./assets/') || trimmed.startsWith('data:image/svg+xml')) {
+  if (!trimmed || trimmed.startsWith('data:image/svg+xml')) {
     return '';
+  }
+  if (trimmed.startsWith('./assets/')) {
+    const pathOnly = trimmed.split('?')[0];
+    return LOCAL_FALLBACK_POSTERS.has(pathOnly) ? trimmed : '';
   }
   return trimmed;
 }
@@ -47,7 +58,7 @@ export const DEFAULT_CUSTOM_COLLECTIONS = [
   },
   {
     id: 'col_animes',
-    name: 'Animes',
+    name: 'Anime',
     emoji: 'torii',
     accentIndex: 2,
     mediaIds: [],
@@ -189,6 +200,14 @@ function saveDiaryDatesMap(map) {
   } catch {}
 }
 
+function normalizeStarterCollectionName(col) {
+  if (!col || typeof col !== 'object') return col;
+  if (col.id === 'col_animes' && col.name === 'Animes') {
+    return { ...col, name: 'Anime' };
+  }
+  return col;
+}
+
 function remoteCollectionToM3(row) {
   if (!row) return null;
   const rawIds = row.media_ids ?? row.mediaIds;
@@ -204,7 +223,7 @@ function remoteCollectionToM3(row) {
   const updatedMs = row.updatedAtMillis != null
     ? Number(row.updatedAtMillis)
     : (row.updated_at ? new Date(row.updated_at).getTime() : Date.now());
-  return {
+  return normalizeStarterCollectionName({
     id: String(row.id),
     name: row.name || 'Untitled Collection',
     emoji: normalizeCollectionIcon(row.emoji),
@@ -213,7 +232,7 @@ function remoteCollectionToM3(row) {
       : 0,
     mediaIds,
     updatedAtMillis: Number.isFinite(updatedMs) ? updatedMs : Date.now(),
-  };
+  });
 }
 
 function getCachedAuthUser() {
@@ -309,7 +328,7 @@ export const DefaultLoopaBackendAdapter = {
         const raw = storage.getItem('loopa_custom_collections_v1');
         if (raw !== null) {
           const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed)) return parsed;
+          if (Array.isArray(parsed)) return parsed.map(normalizeStarterCollectionName);
         }
       } catch {}
     }
@@ -756,6 +775,7 @@ export const DefaultLoopaBackendAdapter = {
     const cleanPrompt = (prompt || '').trim();
     if (!cleanPrompt) return [];
 
+    let remoteError = null;
     if (root.API && typeof root.API.searchSemantic === 'function') {
       try {
         const edgeResults = await root.API.searchSemantic(cleanPrompt, signal);
@@ -809,15 +829,19 @@ export const DefaultLoopaBackendAdapter = {
         }
       } catch (e) {
         if (e.name === 'AbortError') throw e;
+        remoteError = e;
         console.warn('[BackendAdapter] Semantic search fallback:', e?.message || e);
       }
     }
 
     // Offline local semantic fallback
     const tokens = cleanPrompt.toLowerCase().split(/[^a-z0-9]+/).filter((t) => t.length >= 3);
-    if (tokens.length === 0) return [];
+    if (tokens.length === 0) {
+      if (remoteError) throw remoteError;
+      return [];
+    }
     const pool = (catalog || []).filter((i) => !typeFilter || i.mediaType === typeFilter);
-    return pool
+    const localMatches = pool
       .map((item) => {
         const corpus = `${item.title} ${item.synopsis} ${item.aiReasoning} ${(item.genres || []).join(' ')} ${(item.vibeTags || []).join(' ')}`.toLowerCase();
         const hits = tokens.filter((t) => corpus.includes(t)).length;
@@ -831,6 +855,10 @@ export const DefaultLoopaBackendAdapter = {
       })
       .filter((x) => x.hits > 0)
       .sort((a, b) => b.hits - a.hits || b.matchPercent - a.matchPercent);
+    if (localMatches.length === 0 && remoteError) {
+      throw remoteError;
+    }
+    return localMatches;
   },
 
   suggestedVibePrompts: [

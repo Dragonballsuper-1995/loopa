@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -29,6 +31,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -58,6 +61,10 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineBreak
@@ -72,6 +79,7 @@ import com.loopa.ui.components.CollectionIconChoices
 import com.loopa.ui.components.LoopaCollectionIcon
 import com.loopa.ui.components.LoopaPosterImage
 import com.loopa.ui.components.WeightMorphingStatTile
+import com.loopa.ui.components.collectionIconLabel
 import com.loopa.ui.components.themeCascadeWave
 import com.loopa.ui.theme.JetBrainsMonoFamily
 import com.loopa.ui.theme.LoopaExpressiveText
@@ -139,7 +147,7 @@ fun DiscoverScreen(
             .background(MaterialTheme.colorScheme.surface)
             .testTag("discover_lazy_column"),
         contentPadding = PaddingValues(
-            top = 72.dp,
+            top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 72.dp,
             bottom = contentPadding.calculateBottomPadding() + 116.dp,
         ),
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -306,6 +314,9 @@ fun DiscoverScreen(
                             duotonePosters = uiState.duotonePosters,
                             modifier = Modifier.weight(1f),
                         )
+                    }
+                    if (pair.size == 1) {
+                        Spacer(modifier = Modifier.weight(1f))
                     }
                 }
             }
@@ -571,6 +582,11 @@ private fun InlineCreateCollectionCard(
                         },
                         modifier = Modifier
                             .size(48.dp)
+                            .semantics {
+                                this.contentDescription = collectionIconLabel(iconId)
+                                this.selected = selected
+                                this.role = Role.RadioButton
+                            }
                             .testTag("new_collection_icon_$iconId"),
                     ) {
                         Box(contentAlignment = Alignment.Center) {
@@ -609,6 +625,13 @@ private fun InlineCreateCollectionCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    val accentNames = listOf(
+                        "Accent style 1",
+                        "Accent style 2",
+                        "Accent style 3",
+                        "Accent style 4",
+                        "Accent style 5",
+                    )
                     (0..4).forEach { idx ->
                         val (bg, fg) = collectionAccentColors(idx)
                         val selected = selectedAccent == idx
@@ -626,6 +649,10 @@ private fun InlineCreateCollectionCard(
                                     },
                                     shape = CircleShape,
                                 )
+                                .semantics {
+                                    this.contentDescription = accentNames[idx]
+                                    this.selected = selected
+                                }
                                 .clickable(role = Role.RadioButton) { selectedAccent = idx },
                             contentAlignment = Alignment.Center,
                         ) {

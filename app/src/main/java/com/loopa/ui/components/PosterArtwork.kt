@@ -35,7 +35,8 @@ import com.loopa.ui.theme.LoopaThemeTokens
  * Editorial 2:3 poster image component supporting:
  * - Custom expressive clipping shapes
  * - Optional monochrome duotone editorial wash via [duotoneTint]
- * - Coil remote hydration with centered title fallback when URL is missing or fails to load
+ * - Coil remote hydration with a clean icon fallback by default ([showFallbackTitleText] = false)
+ *   or an optional centered title fallback when [showFallbackTitleText] = true
  */
 @Composable
 fun LoopaPosterImage(

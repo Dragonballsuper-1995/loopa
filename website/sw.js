@@ -22,6 +22,10 @@ const CORE_ASSETS = [
   './assets/icon-192.png?v=26',
   './assets/icon-512.png?v=26',
   './assets/icon-maskable-512.png?v=26',
+  './assets/fallback-odyssey.webp?v=26',
+  './assets/fallback-thriller.webp?v=26',
+  './assets/fallback-anime.webp?v=26',
+  './assets/fallback-synthwave.webp?v=26',
 ];
 
 self.addEventListener('install', (event) => {
@@ -60,6 +64,6 @@ self.addEventListener('fetch', (event) => {
         }
         return response;
       })
-      .catch(() => caches.match(event.request))
+      .catch(() => caches.match(event.request, { ignoreSearch: true }))
   );
 });

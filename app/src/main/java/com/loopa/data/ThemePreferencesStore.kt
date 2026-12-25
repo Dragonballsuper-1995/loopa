@@ -60,7 +60,9 @@ class ThemePreferencesStore(private val context: Context) {
         if (raw == null) {
             defaultStarterCollections()
         } else {
-            runCatching { prefsJson.decodeFromString<List<CustomCollection>>(raw) }.getOrDefault(emptyList())
+            runCatching { prefsJson.decodeFromString<List<CustomCollection>>(raw) }
+                .getOrDefault(emptyList())
+                .map(::normalizeLegacyStarterCollectionName)
         }
     }
 
@@ -144,6 +146,13 @@ class ThemePreferencesStore(private val context: Context) {
             return appCtx.loopaPrefsDataStore
         }
 
+        private fun normalizeLegacyStarterCollectionName(collection: CustomCollection): CustomCollection =
+            if (collection.id == "col_animes" && collection.name == "Animes") {
+                collection.copy(name = "Anime")
+            } else {
+                collection
+            }
+
         fun defaultStarterCollections(): List<CustomCollection> = listOf(
             CustomCollection(
                 id = "col_movies",
@@ -163,7 +172,7 @@ class ThemePreferencesStore(private val context: Context) {
             ),
             CustomCollection(
                 id = "col_animes",
-                name = "Animes",
+                name = "Anime",
                 emoji = "torii",
                 accentIndex = 2,
                 mediaIds = emptyList(),

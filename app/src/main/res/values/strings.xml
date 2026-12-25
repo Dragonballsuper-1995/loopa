@@ -89,9 +89,12 @@
     <!-- Quick Log Dialog -->
     <string name="quick_log_title">Quick Log %1$s</string>
     <string name="quick_log_title_hint">Title (e.g., Interstellar, Frieren)</string>
+    <string name="quick_log_title_hint_movie">Title (e.g., Interstellar, Dune)</string>
+    <string name="quick_log_title_hint_series">Title (e.g., Severance, Dark)</string>
+    <string name="quick_log_title_hint_anime">Title (e.g., Frieren, Attack on Titan)</string>
     <string name="quick_log_year_hint">Release Year</string>
-    <string name="quick_log_seasons_hint">Number of Seasons</string>
-    <string name="quick_log_episodes_per_season_hint">Episodes per Season</string>
+    <string name="quick_log_seasons_hint">Seasons</string>
+    <string name="quick_log_episodes_per_season_hint">Eps / Season</string>
     <string name="quick_log_episodes_hint">Total Episodes</string>
     <string name="quick_log_watched_label">Already Watched</string>
     <string name="quick_log_save">Add to Library</string>
@@ -152,14 +155,17 @@
     <string name="lists_recent_heading">Tracked Titles</string>
     <string name="lists_quick_log_cta">Quick Log</string>
     <string name="lists_empty_title">Nothing here yet</string>
-    <string name="lists_empty_subtitle">Add a movie, series, or anime from Search or tap Quick Log below.</string>
+    <string name="lists_empty_subtitle">Add a movie, series, or anime from Search or tap + Quick Log above.</string>
     <string name="lists_select_prompt">Select a title to inspect episodes, ratings, collections, and notes.</string>
 
     <!-- Media Detail & Episode Tracker -->
+    <string name="detail_meta_rating">Rating</string>
     <string name="detail_status_heading">Watch Status</string>
     <string name="detail_watched_heading">Watched</string>
     <string name="detail_watched_yes">Yes</string>
     <string name="detail_watched_no">No</string>
+    <string name="detail_watched_status_yes">Completed</string>
+    <string name="detail_watched_status_no">Not watched yet</string>
     <string name="detail_watched_updated_yes">Marked %1$s as watched</string>
     <string name="detail_watched_updated_no">Marked %1$s as unwatched</string>
     <string name="detail_episodes_empty">Episode list will appear once metadata is loaded.</string>

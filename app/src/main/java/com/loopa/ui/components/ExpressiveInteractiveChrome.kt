@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -43,6 +44,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.loopa.app.R
 import com.loopa.ui.theme.JetBrainsMonoFamily
@@ -69,6 +71,7 @@ fun ExpandableCoralPillFabOverlay(
     onExpandedChange: (Boolean) -> Unit,
     actions: List<FabMenuAction>,
     modifier: Modifier = Modifier,
+    controlsBottomPadding: Dp = 0.dp,
 ) {
     val reducedMotion = LocalReducedMotion.current
     val expressive = LoopaThemeTokens.expressive
@@ -104,7 +107,8 @@ fun ExpandableCoralPillFabOverlay(
         Column(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(end = 18.dp, bottom = 18.dp),
+                .navigationBarsPadding()
+                .padding(end = 18.dp, bottom = 18.dp + controlsBottomPadding),
             horizontalAlignment = Alignment.End,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {

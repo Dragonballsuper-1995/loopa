@@ -1624,6 +1624,13 @@ p, .text-pretty {
   gap: 10px;
 }
 
+.empty-state-box h3,
+.empty-state-box p {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
 /* ==========================================================================
    6. Full-Fidelity Media Detail Pop-Up Modal (Centered Floating Modal)
    ========================================================================== */
@@ -2155,8 +2162,8 @@ p, .text-pretty {
 
 @media (min-width: 720px) {
   .toast {
-    top: 84px;
-    bottom: auto;
+    top: auto;
+    bottom: 24px;
   }
 }
 

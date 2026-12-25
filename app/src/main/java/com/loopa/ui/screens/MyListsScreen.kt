@@ -16,13 +16,17 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -125,7 +129,7 @@ fun MyListsScreen(
     var sortOption by remember { mutableStateOf(ListSortOption.RECENT) }
     var sortDropdownExpanded by remember { mutableStateOf(false) }
     var useGrid by remember(selectedCollectionId, selectedTypeFilter, selectedFavoritesOnly, uiState.listsGridView) {
-        mutableStateOf(true)
+        mutableStateOf(uiState.listsGridView)
     }
 
     val isDefaultCollection = activeCollection != null && activeCollection.id in LoopaViewModel.DEFAULT_COLLECTION_IDS
@@ -200,8 +204,8 @@ fun MyListsScreen(
             contentPadding = PaddingValues(
                 start = 20.dp,
                 end = 20.dp,
-                top = 72.dp,
-                bottom = contentPadding.calculateBottomPadding() + 108.dp,
+                top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 72.dp,
+                bottom = contentPadding.calculateBottomPadding() + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 108.dp,
             ),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
@@ -501,7 +505,7 @@ fun MyListsScreen(
                                 DropdownMenuItem(
                                     text = {
                                         Text(
-                                            text = "Sort: ${stringResource(option.labelRes)}",
+                                            text = stringResource(option.labelRes),
                                             style = MaterialTheme.typography.labelLarge.copy(
                                                 fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
                                             ),

@@ -89,6 +89,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextOverflow
+import com.loopa.ui.theme.PlusJakartaSansFamily
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -353,7 +354,12 @@ fun LoopaAppShell(
                     }
 
                     if (isExpanded) {
-                        VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                        VerticalDivider(
+                            modifier = Modifier
+                                .statusBarsPadding()
+                                .padding(top = 68.dp),
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                        )
                         Box(
                             modifier = Modifier
                                 .weight(1f)
@@ -404,6 +410,7 @@ fun LoopaAppShell(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .fillMaxWidth()
+                        .statusBarsPadding()
                         .padding(horizontal = 16.dp, vertical = 10.dp),
                 )
             }
@@ -429,10 +436,8 @@ fun LoopaAppShell(
                     expanded = fabExpanded,
                     onExpandedChange = { fabExpanded = it },
                     actions = fabActions,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(bottom = if (!useRail && !isDetailRoute) 82.dp else 0.dp)
-                        .navigationBarsPadding(),
+                    controlsBottomPadding = if (!useRail && !isDetailRoute) 82.dp else 0.dp,
+                    modifier = Modifier.fillMaxSize(),
                 )
             }
 
@@ -863,10 +868,23 @@ private fun QuickLogDialog(
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                val titleHintRes = when (mediaType) {
+                    MediaType.MOVIE -> R.string.quick_log_title_hint_movie
+                    MediaType.TV -> R.string.quick_log_title_hint_series
+                    MediaType.ANIME -> R.string.quick_log_title_hint_anime
+                }
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
-                    label = { Text(stringResource(R.string.quick_log_title_hint)) },
+                    label = {
+                        Text(
+                            text = stringResource(titleHintRes),
+                            fontFamily = PlusJakartaSansFamily,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
                     singleLine = true,
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier
@@ -876,7 +894,15 @@ private fun QuickLogDialog(
                 OutlinedTextField(
                     value = yearText,
                     onValueChange = { yearText = it.filter { ch -> ch.isDigit() }.take(4) },
-                    label = { Text(stringResource(R.string.quick_log_year_hint)) },
+                    label = {
+                        Text(
+                            text = stringResource(R.string.quick_log_year_hint),
+                            fontFamily = PlusJakartaSansFamily,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     shape = RoundedCornerShape(16.dp),
@@ -890,7 +916,15 @@ private fun QuickLogDialog(
                         OutlinedTextField(
                             value = seasonsText,
                             onValueChange = { seasonsText = it.filter { ch -> ch.isDigit() }.take(2) },
-                            label = { Text(stringResource(R.string.quick_log_seasons_hint)) },
+                            label = {
+                                Text(
+                                    text = stringResource(R.string.quick_log_seasons_hint),
+                                    fontFamily = PlusJakartaSansFamily,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             shape = RoundedCornerShape(16.dp),
@@ -901,7 +935,15 @@ private fun QuickLogDialog(
                         OutlinedTextField(
                             value = episodesPerSeasonText,
                             onValueChange = { episodesPerSeasonText = it.filter { ch -> ch.isDigit() }.take(3) },
-                            label = { Text(stringResource(R.string.quick_log_episodes_per_season_hint)) },
+                            label = {
+                                Text(
+                                    text = stringResource(R.string.quick_log_episodes_per_season_hint),
+                                    fontFamily = PlusJakartaSansFamily,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             shape = RoundedCornerShape(16.dp),
