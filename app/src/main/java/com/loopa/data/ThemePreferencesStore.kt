@@ -36,7 +36,6 @@ class ThemePreferencesStore(private val context: Context) {
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val PALETTE = stringPreferencesKey("expressive_palette")
         val DYNAMIC_COLOR = booleanPreferencesKey("use_dynamic_color")
-        val REDUCED_MOTION = booleanPreferencesKey("reduced_motion")
         val DUOTONE_POSTERS = booleanPreferencesKey("duotone_posters")
         val CUSTOM_COLLECTIONS_JSON = stringPreferencesKey("custom_collections_json")
         val LIKED_TITLES = stringSetPreferencesKey("liked_titles")
@@ -50,7 +49,6 @@ class ThemePreferencesStore(private val context: Context) {
             palette = prefs[Keys.PALETTE]?.let { runCatching { ExpressivePalette.valueOf(it) }.getOrNull() }
                 ?: ExpressivePalette.ELECTRIC_LAVENDER,
             useDynamicColor = prefs[Keys.DYNAMIC_COLOR] ?: false,
-            reducedMotion = prefs[Keys.REDUCED_MOTION] ?: false,
             duotonePosters = prefs[Keys.DUOTONE_POSTERS] ?: false,
         )
     }
@@ -83,10 +81,6 @@ class ThemePreferencesStore(private val context: Context) {
 
     suspend fun setDynamicColor(enabled: Boolean) {
         dataStore.edit { it[Keys.DYNAMIC_COLOR] = enabled }
-    }
-
-    suspend fun setReducedMotion(enabled: Boolean) {
-        dataStore.edit { it[Keys.REDUCED_MOTION] = enabled }
     }
 
     suspend fun setDuotonePosters(enabled: Boolean) {

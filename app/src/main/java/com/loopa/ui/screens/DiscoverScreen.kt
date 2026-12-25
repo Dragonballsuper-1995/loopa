@@ -4,14 +4,19 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -54,14 +59,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -83,8 +94,11 @@ import com.loopa.ui.components.collectionIconLabel
 import com.loopa.ui.components.themeCascadeWave
 import com.loopa.ui.theme.JetBrainsMonoFamily
 import com.loopa.ui.theme.LoopaExpressiveText
+import com.loopa.ui.theme.LoopaMotion
 import com.loopa.ui.theme.LoopaThemeTokens
+import com.loopa.ui.theme.expressivePressBounce
 import com.loopa.ui.theme.loopaSharedBounds
+import com.loopa.ui.theme.loopaStaggeredEntrance
 import com.loopa.viewmodel.LoopaUiState
 
 private data class VisualCollectionCardModel(
@@ -93,7 +107,7 @@ private data class VisualCollectionCardModel(
     val emoji: String,
     val accentIndex: Int,
     val items: List<MediaItem>,
-    val onClick: () -> Unit,
+    val onClick: (TransformOrigin) -> Unit,
     val testTag: String,
 )
 
@@ -104,12 +118,14 @@ fun DiscoverScreen(
     onCreateCollection: (name: String, emoji: String, accentIndex: Int) -> Unit,
     onOpenSearch: () -> Unit = {},
     onOpenAccount: () -> Unit = {},
+    onOpenCollectionWithOrigin: ((collectionId: String, origin: TransformOrigin) -> Unit)? = null,
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
 ) {
     val expressive = LoopaThemeTokens.expressive
     var activeStatTile by remember { mutableIntStateOf(-1) }
     var showNewCollectionCreator by remember { mutableStateOf(false) }
+    var rootSize by remember { mutableStateOf(Size.Zero) }
 
     val moviesWatched = remember(uiState.catalog) {
         uiState.catalog.count { it.mediaType == MediaType.MOVIE && it.watchStatus == WatchStatus.COMPLETED }
@@ -135,7 +151,13 @@ fun DiscoverScreen(
                 emoji = col.emoji,
                 accentIndex = col.accentIndex,
                 items = col.mediaIds.mapNotNull { catalogById[it] },
-                onClick = { onOpenCollection(col.id) },
+                onClick = { origin ->
+                    if (onOpenCollectionWithOrigin != null) {
+                        onOpenCollectionWithOrigin(col.id, origin)
+                    } else {
+                        onOpenCollection(col.id)
+                    }
+                },
                 testTag = "collection_card_${col.id}",
             )
         }
@@ -144,6 +166,9 @@ fun DiscoverScreen(
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
+            .onGloballyPositioned { coords ->
+                rootSize = Size(coords.size.width.toFloat(), coords.size.height.toFloat())
+            }
             .background(MaterialTheme.colorScheme.surface)
             .testTag("discover_lazy_column"),
         contentPadding = PaddingValues(
@@ -166,6 +191,7 @@ fun DiscoverScreen(
                     text = stringResource(R.string.discover_metrics_heading),
                     style = MaterialTheme.typography.headlineMedium.copy(lineBreak = LineBreak.Heading),
                     color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.semantics { heading() },
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -230,14 +256,19 @@ fun DiscoverScreen(
                         text = stringResource(R.string.discover_collections_heading),
                         style = MaterialTheme.typography.headlineMedium.copy(lineBreak = LineBreak.Heading),
                         color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier
+                            .weight(1f)
+                            .semantics { heading() },
                     )
+                    val newColInteraction = remember { MutableInteractionSource() }
                     Surface(
                         onClick = { showNewCollectionCreator = !showNewCollectionCreator },
+                        interactionSource = newColInteraction,
                         shape = CircleShape,
                         color = expressive.activePillBg,
                         contentColor = expressive.onActivePill,
                         modifier = Modifier
+                            .expressivePressBounce(newColInteraction, pressedScale = 0.93f)
                             .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                             .testTag("discover_new_collection_btn"),
                     ) {
@@ -276,7 +307,12 @@ fun DiscoverScreen(
 
                 AnimatedVisibility(
                     visible = showNewCollectionCreator,
-                    enter = fadeIn() + expandVertically(),
+                    enter = fadeIn() + expandVertically(
+                        animationSpec = spring(dampingRatio = 0.60f, stiffness = 380f),
+                    ) + scaleIn(
+                        initialScale = 0.94f,
+                        animationSpec = LoopaMotion.spatialBouncy(),
+                    ),
                     exit = fadeOut() + shrinkVertically(),
                 ) {
                     InlineCreateCollectionCard(
@@ -301,17 +337,19 @@ fun DiscoverScreen(
             }
         } else {
             val collectionRows = allVisualCollections.chunked(2)
-            itemsIndexed(collectionRows, key = { idx, chunk -> "col_row_${idx}_" + chunk.joinToString("_") { it.id } }) { _, pair ->
+            itemsIndexed(collectionRows, key = { idx, chunk -> "col_row_${idx}_" + chunk.joinToString("_") { it.id } }) { rowIdx, pair ->
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp),
+                        .padding(horizontal = 20.dp)
+                        .loopaStaggeredEntrance(index = rowIdx, triggerKey = "discover_cols", baseDelayMs = 42L, offsetYDp = 16f),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     pair.forEach { cardModel ->
                         VisualCollectionCard(
                             model = cardModel,
                             duotonePosters = uiState.duotonePosters,
+                            rootSize = rootSize,
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -328,21 +366,39 @@ fun DiscoverScreen(
 private fun VisualCollectionCard(
     model: VisualCollectionCardModel,
     duotonePosters: Boolean,
+    rootSize: Size,
     modifier: Modifier = Modifier,
 ) {
     val expressive = LoopaThemeTokens.expressive
     val (accentBg, accentFg) = collectionAccentColors(model.accentIndex)
     val stackItems = remember(model.items) { model.items.take(3) }
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    var cardCenter by remember { mutableStateOf(Offset.Zero) }
+    val fanSpread by animateFloatAsState(
+        targetValue = if (isPressed) 1.65f else 1f,
+        animationSpec = LoopaMotion.spatialBouncy(),
+        label = "col_deck_fan_${model.id}",
+    )
 
     Surface(
-        onClick = model.onClick,
+        onClick = {
+            val origin = LoopaMotion.computeMorphOrigin(cardCenter, rootSize.width, rootSize.height)
+            model.onClick(origin)
+        },
+        interactionSource = interactionSource,
         shape = RoundedCornerShape(26.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         contentColor = MaterialTheme.colorScheme.onSurface,
         modifier = modifier
             .loopaSharedBounds("collection_${model.id}")
+            .onGloballyPositioned { coords ->
+                cardCenter = coords.boundsInRoot().center
+            }
+            .expressivePressBounce(interactionSource, pressedScale = 0.945f)
             .themeCascadeWave()
             .height(196.dp)
+            .semantics(mergeDescendants = true) {}
             .testTag(model.testTag),
     ) {
         Column(
@@ -369,11 +425,11 @@ private fun VisualCollectionCard(
                         Icon(
                             painter = painterResource(R.drawable.ic_ms_movie_filter),
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.80f),
                             modifier = Modifier.size(34.dp),
                         )
                         Text(
-                            text = "Add your first title",
+                            text = stringResource(R.string.discover_empty_add_first),
                             style = LoopaExpressiveText.MonoMetaLabel,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -402,8 +458,8 @@ private fun VisualCollectionCard(
                             }
                             val cardRotation = when (layerIdx) {
                                 0 -> 0f
-                                1 -> 4f
-                                else -> 8f
+                                1 -> 4f * fanSpread
+                                else -> 8f * fanSpread
                             }
                             val layerModifier = Modifier
                                 .offset(x = xOffset, y = yOffset)
@@ -436,7 +492,7 @@ private fun VisualCollectionCard(
                                         LoopaPosterImage(
                                             remoteUrl = item.remotePosterUrl,
                                             title = item.title,
-                                            contentDescription = item.title,
+                                            contentDescription = "",
                                             shape = RoundedCornerShape(14.dp),
                                             duotoneTint = if (duotonePosters) expressive.duotoneTint else null,
                                             modifier = Modifier
@@ -555,9 +611,10 @@ private fun InlineCreateCollectionCard(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Text(
-                text = "CREATE CUSTOM VISUAL COLLECTION",
+                text = stringResource(R.string.discover_create_collection_heading),
                 style = LoopaExpressiveText.MonoMetaLabel,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.semantics { heading() },
             )
 
             FlowRow(
@@ -576,7 +633,7 @@ private fun InlineCreateCollectionCard(
                             MaterialTheme.colorScheme.surfaceContainerHigh
                         },
                         border = if (selected) {
-                            BorderStroke(2.dp, expressive.activePillBg)
+                            BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
                         } else {
                             null
                         },
@@ -593,7 +650,7 @@ private fun InlineCreateCollectionCard(
                             LoopaCollectionIcon(
                                 iconKey = iconId,
                                 tint = if (selected) {
-                                    expressive.activePillBg
+                                    MaterialTheme.colorScheme.primary
                                 } else {
                                     MaterialTheme.colorScheme.onSurfaceVariant
                                 },
@@ -625,16 +682,10 @@ private fun InlineCreateCollectionCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    val accentNames = listOf(
-                        "Accent style 1",
-                        "Accent style 2",
-                        "Accent style 3",
-                        "Accent style 4",
-                        "Accent style 5",
-                    )
                     (0..4).forEach { idx ->
                         val (bg, fg) = collectionAccentColors(idx)
                         val selected = selectedAccent == idx
+                        val accentCd = stringResource(R.string.discover_accent_style, idx + 1)
                         Box(
                             modifier = Modifier
                                 .size(48.dp)
@@ -643,14 +694,14 @@ private fun InlineCreateCollectionCard(
                                 .border(
                                     width = if (selected) 3.dp else 1.dp,
                                     color = if (selected) {
-                                        expressive.activePillBg
+                                        MaterialTheme.colorScheme.primary
                                     } else {
                                         MaterialTheme.colorScheme.outlineVariant
                                     },
                                     shape = CircleShape,
                                 )
                                 .semantics {
-                                    this.contentDescription = accentNames[idx]
+                                    this.contentDescription = accentCd
                                     this.selected = selected
                                 }
                                 .clickable(role = Role.RadioButton) { selectedAccent = idx },
@@ -678,9 +729,13 @@ private fun InlineCreateCollectionCard(
                     color = if (name.isNotBlank()) {
                         expressive.activePillBg
                     } else {
-                        expressive.activePillBg.copy(alpha = 0.45f)
+                        MaterialTheme.colorScheme.surfaceContainerHighest
                     },
-                    contentColor = expressive.onActivePill,
+                    contentColor = if (name.isNotBlank()) {
+                        expressive.onActivePill
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
                     modifier = Modifier
                         .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                         .testTag("new_collection_confirm"),

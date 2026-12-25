@@ -9,7 +9,6 @@ import com.loopa.model.ExpressivePalette
 import com.loopa.model.ThemeMode
 import com.loopa.model.ThemePreferences
 import com.loopa.ui.theme.LocalIsDarkTheme
-import com.loopa.ui.theme.LocalReducedMotion
 import com.loopa.ui.theme.LoopaExpressiveColors
 import com.loopa.ui.theme.LoopaTheme
 import com.loopa.ui.theme.LoopaThemeTokens
@@ -34,19 +33,16 @@ class ThemeComposeRobolectricTest {
     fun testLoopaThemeProvidesTokensAndRenders() {
         var isDarkCaptured: Boolean? = null
         var colorsCaptured: LoopaExpressiveColors? = null
-        var reducedMotionCaptured: Boolean? = null
 
         composeTestRule.setContent {
             LoopaTheme(
                 preferences = ThemePreferences(
                     palette = ExpressivePalette.COBALT_CORAL,
                     themeMode = ThemeMode.DARK,
-                    reducedMotion = true,
                 )
             ) {
                 isDarkCaptured = LoopaThemeTokens.isDark
                 colorsCaptured = LoopaThemeTokens.expressive
-                reducedMotionCaptured = LocalReducedMotion.current
 
                 Text(
                     text = "Hello Loopa M3",
@@ -57,7 +53,6 @@ class ThemeComposeRobolectricTest {
 
         composeTestRule.onNodeWithText("Hello Loopa M3").assertIsDisplayed()
         assertEquals(true, isDarkCaptured)
-        assertEquals(true, reducedMotionCaptured)
         assertNotNull(colorsCaptured)
         assertEquals(
             loopaExpressiveColors(ExpressivePalette.COBALT_CORAL, darkTheme = true),

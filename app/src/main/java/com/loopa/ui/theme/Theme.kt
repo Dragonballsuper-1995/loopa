@@ -13,7 +13,6 @@ import com.loopa.model.ExpressivePalette
 import com.loopa.model.ThemeMode
 import com.loopa.model.ThemePreferences
 
-val LocalReducedMotion = staticCompositionLocalOf { false }
 val LocalIsDarkTheme = staticCompositionLocalOf { false }
 val LocalLoopaExpressiveColors = staticCompositionLocalOf {
     loopaExpressiveColors(ExpressivePalette.ELECTRIC_LAVENDER, darkTheme = false)
@@ -66,7 +65,6 @@ fun LoopaTheme(
     }
 
     CompositionLocalProvider(
-        LocalReducedMotion provides preferences.reducedMotion,
         LocalIsDarkTheme provides darkTheme,
         LocalLoopaExpressiveColors provides expressive,
     ) {

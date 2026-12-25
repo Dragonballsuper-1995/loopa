@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -74,6 +75,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -83,6 +85,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -122,12 +125,13 @@ import com.loopa.ui.screens.MediaDetailScreen
 import com.loopa.ui.screens.MyListsScreen
 import com.loopa.ui.screens.SearchScreen
 import com.loopa.ui.screens.SettingsScreen
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import com.loopa.ui.theme.LocalAnimatedVisibilityScope
-import com.loopa.ui.theme.LocalReducedMotion
 import com.loopa.ui.theme.LocalSharedTransitionScope
 import com.loopa.ui.theme.LoopaMotion
 import com.loopa.ui.theme.LoopaThemeTokens
 import com.loopa.ui.theme.SyneDisplayFamily
+import com.loopa.ui.theme.expressivePressBounce
 import com.loopa.viewmodel.LoopaUiEvent
 import com.loopa.viewmodel.LoopaUiState
 import com.loopa.viewmodel.LoopaViewModel
@@ -179,6 +183,7 @@ fun LoopaAppShell(
     var fabExpanded by remember { mutableStateOf(false) }
     var quickLogType by remember { mutableStateOf<MediaType?>(null) }
     var selectedCollectionId by rememberSaveable { mutableStateOf<String?>(null) }
+    var collectionMorphOrigin by remember { mutableStateOf(TransformOrigin.Center) }
     var selectedTypeFilterName by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedFavoritesOnly by rememberSaveable { mutableStateOf(false) }
     val selectedTypeFilter = selectedTypeFilterName?.let { name ->
@@ -215,10 +220,8 @@ fun LoopaAppShell(
             navController.popBackStack(ROUTE_DISCOVER, inclusive = false)
             return
         }
-        if (route != currentPrimaryTabRoute) {
-            lastPrimaryTabRoute = route
-            tabBounceTick += 1
-        }
+        lastPrimaryTabRoute = route
+        tabBounceTick += 1
         navController.navigate(route) {
             popUpTo(navController.graph.findStartDestination().id) { saveState = true }
             launchSingleTop = true
@@ -328,12 +331,14 @@ fun LoopaAppShell(
                                 viewModel = viewModel,
                                 innerPadding = innerPadding,
                                 selectedCollectionId = selectedCollectionId,
+                                collectionMorphOrigin = collectionMorphOrigin,
                                 selectedTypeFilter = selectedTypeFilter,
                                 selectedFavoritesOnly = selectedFavoritesOnly,
                                 onOpenDetail = ::openMediaDetail,
                                 onOpenSearch = { navigatePrimary(ROUTE_SEARCH) },
                                 onOpenAccount = { navigatePrimary(ROUTE_SETTINGS) },
-                                onOpenCollection = { collectionId ->
+                                onOpenCollection = { collectionId, origin ->
+                                    collectionMorphOrigin = origin
                                     selectedCollectionId = collectionId
                                     selectedTypeFilterName = null
                                     selectedFavoritesOnly = false
@@ -569,27 +574,27 @@ private fun LoopaNavHost(
     viewModel: LoopaViewModel,
     innerPadding: PaddingValues,
     selectedCollectionId: String?,
+    collectionMorphOrigin: TransformOrigin,
     selectedTypeFilter: MediaType?,
     selectedFavoritesOnly: Boolean,
     onOpenDetail: (String) -> Unit,
     onOpenSearch: () -> Unit,
     onOpenAccount: () -> Unit,
-    onOpenCollection: (String) -> Unit,
+    onOpenCollection: (String, TransformOrigin) -> Unit,
     onClearScopeFilter: () -> Unit,
     onQuickLogClick: () -> Unit,
     sharedTransitionScope: SharedTransitionScope,
     startDestination: String = ROUTE_DISCOVER,
 ) {
     val context = LocalContext.current
-    val reducedMotion = LocalReducedMotion.current
 
     NavHost(
         navController = navController,
         startDestination = startDestination,
-        enterTransition = { LoopaMotion.primaryEnterTransition(reducedMotion) },
-        exitTransition = { LoopaMotion.primaryExitTransition(reducedMotion) },
-        popEnterTransition = { LoopaMotion.primaryEnterTransition(reducedMotion) },
-        popExitTransition = { LoopaMotion.primaryExitTransition(reducedMotion) },
+        enterTransition = { LoopaMotion.primaryEnterTransition() },
+        exitTransition = { LoopaMotion.primaryExitTransition() },
+        popEnterTransition = { LoopaMotion.primaryEnterTransition() },
+        popExitTransition = { LoopaMotion.primaryExitTransition() },
         modifier = Modifier.fillMaxSize(),
     ) {
         composable(ROUTE_DISCOVER) {
@@ -599,7 +604,8 @@ private fun LoopaNavHost(
             ) {
                 DiscoverScreen(
                     uiState = uiState,
-                    onOpenCollection = onOpenCollection,
+                    onOpenCollection = { colId -> onOpenCollection(colId, TransformOrigin.Center) },
+                    onOpenCollectionWithOrigin = onOpenCollection,
                     onCreateCollection = { name, emoji, accent ->
                         viewModel.createCollection(name, emoji, accent)
                     },
@@ -636,10 +642,10 @@ private fun LoopaNavHost(
 
         composable(
             route = ROUTE_MY_LISTS,
-            enterTransition = { LoopaMotion.secondaryEnterTransition(reducedMotion) },
-            exitTransition = { LoopaMotion.secondaryExitTransition(reducedMotion) },
-            popEnterTransition = { LoopaMotion.secondaryEnterTransition(reducedMotion) },
-            popExitTransition = { LoopaMotion.secondaryExitTransition(reducedMotion) },
+            enterTransition = { LoopaMotion.collectionEnterTransition(collectionMorphOrigin) },
+            exitTransition = { LoopaMotion.collectionExitTransition(collectionMorphOrigin) },
+            popEnterTransition = { LoopaMotion.primaryEnterTransition() },
+            popExitTransition = { LoopaMotion.collectionExitTransition(collectionMorphOrigin) },
         ) {
             CompositionLocalProvider(
                 LocalSharedTransitionScope provides sharedTransitionScope,
@@ -697,10 +703,10 @@ private fun LoopaNavHost(
 
         composable(
             route = ROUTE_DETAIL,
-            enterTransition = { LoopaMotion.secondaryEnterTransition(reducedMotion) },
-            exitTransition = { LoopaMotion.secondaryExitTransition(reducedMotion) },
-            popEnterTransition = { LoopaMotion.secondaryEnterTransition(reducedMotion) },
-            popExitTransition = { LoopaMotion.secondaryExitTransition(reducedMotion) },
+            enterTransition = { LoopaMotion.secondaryEnterTransition() },
+            exitTransition = { LoopaMotion.secondaryExitTransition() },
+            popEnterTransition = { LoopaMotion.primaryEnterTransition() },
+            popExitTransition = { LoopaMotion.secondaryExitTransition() },
             arguments = listOf(
                 navArgument("mediaId") {
                     defaultValue = "mov_blade_runner_2049"
@@ -1061,6 +1067,7 @@ private fun SplitFloatingTopIslands(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // Left Island: LOOPA Brand
+        val brandInteraction = remember { MutableInteractionSource() }
         Surface(
             shape = CircleShape,
             color = Color.Transparent,
@@ -1069,11 +1076,16 @@ private fun SplitFloatingTopIslands(
             modifier = Modifier
                 .tabIslandBounce(bounceTick = tabBounceTick, delayMs = 0L, compressOffsetDp = 3f)
                 .themeCascadeWave()
+                .expressivePressBounce(brandInteraction, pressedScale = 0.94f)
                 .height(48.dp)
                 .shadow(elevation = 10.dp, shape = CircleShape, clip = false)
                 .clip(CircleShape)
                 .hazeBlur(input = HazeInput.Backdrop(hazeState), style = glassStyle)
-                .clickable(onClick = onBrandClick),
+                .clickable(
+                    interactionSource = brandInteraction,
+                    indication = null,
+                    onClick = onBrandClick,
+                ),
         ) {
             Row(
                 modifier = Modifier
@@ -1156,22 +1168,15 @@ private fun SplitFloatingTopIslands(
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
             ) {
                 val cascadeController = LocalThemeCascadeController.current
-                val reducedMotion = LocalReducedMotion.current
                 var toggleOrigin by remember { mutableStateOf(Offset.Zero) }
                 Box(
                     modifier = Modifier
-                        .size(38.dp)
+                        .size(48.dp)
                         .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceContainerLowest)
-                        .border(
-                            width = 1.dp,
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
-                            shape = CircleShape,
-                        )
                         .onGloballyPositioned { toggleOrigin = it.boundsInRoot().center }
                         .clickable {
                             if (cascadeController != null) {
-                                cascadeController.trigger(toggleOrigin, reducedMotion) {
+                                cascadeController.trigger(toggleOrigin) {
                                     onToggleTheme()
                                 }
                             } else {
@@ -1180,14 +1185,29 @@ private fun SplitFloatingTopIslands(
                         },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(
-                        painter = painterResource(
-                            if (isDarkTheme) R.drawable.ic_ms_light_mode else R.drawable.ic_ms_dark_mode,
-                        ),
-                        contentDescription = "Toggle theme",
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(18.dp),
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.surfaceContainerLowest)
+                            .border(
+                                width = 1.dp,
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                                shape = CircleShape,
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            painter = painterResource(
+                                if (isDarkTheme) R.drawable.ic_ms_light_mode else R.drawable.ic_ms_dark_mode,
+                            ),
+                            contentDescription = stringResource(
+                                if (isDarkTheme) R.string.cd_switch_to_light else R.string.cd_switch_to_dark,
+                            ),
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
                 }
 
                 val accountBg = if (signedInUsername != null) {
@@ -1200,54 +1220,61 @@ private fun SplitFloatingTopIslands(
                 } else {
                     MaterialTheme.colorScheme.onSurface
                 }
-                Row(
+                Box(
                     modifier = Modifier
-                        .height(38.dp)
+                        .height(48.dp)
                         .clip(CircleShape)
-                        .background(accountBg)
-                        .then(
-                            if (signedInUsername != null) {
-                                Modifier
-                            } else {
-                                Modifier.border(
-                                    width = 1.dp,
-                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
-                                    shape = CircleShape,
-                                )
-                            },
-                        )
                         .clickable(onClick = onAccountClick)
-                        .padding(start = 10.dp, end = 13.dp)
                         .testTag("discover_account_toggle"),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Icon(
-                        painter = painterResource(
-                            if (signedInUsername != null) {
-                                R.drawable.ic_ms_account_circle
-                            } else {
-                                R.drawable.ic_ms_login
-                            },
-                        ),
-                        contentDescription = null,
-                        tint = accountFg,
-                        modifier = Modifier.size(17.dp),
-                    )
-                    Text(
-                        text = signedInUsername ?: stringResource(R.string.settings_account_sign_in),
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            platformStyle = PlatformTextStyle(includeFontPadding = false),
-                            lineHeightStyle = LineHeightStyle(
-                                alignment = LineHeightStyle.Alignment.Center,
-                                trim = LineHeightStyle.Trim.Both,
+                    Row(
+                        modifier = Modifier
+                            .height(38.dp)
+                            .clip(CircleShape)
+                            .background(accountBg)
+                            .then(
+                                if (signedInUsername != null) {
+                                    Modifier
+                                } else {
+                                    Modifier.border(
+                                        width = 1.dp,
+                                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                                        shape = CircleShape,
+                                    )
+                                },
+                            )
+                            .padding(start = 10.dp, end = 13.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        Icon(
+                            painter = painterResource(
+                                if (signedInUsername != null) {
+                                    R.drawable.ic_ms_account_circle
+                                } else {
+                                    R.drawable.ic_ms_login
+                                },
                             ),
-                        ),
-                        color = accountFg,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.widthIn(max = 110.dp),
-                    )
+                            contentDescription = null,
+                            tint = accountFg,
+                            modifier = Modifier.size(17.dp),
+                        )
+                        Text(
+                            text = signedInUsername ?: stringResource(R.string.settings_account_sign_in),
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                lineHeightStyle = LineHeightStyle(
+                                    alignment = LineHeightStyle.Alignment.Center,
+                                    trim = LineHeightStyle.Trim.Both,
+                                ),
+                            ),
+                            color = accountFg,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.widthIn(max = 110.dp),
+                        )
+                    }
                 }
             }
         }
@@ -1264,7 +1291,6 @@ private fun SplitFloatingNavPill(
     modifier: Modifier = Modifier,
 ) {
     val expressive = LoopaThemeTokens.expressive
-    val reducedMotion = LocalReducedMotion.current
     val density = LocalDensity.current
     val glassStyle = rememberLoopaGlassStyle(isDarkTheme)
     val glassBorder = BorderStroke(
@@ -1279,16 +1305,17 @@ private fun SplitFloatingNavPill(
     var hasSnappedIndicator by remember { mutableStateOf(false) }
     val activeBounds = tabBounds[activeRoute]
 
-    LaunchedEffect(activeRoute, activeBounds, reducedMotion) {
+    LaunchedEffect(activeRoute, activeBounds) {
         val (targetX, targetW) = activeBounds ?: return@LaunchedEffect
-        if (!hasSnappedIndicator || reducedMotion) {
+        if (!hasSnappedIndicator) {
             indicatorX.snapTo(targetX)
             indicatorWidth.snapTo(targetW)
             hasSnappedIndicator = true
         } else {
-            val springSpec = spring<Float>(dampingRatio = 0.54f, stiffness = 460f)
-            launch { indicatorX.animateTo(targetX, springSpec) }
-            launch { indicatorWidth.animateTo(targetW, springSpec) }
+            val slideSpring = spring<Float>(dampingRatio = 0.50f, stiffness = 420f)
+            val widthSpring = spring<Float>(dampingRatio = 0.56f, stiffness = 440f)
+            launch { indicatorX.animateTo(targetX, slideSpring) }
+            launch { indicatorWidth.animateTo(targetW, widthSpring) }
         }
     }
 
@@ -1306,11 +1333,13 @@ private fun SplitFloatingNavPill(
         Box(
             modifier = Modifier
                 .fillMaxHeight()
-                .padding(5.dp),
+                .padding(horizontal = 5.dp),
+            contentAlignment = Alignment.CenterStart,
         ) {
             if (hasSnappedIndicator && indicatorWidth.value > 0f) {
                 Box(
                     modifier = Modifier
+                        .align(Alignment.CenterStart)
                         .offset { IntOffset(indicatorX.value.roundToInt(), 0) }
                         .width(with(density) { indicatorWidth.value.toDp() })
                         .height(40.dp)
@@ -1327,29 +1356,47 @@ private fun SplitFloatingNavPill(
                 destinations.forEach { dest ->
                     val selected = activeRoute == dest.route
                     val fallbackBg = if (!hasSnappedIndicator && selected) expressive.activePillBg else Color.Transparent
+                    val tabInteraction = remember { MutableInteractionSource() }
                     val tabFg by animateColorAsState(
                         targetValue = if (selected) expressive.onActivePill else MaterialTheme.colorScheme.onSurfaceVariant,
                         animationSpec = tween(durationMillis = 160),
                         label = "nav_tab_fg_${dest.route}",
                     )
                     val iconScale by animateFloatAsState(
-                        targetValue = if (selected && !reducedMotion) 1.08f else 1f,
-                        animationSpec = LoopaMotion.spatialBouncy(reducedMotion),
+                        targetValue = if (selected) 1.12f else 1f,
+                        animationSpec = LoopaMotion.spatialBouncy(),
                         label = "nav_tab_icon_scale_${dest.route}",
                     )
+                    val iconRotation = remember { Animatable(0f) }
+                    LaunchedEffect(selected) {
+                        if (selected) {
+                            iconRotation.snapTo(-10f)
+                            iconRotation.animateTo(0f, spring(dampingRatio = 0.42f, stiffness = 460f))
+                        } else {
+                            iconRotation.snapTo(0f)
+                        }
+                    }
 
                     Row(
                         modifier = Modifier
-                            .height(40.dp)
+                            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                            .fillMaxHeight()
                             .onGloballyPositioned { coords ->
                                 val nextBounds = coords.positionInParent().x to coords.size.width.toFloat()
                                 if (tabBounds[dest.route] != nextBounds) {
                                     tabBounds[dest.route] = nextBounds
                                 }
                             }
+                            .expressivePressBounce(tabInteraction, pressedScale = 0.93f)
                             .clip(CircleShape)
                             .background(fallbackBg)
-                            .clickable { onNavigate(dest.route) }
+                            .selectable(
+                                selected = selected,
+                                interactionSource = tabInteraction,
+                                indication = null,
+                                role = Role.Tab,
+                                onClick = { onNavigate(dest.route) },
+                            )
                             .padding(horizontal = 14.dp)
                             .testTag(dest.testTag),
                         verticalAlignment = Alignment.CenterVertically,
@@ -1357,13 +1404,14 @@ private fun SplitFloatingNavPill(
                     ) {
                         Icon(
                             painter = painterResource(dest.iconRes),
-                            contentDescription = stringResource(dest.labelRes),
+                            contentDescription = null,
                             tint = tabFg,
                             modifier = Modifier
                                 .size(18.dp)
                                 .graphicsLayer {
                                     scaleX = iconScale
                                     scaleY = iconScale
+                                    rotationZ = iconRotation.value
                                 },
                         )
                         Text(

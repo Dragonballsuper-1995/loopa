@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,6 +27,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -84,6 +86,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.core.view.WindowCompat
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -99,9 +106,11 @@ import com.loopa.model.WatchStatus
 import com.loopa.ui.components.EditorialItalicWordmark
 import com.loopa.ui.components.LoopaCollectionIcon
 import com.loopa.ui.components.PillInPillToggle
+import com.loopa.ui.components.WavyLinearProgressBar
 import com.loopa.ui.components.mediaTypeSingularLabel
 import com.loopa.ui.theme.LoopaExpressiveText
 import com.loopa.ui.theme.LoopaThemeTokens
+import com.loopa.ui.theme.expressivePressBounce
 import com.loopa.ui.theme.loopaSharedBounds
 import com.loopa.ui.theme.segmentedItemShape
 import java.text.DateFormat
@@ -260,12 +269,15 @@ fun MediaDetailScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             if (showBackButton) {
+                                val backInteraction = remember { MutableInteractionSource() }
                                 Surface(
                                     onClick = onBack,
+                                    interactionSource = backInteraction,
                                     shape = CircleShape,
                                     color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.88f),
                                     contentColor = MaterialTheme.colorScheme.onSurface,
                                     modifier = Modifier
+                                        .expressivePressBounce(backInteraction, pressedScale = 0.90f)
                                         .size(48.dp)
                                         .testTag("detail_back_button"),
                                 ) {
@@ -342,7 +354,9 @@ fun MediaDetailScreen(
                             color = MaterialTheme.colorScheme.onSurface,
                             fontSize = if (safeTitle.length > 18) 30.sp else 36.sp,
                             maxLines = 3,
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .semantics { heading() },
                         )
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -373,13 +387,16 @@ fun MediaDetailScreen(
                                 inkColor = MaterialTheme.colorScheme.onSurface,
                             )
                         }
+                        val addListInteraction = remember { MutableInteractionSource() }
                         Surface(
                             onClick = { showCollectionPickerDialog = true },
+                            interactionSource = addListInteraction,
                             shape = CircleShape,
                             color = expressive.activePillBg,
                             contentColor = expressive.onActivePill,
                             modifier = Modifier
-                                .defaultMinSize(minHeight = 40.dp)
+                                .expressivePressBounce(addListInteraction, pressedScale = 0.94f)
+                                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                                 .testTag("detail_add_collection_btn"),
                         ) {
                             Row(
@@ -442,6 +459,7 @@ fun MediaDetailScreen(
                             text = stringResource(R.string.detail_watched_heading),
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.semantics { heading() },
                         )
                         Text(
                             text = stringResource(
@@ -498,6 +516,7 @@ fun MediaDetailScreen(
                             text = stringResource(R.string.detail_your_rating),
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.semantics { heading() },
                         )
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -518,7 +537,7 @@ fun MediaDetailScreen(
                                     color = MaterialTheme.colorScheme.surfaceContainerLowest,
                                     contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier
-                                        .defaultMinSize(minHeight = 36.dp)
+                                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                                         .testTag("detail_rating_clear"),
                                 ) {
                                     Box(
@@ -535,6 +554,10 @@ fun MediaDetailScreen(
                         }
                     }
 
+                    val ratingCd = stringResource(R.string.detail_your_rating)
+                    val ratingState = media.userRating?.let {
+                        stringResource(R.string.cd_rating_state, it)
+                    } ?: stringResource(R.string.cd_rating_unrated)
                     Slider(
                         value = sliderDraft,
                         onValueChange = { raw ->
@@ -547,12 +570,16 @@ fun MediaDetailScreen(
                         valueRange = 1f..10f,
                         steps = 8,
                         colors = SliderDefaults.colors(
-                            thumbColor = expressive.activePillBg,
-                            activeTrackColor = expressive.activePillBg,
+                            thumbColor = MaterialTheme.colorScheme.primary,
+                            activeTrackColor = MaterialTheme.colorScheme.primary,
                             inactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
+                            .semantics {
+                                contentDescription = ratingCd
+                                stateDescription = ratingState
+                            }
                             .testTag("detail_rating_slider"),
                     )
 
@@ -600,6 +627,7 @@ fun MediaDetailScreen(
                         text = stringResource(R.string.detail_synopsis).uppercase(),
                         style = MaterialTheme.typography.labelMedium,
                         color = expressive.onOrchidSheet.copy(alpha = 0.65f),
+                        modifier = Modifier.semantics { heading() },
                     )
                     Text(
                         text = safeSynopsis,
@@ -693,6 +721,7 @@ fun MediaDetailScreen(
                                     text = stringResource(R.string.detail_episodes_title),
                                     style = MaterialTheme.typography.headlineSmall,
                                     color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.semantics { heading() },
                                 )
                                 Text(
                                     text = stringResource(
@@ -706,12 +735,15 @@ fun MediaDetailScreen(
                             }
 
                             if (activeSeason.episodes.isNotEmpty()) {
+                                val markSeasonInteraction = remember { MutableInteractionSource() }
                                 Surface(
                                     onClick = { onMarkSeasonWatched(activeSeason.seasonNumber) },
+                                    interactionSource = markSeasonInteraction,
                                     shape = CircleShape,
                                     color = expressive.activePillBg,
                                     contentColor = expressive.onActivePill,
                                     modifier = Modifier
+                                        .expressivePressBounce(markSeasonInteraction, pressedScale = 0.93f)
                                         .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                                         .testTag("detail_mark_season_watched"),
                                 ) {
@@ -733,6 +765,18 @@ fun MediaDetailScreen(
                                 }
                             }
                         }
+
+                        WavyLinearProgressBar(
+                            progress = media.progressFraction,
+                            activeColor = MaterialTheme.colorScheme.primary,
+                            trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                            height = 16.dp,
+                            amplitudeDp = 3.2.dp,
+                            wavelengthDp = 22.dp,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp),
+                        )
 
                         ScrollableTabRow(
                             selectedTabIndex = safeSeasonIdx,
@@ -784,7 +828,6 @@ fun MediaDetailScreen(
                         val epTitle = ep.title.ifBlank { "Episode ${ep.episodeNumber}" }
                         val topSpacing = if (idx == 0) 20.dp else 4.dp
                         Surface(
-                            onClick = { onToggleEpisode(ep.seasonNumber, ep.episodeNumber) },
                             shape = shape,
                             color = if (ep.watched) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
                             else MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -792,6 +835,12 @@ fun MediaDetailScreen(
                                 .fillMaxWidth()
                                 .padding(start = 20.dp, end = 20.dp, top = topSpacing)
                                 .defaultMinSize(minHeight = 56.dp)
+                                .clip(shape)
+                                .toggleable(
+                                    value = ep.watched,
+                                    role = Role.Checkbox,
+                                    onValueChange = { onToggleEpisode(ep.seasonNumber, ep.episodeNumber) },
+                                )
                                 .testTag("episode_row_${ep.id}"),
                         ) {
                             Row(
@@ -803,7 +852,7 @@ fun MediaDetailScreen(
                             ) {
                                 Checkbox(
                                     checked = ep.watched,
-                                    onCheckedChange = { onToggleEpisode(ep.seasonNumber, ep.episodeNumber) },
+                                    onCheckedChange = null,
                                     modifier = Modifier.size(48.dp),
                                 )
                                 Column(
@@ -898,6 +947,7 @@ fun MediaDetailScreen(
                         text = stringResource(R.string.detail_diary_title),
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.semantics { heading() },
                     )
 
                     Row(
@@ -951,6 +1001,7 @@ fun MediaDetailScreen(
                         text = stringResource(R.string.detail_notes_title),
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.semantics { heading() },
                     )
 
                     OutlinedTextField(
@@ -994,7 +1045,9 @@ fun MediaDetailScreen(
                         text = "Cast",
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.padding(horizontal = 20.dp),
+                        modifier = Modifier
+                            .padding(horizontal = 20.dp)
+                            .semantics { heading() },
                     )
                     LazyRow(
                         contentPadding = PaddingValues(horizontal = 20.dp),
@@ -1061,6 +1114,7 @@ fun MediaDetailScreen(
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
                                     }
+                                    val newColFieldCd = stringResource(R.string.new_collection_name_hint)
                                     BasicTextField(
                                         value = newCollectionDraft,
                                         onValueChange = { newCollectionDraft = it },
@@ -1068,9 +1122,10 @@ fun MediaDetailScreen(
                                         textStyle = MaterialTheme.typography.bodyLarge.copy(
                                             color = MaterialTheme.colorScheme.onSurface,
                                         ),
-                                        cursorBrush = SolidColor(expressive.activePillBg),
+                                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                                         modifier = Modifier
                                             .fillMaxWidth()
+                                            .semantics { contentDescription = newColFieldCd }
                                             .testTag("detail_new_collection_input"),
                                     )
                                 }
@@ -1106,7 +1161,6 @@ fun MediaDetailScreen(
                         customCollections.forEach { collection ->
                             val isIncluded = media.id in collection.mediaIds
                             Surface(
-                                onClick = { onToggleMediaInCollection(collection.id, media.id) },
                                 shape = RoundedCornerShape(16.dp),
                                 color = if (isIncluded) {
                                     expressive.activePillBg.copy(alpha = 0.22f)
@@ -1116,6 +1170,12 @@ fun MediaDetailScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .defaultMinSize(minHeight = 48.dp)
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .toggleable(
+                                        value = isIncluded,
+                                        role = Role.Checkbox,
+                                        onValueChange = { onToggleMediaInCollection(collection.id, media.id) },
+                                    )
                                     .testTag("detail_collection_row_${collection.id}"),
                             ) {
                                 Row(
@@ -1127,9 +1187,7 @@ fun MediaDetailScreen(
                                 ) {
                                     Checkbox(
                                         checked = isIncluded,
-                                        onCheckedChange = {
-                                            onToggleMediaInCollection(collection.id, media.id)
-                                        },
+                                        onCheckedChange = null,
                                     )
                                     LoopaCollectionIcon(
                                         iconKey = collection.emoji,

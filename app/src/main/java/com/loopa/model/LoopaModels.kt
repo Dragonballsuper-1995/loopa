@@ -52,7 +52,6 @@ data class ThemePreferences(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val palette: ExpressivePalette = ExpressivePalette.ELECTRIC_LAVENDER,
     val useDynamicColor: Boolean = false,
-    val reducedMotion: Boolean = false,
     val duotonePosters: Boolean = false,
 )
 

@@ -6,6 +6,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -71,6 +72,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -89,10 +95,10 @@ import com.loopa.ui.components.LocalThemeCascadeController
 import com.loopa.ui.components.paletteLabel
 import com.loopa.ui.components.themeCascadeWave
 import com.loopa.ui.components.themeModeLabel
-import com.loopa.ui.theme.LocalReducedMotion
 import com.loopa.ui.theme.LoopaExpressiveText
 import com.loopa.ui.theme.LoopaThemeTokens
 import com.loopa.ui.theme.PlusJakartaSansFamily
+import com.loopa.ui.theme.expressivePressBounce
 import com.loopa.ui.theme.paletteSwatchPreview
 import com.loopa.ui.theme.segmentedItemShape
 import com.loopa.viewmodel.LoopaUiState
@@ -119,7 +125,6 @@ fun SettingsScreen(
     val context = LocalContext.current
     val expressive = LoopaThemeTokens.expressive
     val cascadeController = LocalThemeCascadeController.current
-    val reducedMotion = LocalReducedMotion.current
     val prefs = uiState.themePreferences
     val sync = uiState.syncState
     var pendingExportFormat by remember { mutableStateOf("json") }
@@ -178,6 +183,7 @@ fun SettingsScreen(
                     text = stringResource(R.string.settings_header_title),
                     style = MaterialTheme.typography.displayMedium,
                     color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.semantics { heading() },
                 )
             }
         }
@@ -201,6 +207,7 @@ fun SettingsScreen(
                         text = "SUPABASE CLOUD ACCOUNT & LWW SYNC",
                         style = LoopaExpressiveText.MonoMetaLabel,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.semantics { heading() },
                     )
 
                     if (uiState.authEmail != null) {
@@ -437,7 +444,9 @@ fun SettingsScreen(
                         text = "EXPRESSIVE COLOR WORLDS",
                         style = LoopaExpressiveText.MonoMetaLabel,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 18.dp),
+                        modifier = Modifier
+                            .padding(horizontal = 18.dp)
+                            .semantics { heading() },
                     )
 
                     LazyRow(
@@ -466,16 +475,18 @@ fun SettingsScreen(
                             val (stageColor, pillColor, accentColor) = paletteSwatchPreview(palette)
 
                             var swatchOrigin by remember { mutableStateOf(Offset.Zero) }
+                            val swatchInteraction = remember { MutableInteractionSource() }
                             Surface(
                                 onClick = {
                                     if (cascadeController != null) {
-                                        cascadeController.trigger(swatchOrigin, reducedMotion) {
+                                        cascadeController.trigger(swatchOrigin) {
                                             onPaletteChange(palette)
                                         }
                                     } else {
                                         onPaletteChange(palette)
                                     }
                                 },
+                                interactionSource = swatchInteraction,
                                 shape = RoundedCornerShape(24.dp),
                                 color = if (selected) {
                                     MaterialTheme.colorScheme.surfaceContainerHigh
@@ -485,7 +496,12 @@ fun SettingsScreen(
                                 modifier = Modifier
                                     .width(144.dp)
                                     .onGloballyPositioned { swatchOrigin = it.boundsInRoot().center }
+                                    .expressivePressBounce(swatchInteraction, pressedScale = 0.94f)
                                     .themeCascadeWave()
+                                    .semantics {
+                                        this.selected = selected
+                                        this.role = Role.RadioButton
+                                    }
                                     .testTag("palette_swatch_${palette.name.lowercase()}"),
                             ) {
                                 Column(
@@ -553,7 +569,7 @@ fun SettingsScreen(
                                                     ) {
                                                         Icon(
                                                             imageVector = Icons.Default.Check,
-                                                            contentDescription = "Selected",
+                                                            contentDescription = null,
                                                             tint = MaterialTheme.colorScheme.onPrimary,
                                                             modifier = Modifier.size(13.dp),
                                                         )
@@ -592,16 +608,18 @@ fun SettingsScreen(
                                 ThemeMode.DARK -> R.drawable.ic_ms_dark_mode
                             }
                             var modeOrigin by remember { mutableStateOf(Offset.Zero) }
+                            val modeInteraction = remember { MutableInteractionSource() }
                             Surface(
                                 onClick = {
                                     if (cascadeController != null) {
-                                        cascadeController.trigger(modeOrigin, reducedMotion) {
+                                        cascadeController.trigger(modeOrigin) {
                                             onThemeModeChange(mode)
                                         }
                                     } else {
                                         onThemeModeChange(mode)
                                     }
                                 },
+                                interactionSource = modeInteraction,
                                 shape = CircleShape,
                                 color = if (selected) {
                                     expressive.activePillBg
@@ -614,8 +632,13 @@ fun SettingsScreen(
                                     MaterialTheme.colorScheme.onSurface
                                 },
                                 modifier = Modifier
-                                    .height(44.dp)
+                                    .height(48.dp)
                                     .onGloballyPositioned { modeOrigin = it.boundsInRoot().center }
+                                    .expressivePressBounce(modeInteraction, pressedScale = 0.93f)
+                                    .semantics {
+                                        this.selected = selected
+                                        this.role = Role.RadioButton
+                                    }
                                     .testTag("theme_mode_${mode.name.lowercase()}"),
                             ) {
                                 Row(
@@ -743,6 +766,7 @@ fun SettingsScreen(
                         text = "DATA PORTABILITY (IMPORT & EXPORT)",
                         style = LoopaExpressiveText.MonoMetaLabel,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.semantics { heading() },
                     )
 
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {

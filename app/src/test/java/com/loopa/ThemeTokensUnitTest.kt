@@ -2,7 +2,9 @@ package com.loopa
 
 import androidx.compose.animation.core.Spring
 import androidx.compose.foundation.shape.CornerSize
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.unit.dp
 import com.loopa.model.ArtworkKey
 import com.loopa.model.Episode
@@ -140,20 +142,33 @@ class ThemeTokensUnitTest {
 
     @Test
     fun testLoopaMotionSpringSpecs() {
-        val normalBounce = LoopaMotion.spatialBouncy<Float>(reducedMotion = false)
-        assertEquals(0.58f, normalBounce.dampingRatio, 0.001f)
-        assertEquals(420f, normalBounce.stiffness, 0.001f)
+        val bouncy = LoopaMotion.spatialBouncy<Float>()
+        assertEquals(0.50f, bouncy.dampingRatio, 0.001f)
+        assertEquals(380f, bouncy.stiffness, 0.001f)
 
-        val reducedBounce = LoopaMotion.spatialBouncy<Float>(reducedMotion = true)
-        assertEquals(Spring.DampingRatioNoBouncy, reducedBounce.dampingRatio, 0.001f)
+        val quick = LoopaMotion.spatialQuick<Float>()
+        assertEquals(0.62f, quick.dampingRatio, 0.001f)
+        assertEquals(540f, quick.stiffness, 0.001f)
 
-        val normalQuick = LoopaMotion.spatialQuick<Float>(reducedMotion = false)
-        assertEquals(0.72f, normalQuick.dampingRatio, 0.001f)
-        assertEquals(620f, normalQuick.stiffness, 0.001f)
+        val effects = LoopaMotion.effectsSnappy<Float>()
+        assertEquals(Spring.DampingRatioNoBouncy, effects.dampingRatio, 0.001f)
+        assertEquals(900f, effects.stiffness, 0.001f)
 
-        val normalEffects = LoopaMotion.effectsSnappy<Float>(reducedMotion = false)
-        assertEquals(Spring.DampingRatioNoBouncy, normalEffects.dampingRatio, 0.001f)
-        assertEquals(900f, normalEffects.stiffness, 0.001f)
+        val morphSpring = LoopaMotion.morphBoundsSpring()
+        assertEquals(0.58f, morphSpring.dampingRatio, 0.001f)
+        assertEquals(360f, morphSpring.stiffness, 0.001f)
+
+        val origin = LoopaMotion.computeMorphOrigin(Offset(50f, 1000f), 1000f, 1000f)
+        assertEquals(0.10f, origin.pivotFractionX, 0.001f)
+        assertEquals(0.90f, origin.pivotFractionY, 0.001f)
+        assertEquals(TransformOrigin.Center, LoopaMotion.computeMorphOrigin(Offset.Zero, 1000f, 1000f))
+
+        assertNotNull(LoopaMotion.primaryEnterTransition())
+        assertNotNull(LoopaMotion.primaryExitTransition())
+        assertNotNull(LoopaMotion.collectionEnterTransition(origin))
+        assertNotNull(LoopaMotion.collectionExitTransition(origin))
+        assertNotNull(LoopaMotion.secondaryEnterTransition())
+        assertNotNull(LoopaMotion.secondaryExitTransition())
     }
 
     @Test
@@ -162,7 +177,6 @@ class ThemeTokensUnitTest {
         assertEquals(ThemeMode.SYSTEM, prefs.themeMode)
         assertEquals(ExpressivePalette.ELECTRIC_LAVENDER, prefs.palette)
         assertEquals(false, prefs.useDynamicColor)
-        assertEquals(false, prefs.reducedMotion)
         assertEquals(false, prefs.duotonePosters)
 
         val ep1 = Episode(

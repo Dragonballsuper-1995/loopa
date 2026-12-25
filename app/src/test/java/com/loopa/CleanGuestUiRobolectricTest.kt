@@ -431,10 +431,11 @@ class CleanGuestUiRobolectricTest {
             .performScrollToNode(hasTestTag("settings_import_file"))
         composeTestRule.onNodeWithText("DATA PORTABILITY (IMPORT & EXPORT)").assertIsDisplayed()
 
-        // Removed blocks must not exist
+        // Removed blocks must remain absent (including reduced motion toggle)
+        assertEquals(0, composeTestRule.onAllNodes(hasTestTag("settings_reduced_motion_switch")).fetchSemanticsNodes().size)
+        composeTestRule.onAllNodesWithText("Reduce Expressive Motion").assertCountEquals(0)
         assertEquals(0, composeTestRule.onAllNodes(hasTestTag("settings_offline_toggle")).fetchSemanticsNodes().size)
         assertEquals(0, composeTestRule.onAllNodes(hasTestTag("settings_flush_sync_button")).fetchSemanticsNodes().size)
-        assertEquals(0, composeTestRule.onAllNodes(hasTestTag("settings_reduced_motion_switch")).fetchSemanticsNodes().size)
         assertEquals(0, composeTestRule.onAllNodes(hasTestTag("settings_rtl_switch")).fetchSemanticsNodes().size)
     }
 }

@@ -1,8 +1,6 @@
 package com.loopa.ui.components
 
 import android.graphics.PathMeasure
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -47,10 +45,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.loopa.ui.theme.LocalReducedMotion
 import com.loopa.ui.theme.LoopaThemeTokens
 import com.loopa.ui.theme.SyneDisplayFamily
-import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.max
@@ -107,27 +103,19 @@ fun LoopaSplashOverlay(
     onFinished: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val reducedMotion = LocalReducedMotion.current
     val isDark = LoopaThemeTokens.isDark
-    var elapsedMs by remember { mutableFloatStateOf(if (reducedMotion) 2850f else 0f) }
-    val reducedExitAlpha = remember { Animatable(1f) }
+    var elapsedMs by remember { mutableFloatStateOf(0f) }
 
-    LaunchedEffect(reducedMotion) {
-        if (reducedMotion) {
-            delay(450L)
-            reducedExitAlpha.animateTo(0f, animationSpec = tween(durationMillis = 220))
-            onFinished()
-        } else {
-            val startFrame = withFrameMillis { it }
-            while (true) {
-                val now = withFrameMillis { it }
-                val dt = (now - startFrame).toFloat()
-                if (dt >= TOTAL_SPLASH_MS) {
-                    onFinished()
-                    break
-                }
-                elapsedMs = dt
+    LaunchedEffect(Unit) {
+        val startFrame = withFrameMillis { it }
+        while (true) {
+            val now = withFrameMillis { it }
+            val dt = (now - startFrame).toFloat()
+            if (dt >= TOTAL_SPLASH_MS) {
+                onFinished()
+                break
             }
+            elapsedMs = dt
         }
     }
 
@@ -196,35 +184,33 @@ fun LoopaSplashOverlay(
     }
 
     // Badge Ribbon Draw (0..1180ms)
-    val pBadge = if (reducedMotion) 1f else easeOutBack(seg(elapsedMs, 0f, 420f), 1.45f)
-    val badgeRot = if (reducedMotion) 0f else -5.5f * (1f - easeOutQuart(seg(elapsedMs, 0f, 400f)))
-    val badgeAlpha = if (reducedMotion) 1f else clamp01(seg(elapsedMs, 0f, 170f))
-    val badgeScale = if (reducedMotion) 1f else 0.70f + 0.30f * pBadge
+    val pBadge = easeOutBack(seg(elapsedMs, 0f, 420f), 1.45f)
+    val badgeRot = -5.5f * (1f - easeOutQuart(seg(elapsedMs, 0f, 400f)))
+    val badgeAlpha = clamp01(seg(elapsedMs, 0f, 170f))
+    val badgeScale = 0.70f + 0.30f * pBadge
 
-    val pOuter = if (reducedMotion) 1f else easeInOutCubic(seg(elapsedMs, 110f, 740f))
-    val pInner = if (reducedMotion) 1f else easeInOutCubic(seg(elapsedMs, 330f, 820f))
+    val pOuter = easeInOutCubic(seg(elapsedMs, 110f, 740f))
+    val pInner = easeInOutCubic(seg(elapsedMs, 330f, 820f))
 
-    val pPlay = if (reducedMotion) 1f else easeOutBack(seg(elapsedMs, 650f, 970f), 2.2f)
-    val playAlpha = if (reducedMotion) 1f else clamp01(seg(elapsedMs, 650f, 760f))
-    val playScale = if (reducedMotion) 1f else 0.16f + 0.84f * pPlay
+    val pPlay = easeOutBack(seg(elapsedMs, 650f, 970f), 2.2f)
+    val playAlpha = clamp01(seg(elapsedMs, 650f, 760f))
+    val playScale = 0.16f + 0.84f * pPlay
 
-    val sheenProgress = if (!reducedMotion && elapsedMs in 740f..1180f) {
+    val sheenProgress = if (elapsedMs in 740f..1180f) {
         easeInOutCubic(seg(elapsedMs, 740f, 1180f))
     } else {
         -1f
     }
 
-    val pRecoil = if (reducedMotion) 0f else sin(seg(elapsedMs, 670f, 910f) * PI).toFloat() * 0.03f
+    val pRecoil = sin(seg(elapsedMs, 670f, 910f) * PI).toFloat() * 0.03f
     val badgeWrapScale = 1f + pRecoil
 
     // Lockup centering glide (780..1340ms)
-    val pGlide = if (reducedMotion) 1f else easeOutQuint(seg(elapsedMs, 780f, 1340f))
+    val pGlide = easeOutQuint(seg(elapsedMs, 780f, 1340f))
     val glideShiftPx = -(badgeGapPx + metrics.totalWidthPx) / 2f
 
     // Runaway Loop letter poses
-    val poses = if (reducedMotion) {
-        List(5) { LetterPose(1f, 0f, 0f, 0f, 1f, 1f) }
-    } else {
+    val poses = run {
         val c = metrics.centers
         val startRollXPx = -(c[2] - sdpPx(4f))
         val footEndXPx = c[0] - c[2] + sdpPx(8f)
@@ -370,13 +356,13 @@ fun LoopaSplashOverlay(
     }
 
     // Exit handoff (2900..3320ms)
-    val exitProgress = if (!reducedMotion && elapsedMs > EXIT_START_MS) {
+    val exitProgress = if (elapsedMs > EXIT_START_MS) {
         easeOutCubic(seg(elapsedMs, EXIT_START_MS, TOTAL_SPLASH_MS))
     } else {
         0f
     }
 
-    val overlayAlpha = if (reducedMotion) reducedExitAlpha.value else (1f - exitProgress)
+    val overlayAlpha = 1f - exitProgress
     val overlayScale = 1f + 0.065f * exitProgress
 
     Box(
@@ -444,36 +430,34 @@ fun LoopaSplashOverlay(
                     }
                 }
 
-                if (!reducedMotion) {
-                    val sparkProgress = seg(elapsedMs, 2480f, 2820f)
-                    if (sparkProgress > 0f && sparkProgress < 1f) {
-                        val s = sin(sparkProgress * PI).toFloat()
-                        val sparkX = (metrics.centers[1] + metrics.centers[2]) * 0.5f
-                        val sparkBaseY = metrics.baselinePx - capHeightPx - sdpPx(9f) - sdpPx(6f) * easeOutCubic(sparkProgress)
-                        val sparkRadius = sdpPx(6f) * (0.4f + 0.85f * s)
-                        val sparkRot = 70f * sparkProgress
-                        val sparkColor = Color(0xFFFF7878).copy(alpha = s * 0.95f)
+                val sparkProgress = seg(elapsedMs, 2480f, 2820f)
+                if (sparkProgress > 0f && sparkProgress < 1f) {
+                    val s = sin(sparkProgress * PI).toFloat()
+                    val sparkX = (metrics.centers[1] + metrics.centers[2]) * 0.5f
+                    val sparkBaseY = metrics.baselinePx - capHeightPx - sdpPx(9f) - sdpPx(6f) * easeOutCubic(sparkProgress)
+                    val sparkRadius = sdpPx(6f) * (0.4f + 0.85f * s)
+                    val sparkRot = 70f * sparkProgress
+                    val sparkColor = Color(0xFFFF7878).copy(alpha = s * 0.95f)
 
-                        Canvas(modifier = Modifier.fillMaxSize()) {
-                            val r = sparkRadius
-                            val inner = r * 0.24f
-                            val starPath = Path().apply {
-                                moveTo(0f, -r)
-                                lineTo(inner, -inner)
-                                lineTo(r, 0f)
-                                lineTo(inner, inner)
-                                lineTo(0f, r)
-                                lineTo(-inner, inner)
-                                lineTo(-r, 0f)
-                                lineTo(-inner, -inner)
-                                close()
-                            }
-                            withTransform({
-                                translate(left = sparkX, top = sparkBaseY)
-                                rotate(degrees = sparkRot, pivot = Offset.Zero)
-                            }) {
-                                drawPath(path = starPath, color = sparkColor, style = Fill)
-                            }
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val r = sparkRadius
+                        val inner = r * 0.24f
+                        val starPath = Path().apply {
+                            moveTo(0f, -r)
+                            lineTo(inner, -inner)
+                            lineTo(r, 0f)
+                            lineTo(inner, inner)
+                            lineTo(0f, r)
+                            lineTo(-inner, inner)
+                            lineTo(-r, 0f)
+                            lineTo(-inner, -inner)
+                            close()
+                        }
+                        withTransform({
+                            translate(left = sparkX, top = sparkBaseY)
+                            rotate(degrees = sparkRot, pivot = Offset.Zero)
+                        }) {
+                            drawPath(path = starPath, color = sparkColor, style = Fill)
                         }
                     }
                 }

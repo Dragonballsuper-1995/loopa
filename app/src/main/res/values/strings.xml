@@ -10,6 +10,29 @@
     <string name="nav_settings">Settings</string>
     <string name="cd_nav_back">Navigate back</string>
     <string name="cd_open_detail">Open details for %1$s</string>
+    <string name="cd_switch_to_dark">Switch to dark mode</string>
+    <string name="cd_switch_to_light">Switch to light mode</string>
+    <string name="cd_quick_actions">Quick actions</string>
+    <string name="cd_dismiss_menu">Dismiss menu</string>
+    <string name="cd_state_selected">Selected</string>
+    <string name="cd_state_not_selected">Not selected</string>
+    <string name="cd_rating_state">%1$d out of 10</string>
+    <string name="cd_rating_unrated">Unrated</string>
+    <string name="discover_empty_add_first">Add your first title</string>
+    <string name="discover_create_collection_heading">CREATE CUSTOM VISUAL COLLECTION</string>
+    <string name="discover_accent_style">Accent style %1$d</string>
+    <string name="bento_mark_watched">Mark Watched</string>
+    <string name="bento_mark_unwatched">Mark Unwatched</string>
+    <string name="bento_plus_one_ep">+1 Ep (%1$d/%2$d)</string>
+    <string name="bento_rate_step">Rate (%1$d→%2$d)</string>
+    <string name="bento_set_rate">Set Rate ★1</string>
+    <string name="bento_collection">Collection</string>
+    <string name="bento_add_to_list">Add to List</string>
+    <string name="bento_to_watching">To Watching</string>
+    <string name="bento_complete">Complete</string>
+    <string name="bento_view_details">View Details</string>
+    <string name="bento_remove">Remove</string>
+    <string name="bento_add_library">Add Library</string>
 
     <!-- Media Types -->
     <string name="media_type_all">All</string>
@@ -256,8 +279,6 @@
 
     <!-- Accessibility & Localization -->
     <string name="settings_section_a11y">Accessibility &amp; Global Readiness</string>
-    <string name="settings_reduced_motion_title">Reduce Expressive Motion</string>
-    <string name="settings_reduced_motion_subtitle">Replace bouncy springs &amp; wavy motion with gentle fades</string>
     <string name="settings_rtl_title">RTL Layout Direction</string>
     <string name="settings_rtl_subtitle">Mirror UI layout for right-to-left reading</string>
     <string name="settings_locale_title">Localization Scaffolding</string>

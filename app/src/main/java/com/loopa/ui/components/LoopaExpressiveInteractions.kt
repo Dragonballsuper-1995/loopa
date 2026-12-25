@@ -1,5 +1,6 @@
 package com.loopa.ui.components
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutLinearInEasing
@@ -56,17 +57,24 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.zIndex
+import com.loopa.app.R
 import com.loopa.model.MediaItem
 import com.loopa.model.MediaType
 import com.loopa.model.WatchStatus
 import com.loopa.ui.theme.JetBrainsMonoFamily
-import com.loopa.ui.theme.LocalReducedMotion
+import com.loopa.ui.theme.LoopaMotion
 import com.loopa.ui.theme.LoopaThemeTokens
 import com.loopa.ui.theme.SyneDisplayFamily
 import kotlinx.coroutines.CoroutineScope
@@ -90,19 +98,14 @@ class ThemeCascadeController(
 
     fun trigger(
         origin: Offset = toggleOrigin,
-        reducedMotion: Boolean = false,
         onApplyTheme: () -> Unit,
     ) {
-        if (reducedMotion) {
-            onApplyTheme()
-            return
-        }
         if (origin != Offset.Zero) {
             toggleOrigin = origin
         }
         cascadeTick += 1
         scope.launch {
-            delay(150L)
+            delay(160L)
             onApplyTheme()
         }
     }
@@ -116,8 +119,6 @@ fun rememberThemeCascadeController(): ThemeCascadeController {
     return remember(scope) { ThemeCascadeController(scope) }
 }
 
-private val WebsiteSpringEasing = CubicBezierEasing(0.34f, 1.56f, 0.64f, 1f)
-
 /**
  * Matches the website's `bounceFloatingIslands()` squish -> spring overshoot -> settle motion
  * on floating islands and the bottom navigation pill during primary tab switches.
@@ -126,51 +127,33 @@ private val WebsiteSpringEasing = CubicBezierEasing(0.34f, 1.56f, 0.64f, 1f)
 fun Modifier.tabIslandBounce(
     bounceTick: Int,
     delayMs: Long = 0L,
-    compressOffsetDp: Float = 3f,
+    compressOffsetDp: Float = 3.5f,
 ): Modifier {
-    val reducedMotion = LocalReducedMotion.current
     var lastHandledTick by remember { mutableIntStateOf(bounceTick) }
     val scale = remember { Animatable(1f) }
     val offsetY = remember { Animatable(0f) }
 
-    LaunchedEffect(bounceTick, reducedMotion) {
-        if (reducedMotion || bounceTick == lastHandledTick) {
-            lastHandledTick = bounceTick
-            if (reducedMotion) {
-                scale.snapTo(1f)
-                offsetY.snapTo(0f)
-            }
-            return@LaunchedEffect
-        }
+    LaunchedEffect(bounceTick) {
+        if (bounceTick == lastHandledTick) return@LaunchedEffect
         lastHandledTick = bounceTick
         if (delayMs > 0L) delay(delayMs)
 
         // Phase 1: Crisp squish & dip
         val compressScale = launch {
-            scale.animateTo(0.94f, tween(durationMillis = 80, easing = FastOutLinearInEasing))
+            scale.animateTo(0.93f, tween(durationMillis = 72, easing = FastOutLinearInEasing))
         }
         val compressY = launch {
-            offsetY.animateTo(compressOffsetDp, tween(durationMillis = 80, easing = FastOutLinearInEasing))
+            offsetY.animateTo(compressOffsetDp, tween(durationMillis = 72, easing = FastOutLinearInEasing))
         }
         compressScale.join()
         compressY.join()
 
-        // Phase 2: Overshoot pop past resting scale/height (matches cubic-bezier(0.34, 1.56, 0.64, 1) @ 0.55)
-        val popScale = launch {
-            scale.animateTo(1.035f, tween(durationMillis = 150, easing = WebsiteSpringEasing))
-        }
-        val popY = launch {
-            offsetY.animateTo(-2f, tween(durationMillis = 150, easing = WebsiteSpringEasing))
-        }
-        popScale.join()
-        popY.join()
-
-        // Phase 3: Elastic spring settle back to rest
+        // Phase 2: Continuous elastic spring overshoot & settle (matches website 420ms --spring-bouncy)
         launch {
-            scale.animateTo(1f, spring(dampingRatio = 0.52f, stiffness = 500f))
+            scale.animateTo(1f, spring(dampingRatio = 0.44f, stiffness = 420f))
         }
         launch {
-            offsetY.animateTo(0f, spring(dampingRatio = 0.52f, stiffness = 500f))
+            offsetY.animateTo(0f, spring(dampingRatio = 0.44f, stiffness = 420f))
         }
     }
 
@@ -187,7 +170,6 @@ fun Modifier.tabIslandBounce(
 @Composable
 fun Modifier.themeCascadeWave(): Modifier {
     val controller = LocalThemeCascadeController.current ?: return this
-    val reducedMotion = LocalReducedMotion.current
     var center = remember { Offset.Zero }
     var lastHandledTick by remember { mutableIntStateOf(controller.cascadeTick) }
     val scale = remember { Animatable(1f) }
@@ -195,25 +177,22 @@ fun Modifier.themeCascadeWave(): Modifier {
     val alphaAnim = remember { Animatable(1f) }
 
     LaunchedEffect(controller.cascadeTick) {
-        if (reducedMotion || controller.cascadeTick == lastHandledTick) {
-            lastHandledTick = controller.cascadeTick
-            return@LaunchedEffect
-        }
+        if (controller.cascadeTick == lastHandledTick) return@LaunchedEffect
         lastHandledTick = controller.cascadeTick
         val dist = hypot(center.x - controller.toggleOrigin.x, center.y - controller.toggleOrigin.y)
-        delay((dist * 0.22f).toLong().coerceAtMost(260L))
+        delay((dist * 0.28f).toLong().coerceAtMost(260L))
         launch {
-            scale.animateTo(0.93f, tween(120, easing = FastOutLinearInEasing))
-            scale.animateTo(1.018f, tween(140, easing = WebsiteSpringEasing))
-            scale.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = 480f))
+            scale.animateTo(0.93f, tween(115, easing = FastOutLinearInEasing))
+            scale.animateTo(1.022f, tween(135, easing = LoopaMotion.WebsiteSpringEasing))
+            scale.animateTo(1f, spring(dampingRatio = 0.50f, stiffness = 440f))
         }
         launch {
-            offsetY.animateTo(6f, tween(120, easing = FastOutLinearInEasing))
-            offsetY.animateTo(-2f, tween(140, easing = WebsiteSpringEasing))
-            offsetY.animateTo(0f, spring(dampingRatio = 0.55f, stiffness = 480f))
+            offsetY.animateTo(6f, tween(115, easing = FastOutLinearInEasing))
+            offsetY.animateTo(-2.5f, tween(135, easing = LoopaMotion.WebsiteSpringEasing))
+            offsetY.animateTo(0f, spring(dampingRatio = 0.50f, stiffness = 440f))
         }
         launch {
-            alphaAnim.animateTo(0.72f, tween(120))
+            alphaAnim.animateTo(0.72f, tween(115))
             alphaAnim.animateTo(1f, tween(200))
         }
     }
@@ -281,18 +260,27 @@ fun BentoMediaMenuOverlay(
 
     LaunchedEffect(item.id) {
         openAnim.snapTo(0f)
-        openAnim.animateTo(1f, spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow))
+        openAnim.animateTo(1f, spring(dampingRatio = 0.56f, stiffness = 440f))
     }
 
     val isWatched = item.watchStatus == WatchStatus.COMPLETED
     val canIncrementEp = inLibrary && item.mediaType != MediaType.MOVIE && item.totalEpisodes > 0 && !isWatched && item.watchedEpisodes < item.totalEpisodes
     val nextRate = item.userRating?.let { if (it >= 10) 1 else it + 1 } ?: 1
-    val ratingLabel = item.userRating?.let { "Rate ($it→$nextRate)" } ?: "Set Rate ★1"
+    val ratingLabel = item.userRating?.let {
+        stringResource(R.string.bento_rate_step, it, nextRate)
+    } ?: stringResource(R.string.bento_set_rate)
     val scoreText = item.userRating?.let { "★ $it/10" } ?: "★ ${String.format(Locale.US, "%.1f", item.communityScore)}"
+    val dismissLabel = stringResource(R.string.cd_dismiss_menu)
 
     val actions = listOf(
         BentoActionItem(
-            label = if (canIncrementEp) "+1 Ep (${item.watchedEpisodes}/${item.totalEpisodes})" else if (isWatched) "Mark Unwatched" else "Mark Watched",
+            label = if (canIncrementEp) {
+                stringResource(R.string.bento_plus_one_ep, item.watchedEpisodes, item.totalEpisodes)
+            } else if (isWatched) {
+                stringResource(R.string.bento_mark_unwatched)
+            } else {
+                stringResource(R.string.bento_mark_watched)
+            },
             icon = if (canIncrementEp) Icons.Rounded.AddCircle else Icons.Rounded.TaskAlt,
             isHero = true,
             onClick = {
@@ -305,22 +293,34 @@ fun BentoMediaMenuOverlay(
             onClick = { onQuickRate(item, nextRate) },
         ),
         BentoActionItem(
-            label = if (hasCustomCollections) "Collection" else "Add to List",
+            label = if (hasCustomCollections) {
+                stringResource(R.string.bento_collection)
+            } else {
+                stringResource(R.string.bento_add_to_list)
+            },
             icon = Icons.Rounded.FolderOpen,
             onClick = { onCycleOrAddCollection(item) },
         ),
         BentoActionItem(
-            label = if (isWatched) "To Watching" else "Complete",
+            label = if (isWatched) {
+                stringResource(R.string.bento_to_watching)
+            } else {
+                stringResource(R.string.bento_complete)
+            },
             icon = if (isWatched) Icons.Rounded.Replay else Icons.Rounded.CheckCircle,
             onClick = { onToggleWatched(item) },
         ),
         BentoActionItem(
-            label = "View Details",
+            label = stringResource(R.string.bento_view_details),
             icon = Icons.Rounded.Info,
             onClick = { onOpenDetail(item.id) },
         ),
         BentoActionItem(
-            label = if (inLibrary) "Remove" else "Add Library",
+            label = if (inLibrary) {
+                stringResource(R.string.bento_remove)
+            } else {
+                stringResource(R.string.bento_add_library)
+            },
             icon = if (inLibrary) Icons.Rounded.Delete else Icons.Rounded.Add,
             isDanger = inLibrary,
             onClick = {
@@ -351,36 +351,47 @@ fun BentoMediaMenuOverlay(
     }
     val slidePx = with(density) { 16.dp.toPx() } * (1f - openAnim.value) * (if (placeRight) -1f else 1f)
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .zIndex(60f)
-            .background(Color.Transparent)
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onDismiss,
-            ),
+    BackHandler(enabled = true, onBack = onDismiss)
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+        ),
     ) {
-        Surface(
-            shape = RoundedCornerShape(26.dp),
-            color = scheme.surfaceContainerLow,
-            border = BorderStroke(2.dp, scheme.outlineVariant),
-            shadowElevation = 14.dp,
+        Box(
             modifier = Modifier
-                .offset { IntOffset((xPx + slidePx).roundToInt(), yPx.roundToInt()) }
-                .width(menuWidthDp)
-                .graphicsLayer {
-                    alpha = openAnim.value
-                    scaleX = 0.94f + 0.06f * openAnim.value
-                    scaleY = 0.94f + 0.06f * openAnim.value
-                }
+                .fillMaxSize()
+                .zIndex(60f)
+                .background(Color.Black.copy(alpha = 0.28f * openAnim.value))
+                .semantics { contentDescription = dismissLabel }
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
-                    onClick = {},
+                    onClick = onDismiss,
                 ),
         ) {
+            Surface(
+                shape = RoundedCornerShape(26.dp),
+                color = scheme.surfaceContainerLow,
+                border = BorderStroke(2.dp, scheme.outlineVariant),
+                shadowElevation = 14.dp,
+                modifier = Modifier
+                    .offset { IntOffset((xPx + slidePx).roundToInt(), yPx.roundToInt()) }
+                    .width(menuWidthDp)
+                    .semantics { isTraversalGroup = true }
+                    .graphicsLayer {
+                        alpha = openAnim.value
+                        scaleX = 0.94f + 0.06f * openAnim.value
+                        scaleY = 0.94f + 0.06f * openAnim.value
+                    }
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {},
+                    ),
+            ) {
             Column(
                 modifier = Modifier.padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -451,5 +462,6 @@ fun BentoMediaMenuOverlay(
                 }
             }
         }
+    }
     }
 }

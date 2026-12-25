@@ -1,8 +1,11 @@
 package com.loopa.ui.components
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -42,16 +45,20 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.loopa.app.R
 import com.loopa.ui.theme.JetBrainsMonoFamily
-import com.loopa.ui.theme.LocalReducedMotion
 import com.loopa.ui.theme.LoopaExpressiveText
 import com.loopa.ui.theme.LoopaMotion
 import com.loopa.ui.theme.LoopaThemeTokens
+import com.loopa.ui.theme.expressivePressBounce
 import com.loopa.ui.theme.microDotBackground
 
 data class FabMenuAction(
@@ -73,13 +80,15 @@ fun ExpandableCoralPillFabOverlay(
     modifier: Modifier = Modifier,
     controlsBottomPadding: Dp = 0.dp,
 ) {
-    val reducedMotion = LocalReducedMotion.current
     val expressive = LoopaThemeTokens.expressive
     val rotation by animateFloatAsState(
         targetValue = if (expanded) 45f else 0f,
-        animationSpec = LoopaMotion.spatialBouncy(reducedMotion),
+        animationSpec = LoopaMotion.spatialBouncy(),
         label = "coral_fab_rot",
     )
+    val fabInteractionSource = remember { MutableInteractionSource() }
+
+    BackHandler(enabled = expanded) { onExpandedChange(false) }
 
     Box(modifier = modifier.fillMaxSize()) {
         AnimatedVisibility(
@@ -114,27 +123,34 @@ fun ExpandableCoralPillFabOverlay(
         ) {
             AnimatedVisibility(
                 visible = expanded,
-                enter = fadeIn() + slideInVertically(
-                    animationSpec = LoopaMotion.spatialBouncy(reducedMotion),
+                enter = fadeIn(tween(150)) + slideInVertically(
+                    animationSpec = LoopaMotion.spatialBouncy(),
                     initialOffsetY = { it / 2 },
-                ) + scaleIn(initialScale = 0.85f),
-                exit = fadeOut() + slideOutVertically { it / 3 } + scaleOut(targetScale = 0.85f),
+                ) + scaleIn(
+                    initialScale = 0.85f,
+                    animationSpec = LoopaMotion.spatialBouncy(),
+                ),
+                exit = fadeOut(tween(130)) + slideOutVertically(tween(150)) { it / 3 } + scaleOut(targetScale = 0.85f),
             ) {
                 Column(
+                    modifier = Modifier.semantics { isTraversalGroup = true },
                     horizontalAlignment = Alignment.End,
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     actions.forEach { action ->
+                        val actionInteraction = remember { MutableInteractionSource() }
                         Surface(
                             onClick = {
                                 onExpandedChange(false)
                                 action.onClick()
                             },
+                            interactionSource = actionInteraction,
                             shape = CircleShape,
                             color = expressive.coralFabBg,
                             contentColor = expressive.onCoralFab,
                             shadowElevation = 6.dp,
                             modifier = Modifier
+                                .expressivePressBounce(actionInteraction, pressedScale = 0.94f)
                                 .defaultMinSize(minHeight = 52.dp)
                                 .testTag(action.testTag),
                         ) {
@@ -161,11 +177,13 @@ fun ExpandableCoralPillFabOverlay(
 
             Surface(
                 onClick = { onExpandedChange(!expanded) },
+                interactionSource = fabInteractionSource,
                 shape = RoundedCornerShape(22.dp),
                 color = expressive.coralFabBg,
                 contentColor = expressive.onCoralFab,
                 shadowElevation = 8.dp,
                 modifier = Modifier
+                    .expressivePressBounce(fabInteractionSource, pressedScale = 0.92f)
                     .size(60.dp)
                     .testTag("expressive_fab_toggle"),
             ) {
@@ -201,34 +219,48 @@ fun WeightMorphingStatTile(
     testTagName: String = "stat_tile",
 ) {
     val expressive = LoopaThemeTokens.expressive
-    val reducedMotion = LocalReducedMotion.current
+    val interactionSource = remember { MutableInteractionSource() }
 
     val bgColor by animateColorAsState(
         targetValue = if (active) expressive.statActiveBg else MaterialTheme.colorScheme.surfaceContainerLow,
-        animationSpec = LoopaMotion.effectsSnappy(reducedMotion),
+        animationSpec = LoopaMotion.effectsSnappy(),
         label = "stat_tile_bg",
     )
     val contentColor by animateColorAsState(
         targetValue = if (active) expressive.onStatActive else MaterialTheme.colorScheme.onSurface,
-        animationSpec = LoopaMotion.effectsSnappy(reducedMotion),
+        animationSpec = LoopaMotion.effectsSnappy(),
         label = "stat_tile_fg",
     )
-    val scale by animateFloatAsState(
-        targetValue = if (active && !reducedMotion) 1.02f else 1f,
-        animationSpec = LoopaMotion.spatialBouncy(reducedMotion),
+    val activeScale by animateFloatAsState(
+        targetValue = if (active) 1.035f else 1f,
+        animationSpec = LoopaMotion.spatialBouncy(),
         label = "stat_tile_scale",
     )
+    val liftY by animateFloatAsState(
+        targetValue = if (active) -2.5f else 0f,
+        animationSpec = spring(dampingRatio = 0.52f, stiffness = 420f),
+        label = "stat_tile_lift",
+    )
+
+    val selectedLabel = stringResource(if (active) R.string.cd_state_selected else R.string.cd_state_not_selected)
 
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(24.dp),
+        interactionSource = interactionSource,
+        shape = RoundedCornerShape(if (active) 30.dp else 26.dp),
         color = bgColor,
         contentColor = contentColor,
         modifier = modifier
             .defaultMinSize(minHeight = 112.dp)
             .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
+                scaleX = activeScale
+                scaleY = activeScale
+                translationY = liftY.dp.toPx()
+            }
+            .expressivePressBounce(interactionSource, pressedScale = 0.94f)
+            .semantics(mergeDescendants = true) {
+                selected = active
+                stateDescription = selectedLabel
             }
             .testTag(testTagName),
     ) {

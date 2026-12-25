@@ -1,13 +1,13 @@
-import { loadLocale, t, toggleDirection, setDirection, getDirection } from './i18n.js?v=26';
-import { exportToJson, exportToCsv, parseImportPayload, downloadFile } from './portability.js?v=26';
-import { LoopaBackendAdapter, DefaultLoopaBackendAdapter, DEFAULT_CUSTOM_COLLECTIONS } from './backend-adapter.js?v=26';
+import { loadLocale, t, toggleDirection, setDirection, getDirection } from './i18n.js?v=27';
+import { exportToJson, exportToCsv, parseImportPayload, downloadFile } from './portability.js?v=27';
+import { LoopaBackendAdapter, DefaultLoopaBackendAdapter, DEFAULT_CUSTOM_COLLECTIONS } from './backend-adapter.js?v=27';
 import {
   COLLECTION_ICON_IDS,
   DEFAULT_COLLECTION_ICON,
   normalizeCollectionIcon,
   getCollectionIconLabel,
   renderCollectionIconSvg,
-} from './collection-icons.js?v=26';
+} from './collection-icons.js?v=27';
 
 const root = typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : {});
 const storage = (() => {
@@ -20,7 +20,7 @@ const WORLDS = [
   { id: 'electric_lavender', name: 'Electric Lavender', stage: '#CA94FF', pill: '#3A006E', accent: '#EAFF96' },
   { id: 'cobalt_coral', name: 'Cobalt Coral', stage: '#0E42E0', pill: '#FF6B63', accent: '#00B2FF' },
   { id: 'acid_studio', name: 'Acid Studio', stage: '#EAFF96', pill: '#121700', accent: '#9FA8FF' },
-  { id: 'solar_cinema', name: 'Solar Cinema', stage: '#FFA970', pill: '#4D1700', accent: '#E05224' },
+  { id: 'solar_cinema', name: 'Solar Cinema', stage: '#FFA970', pill: '#4D1700', accent: '#BE4018' },
   { id: 'cyan_surge', name: 'Cyan Surge', stage: '#33C4FF', pill: '#032A42', accent: '#989BFF' },
 ];
 
@@ -188,7 +188,6 @@ export const state = {
   // Theme & Accessibility
   palette: storage.getItem('loopa_palette_v2') || 'electric_lavender',
   theme: storage.getItem('loopa_theme_v2') || 'light',
-  reducedMotion: storage.getItem('loopa_reduced_motion') === 'true',
   toast: '',
 };
 
@@ -235,12 +234,10 @@ function applyTheme(syncRemote = false) {
   const effectiveTheme = resolveEffectiveTheme(state.theme);
   document.documentElement.dataset.palette = pal;
   document.documentElement.dataset.theme = effectiveTheme;
-  document.documentElement.dataset.reducedMotion = String(state.reducedMotion);
   const csMeta = document.querySelector('meta[name="color-scheme"]');
   if (csMeta) csMeta.content = state.theme === 'system' ? 'light dark' : effectiveTheme;
   storage.setItem('loopa_palette_v2', pal);
   storage.setItem('loopa_theme_v2', state.theme);
-  storage.setItem('loopa_reduced_motion', String(state.reducedMotion));
   storage.setItem('loopa_duotone_v1', String(state.duotone));
   if (syncRemote) {
     adapter?.syncUserPreferences?.(pal, state.theme, state.customCollections);
@@ -248,13 +245,9 @@ function applyTheme(syncRemote = false) {
 }
 
 let _cascadeRunning = false;
-function isReducedMotionEnabled() {
-  return state.reducedMotion ||
-    (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
-}
 
 function bounceFloatingIslands() {
-  if (isReducedMotionEnabled() || typeof document === 'undefined') return;
+  if (typeof document === 'undefined') return;
   let visibleIdx = 0;
   document.querySelectorAll('.island-group, .mobile-island').forEach((el) => {
     const r = el.getBoundingClientRect();
@@ -290,7 +283,7 @@ function bounceFloatingIslands() {
 
 function syncNavPillIndicators({ animate = false } = {}) {
   if (typeof document === 'undefined') return;
-  const noAnim = !animate || isReducedMotionEnabled();
+  const noAnim = !animate;
   document.querySelectorAll('.nav-center-links, .mobile-bottom-pill').forEach((container) => {
     const indicator = container.querySelector('.nav-pill-indicator');
     const activeBtn = container.querySelector('.nav-link-item.active');
@@ -317,9 +310,7 @@ function syncNavPillIndicators({ animate = false } = {}) {
 }
 
 function runCascadeThemeSwitch(triggerEl, updateFn) {
-  const reduced = state.reducedMotion ||
-    (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
-  if (reduced || typeof document === 'undefined' || !triggerEl) {
+  if (typeof document === 'undefined' || !triggerEl) {
     updateFn();
     render();
     return;
@@ -375,13 +366,229 @@ function runCascadeThemeSwitch(triggerEl, updateFn) {
   }, maxDelay + 430);
 }
 
-function closeBentoContextMenu() {
-  document.getElementById('loopaBentoOverlay')?.remove();
+let _bentoReturnFocusEl = null;
+let _modalFocusStack = [];
+let _pendingModalReturn = null;
+
+function cssEscapeVal(val) {
+  if (typeof CSS !== 'undefined' && typeof CSS.escape === 'function') return CSS.escape(String(val));
+  return String(val).replace(/["\\]/g, '\\$&');
 }
 
-function openBentoContextMenu(cardEl, rawItem) {
-  closeBentoContextMenu();
+function captureFocusDescriptor(el) {
+  if (!el || typeof document === 'undefined' || el === document.body || el === document.documentElement) return null;
+  const info = {
+    id: el.id || null,
+    selStart: null,
+    selEnd: null,
+    action: el.dataset?.action || null,
+    val: el.dataset?.val ?? null,
+    itemId: el.dataset?.id ?? el.dataset?.itemId ?? null,
+    colId: el.dataset?.colId ?? null,
+    idx: el.dataset?.idx ?? null,
+    season: el.dataset?.season ?? null,
+    ep: el.dataset?.ep ?? null,
+    dropdown: el.dataset?.dropdown ?? null,
+    nav: el.dataset?.nav || null,
+    openItem: el.closest?.('[data-open-item]')?.dataset?.openItem || null,
+    isCardOpen: el.classList?.contains('card-open-btn') || false,
+    isRowOpen: el.classList?.contains('row-open-btn') || false,
+    isCardMore: el.classList?.contains('card-more-btn') || false,
+    selector: null,
+  };
+  try {
+    if (typeof el.selectionStart === 'number') {
+      info.selStart = el.selectionStart;
+      info.selEnd = el.selectionEnd;
+    }
+  } catch {}
+  if (info.id) {
+    info.selector = `#${cssEscapeVal(info.id)}`;
+  } else if (info.nav) {
+    info.selector = `[data-nav="${cssEscapeVal(info.nav)}"]`;
+  } else if (info.isCardMore && info.openItem) {
+    info.selector = `[data-open-item="${cssEscapeVal(info.openItem)}"] .card-more-btn`;
+  } else if ((info.isCardOpen || info.isRowOpen) && info.openItem) {
+    info.selector = `[data-open-item="${cssEscapeVal(info.openItem)}"] ${info.isCardOpen ? '.card-open-btn' : '.row-open-btn'}`;
+  } else if (info.action) {
+    const tagPrefix = el.tagName ? el.tagName.toLowerCase() : '';
+    let s = `${tagPrefix}[data-action="${cssEscapeVal(info.action)}"]`;
+    if (info.val !== null) s += `[data-val="${cssEscapeVal(info.val)}"]`;
+    if (info.itemId !== null && info.action !== 'quick-add-lib') s += `[data-id="${cssEscapeVal(info.itemId)}"]`;
+    if (info.action === 'quick-add-lib' && info.itemId !== null) s += `[data-item-id="${cssEscapeVal(info.itemId)}"]`;
+    if (info.colId !== null) s += `[data-col-id="${cssEscapeVal(info.colId)}"]`;
+    if (info.idx !== null) s += `[data-idx="${cssEscapeVal(info.idx)}"]`;
+    if (info.season !== null) s += `[data-season="${cssEscapeVal(info.season)}"]`;
+    if (info.ep !== null) s += `[data-ep="${cssEscapeVal(info.ep)}"]`;
+    if (info.dropdown !== null) s += `[data-dropdown="${cssEscapeVal(info.dropdown)}"]`;
+    info.selector = s;
+  }
+  return info.selector ? info : null;
+}
+
+function restoreFocusDescriptor(desc) {
+  if (!desc?.selector || typeof document === 'undefined') return false;
+  const target = document.querySelector(desc.selector);
+  if (!target || target.offsetParent === null && target.getClientRects?.().length === 0) return false;
+  try {
+    target.focus({ preventScroll: true });
+    if (desc.selStart !== null && typeof target.setSelectionRange === 'function') {
+      target.setSelectionRange(desc.selStart, desc.selEnd ?? desc.selStart);
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function getFocusableElements(container) {
+  if (!container) return [];
+  return Array.from(
+    container.querySelectorAll(
+      'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    )
+  ).filter((el) => {
+    if (el.closest('[inert]') || el.closest('[aria-hidden="true"]')) return false;
+    const style = typeof window !== 'undefined' ? window.getComputedStyle(el) : null;
+    if (style && (style.display === 'none' || style.visibility === 'hidden')) return false;
+    return el.getClientRects().length > 0;
+  });
+}
+
+function getTopmostDialogInfo() {
+  if (typeof document === 'undefined') return null;
+  const bento = document.querySelector('#loopaBentoOverlay .loopa-bento-menu');
+  if (bento) return { id: 'bento', el: bento };
+  if (state.confirmDeleteColId) {
+    const el = document.querySelector('[aria-labelledby="confirmDeleteColHeading"]');
+    if (el) return { id: 'confirm-delete', el };
+  }
+  if (state.collectionPickerItem) {
+    const el = document.querySelector('[aria-labelledby="colPickerHeading"]');
+    if (el) return { id: 'col-picker', el };
+  }
+  if (state.detailItem) {
+    const el = document.querySelector('.detail-drawer');
+    if (el) return { id: 'detail', el };
+  }
+  if (state.quickAddType) {
+    const el = document.querySelector('[aria-labelledby="quickAddHeading"]');
+    if (el) return { id: 'quick-add', el };
+  }
+  if (state.tab === 'home' && state.activeStat !== null) {
+    const el = document.querySelector('[aria-labelledby="statModalHeading"]');
+    if (el) return { id: 'stat', el };
+  }
+  return null;
+}
+
+function setAppShellInert(inertVal) {
+  if (typeof document === 'undefined') return;
+  ['loopaHeader', 'loopaMainStage', 'loopaMobileBottomPill'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    if (inertVal) {
+      el.setAttribute('inert', '');
+      el.setAttribute('aria-hidden', 'true');
+    } else {
+      el.removeAttribute('inert');
+      el.removeAttribute('aria-hidden');
+    }
+  });
+}
+
+function syncModalFocusAndInert(prevFocusDesc, prevActiveEl = null) {
+  if (typeof document === 'undefined') return;
+  const top = getTopmostDialogInfo();
+  const prevTop = _modalFocusStack.length ? _modalFocusStack[_modalFocusStack.length - 1] : null;
+  const prevId = prevTop ? prevTop.id : null;
+
+  if (top) {
+    setAppShellInert(true);
+    if (top.id !== prevId) {
+      const existingIdx = _modalFocusStack.findIndex((entry) => entry.id === top.id);
+      if (existingIdx !== -1) {
+        // Closing one or more stacked dialogs back to an already-open lower layer
+        const popped = _modalFocusStack.splice(existingIdx + 1);
+        const restoreEntry = popped[0];
+        if (restoreEntry?.returnEl && restoreEntry.returnEl.isConnected && top.el.contains(restoreEntry.returnEl)) {
+          try { restoreEntry.returnEl.focus({ preventScroll: true }); } catch {}
+          if (document.activeElement === restoreEntry.returnEl) return true;
+        }
+        if (restoreEntry?.returnKey?.selector) {
+          const target = top.el.querySelector(restoreEntry.returnKey.selector);
+          if (target) {
+            try { target.focus({ preventScroll: true }); } catch {}
+            if (document.activeElement === target) return true;
+          }
+        }
+      } else {
+        // Opening a brand-new dialog layer (top-level or stacked)
+        const seeded = _pendingModalReturn;
+        _pendingModalReturn = null;
+        const returnEl = seeded?.returnEl || (prevActiveEl && prevActiveEl !== document.body && prevActiveEl !== document.documentElement ? prevActiveEl : null);
+        const returnKey = seeded?.returnKey || prevFocusDesc || null;
+        _modalFocusStack.push({ id: top.id, returnEl, returnKey });
+      }
+      const preferred = top.id === 'quick-add'
+        ? document.getElementById('quickAddTitleInput')
+        : top.id === 'bento'
+          ? top.el.querySelector('[role="menuitem"]')
+          : null;
+      const target = preferred || getFocusableElements(top.el)[0] || top.el.querySelector('h1, h2') || top.el;
+      if (target) {
+        if (!target.hasAttribute('tabindex') && /^H[1-6]|DIV|ASIDE$/.test(target.tagName)) {
+          target.setAttribute('tabindex', '-1');
+        }
+        try { target.focus({ preventScroll: true }); } catch {}
+      }
+      return true;
+    }
+    // Same topmost dialog still open, but if focus fell out to <body> (e.g. a re-render
+    // wiped an inner control), pull it safely back into the dialog after render() runs.
+    return false;
+  }
+
+  // No active modal
+  setAppShellInert(false);
+  if (_modalFocusStack.length > 0) {
+    const baseEntry = _modalFocusStack[0];
+    _modalFocusStack = [];
+    if (baseEntry?.returnEl && baseEntry.returnEl.isConnected) {
+      try { baseEntry.returnEl.focus({ preventScroll: true }); return true; } catch {}
+    }
+    if (baseEntry?.returnKey && restoreFocusDescriptor(baseEntry.returnKey)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function closeBentoContextMenu({ restoreFocus = true } = {}) {
+  const existing = document.getElementById('loopaBentoOverlay');
+  if (!existing) return;
+  existing.remove();
+  const ret = _bentoReturnFocusEl;
+  _bentoReturnFocusEl = null;
+  if (!restoreFocus) {
+    // Action invoked from Bento may open another modal (e.g. View Details / Collection Picker);
+    // seed its return target so closing that modal returns focus to the card trigger.
+    const topIdx = _modalFocusStack.findIndex((e) => e.id === 'bento');
+    if (topIdx !== -1) _modalFocusStack.splice(topIdx, 1);
+    _pendingModalReturn = ret ? { returnEl: ret, returnKey: captureFocusDescriptor(ret) } : null;
+    if (!getTopmostDialogInfo()) setAppShellInert(false);
+    return;
+  }
+  syncModalFocusAndInert(null);
+  if (ret && ret.isConnected) {
+    try { ret.focus({ preventScroll: true }); } catch {}
+  }
+}
+
+function openBentoContextMenu(cardEl, rawItem, triggerEl = null) {
+  closeBentoContextMenu({ restoreFocus: false });
   if (!cardEl || !rawItem) return;
+  _bentoReturnFocusEl = triggerEl || document.activeElement || cardEl.querySelector('.card-open-btn, .row-open-btn') || cardEl;
 
   const item = findCatalogMatch(rawItem) || rawItem;
   const inLib = Boolean(item.watchStatus && item.watchStatus !== 'none');
@@ -511,21 +718,48 @@ function openBentoContextMenu(cardEl, rawItem) {
     },
   ];
 
-  actions.forEach((act) => {
+  actions.forEach((act, idx) => {
     const tile = document.createElement('button');
     tile.type = 'button';
+    tile.setAttribute('role', 'menuitem');
     tile.className = `loopa-bento-tile ${act.hero ? 'is-hero' : ''} ${act.danger ? 'is-danger' : ''}`;
-    tile.innerHTML = `<span class="material-symbols-rounded" style="font-size:19px;">${act.icon}</span><span>${esc(act.label)}</span>`;
+    tile.dataset.bentoIdx = String(idx);
+    tile.innerHTML = `<span class="material-symbols-rounded" aria-hidden="true" style="font-size:19px;">${act.icon}</span><span>${esc(act.label)}</span>`;
     tile.addEventListener('click', () => {
-      closeBentoContextMenu();
+      closeBentoContextMenu({ restoreFocus: false });
       act.run();
+      if (_pendingModalReturn && !getTopmostDialogInfo()) {
+        const ret = _pendingModalReturn.returnEl;
+        _pendingModalReturn = null;
+        if (ret && ret.isConnected) {
+          try { ret.focus({ preventScroll: true }); } catch {}
+        }
+      }
     });
     menu.appendChild(tile);
+  });
+
+  menu.addEventListener('keydown', (ev) => {
+    const items = Array.from(menu.querySelectorAll('[role="menuitem"]'));
+    if (!items.length) return;
+    const cur = items.indexOf(document.activeElement);
+    let next = -1;
+    if (ev.key === 'ArrowDown') next = cur < 0 ? 0 : (cur + 2 < items.length ? cur + 2 : cur % 2);
+    else if (ev.key === 'ArrowUp') next = cur < 0 ? 0 : (cur - 2 >= 0 ? cur - 2 : items.length - 1 - ((items.length - 1 - cur) % 2));
+    else if (ev.key === 'ArrowRight') next = cur < 0 ? 0 : (cur + 1) % items.length;
+    else if (ev.key === 'ArrowLeft') next = cur < 0 ? 0 : (cur - 1 + items.length) % items.length;
+    else if (ev.key === 'Home') next = 0;
+    else if (ev.key === 'End') next = items.length - 1;
+    if (next >= 0) {
+      ev.preventDefault();
+      items[next]?.focus();
+    }
   });
 
   overlay.appendChild(backdrop);
   overlay.appendChild(menu);
   document.body.appendChild(overlay);
+  syncModalFocusAndInert(null);
 }
 
 function showToast(msg) {
@@ -1018,14 +1252,14 @@ async function loadSeasonForDetail(item, seasonNumber) {
 }
 
 const BUILTIN_CURATED_PICKS = [
-  { id: 'curated_dune2', provider: 'tmdb', numericId: 693134, mediaType: 'movie', title: 'Dune: Part Two', releaseYear: 2024, communityScore: 8.3, poster: './assets/fallback-odyssey.webp?v=26', aiReasoning: 'Grand desert sci-fi epic with sweeping cinematography.' },
-  { id: 'curated_severance', provider: 'tmdb', numericId: 95396, mediaType: 'tv', title: 'Severance', releaseYear: 2022, communityScore: 8.7, poster: './assets/fallback-thriller.webp?v=26', aiReasoning: 'Mind-bending workplace mystery thriller.' },
-  { id: 'curated_frieren', provider: 'anilist', numericId: 154587, mediaType: 'anime', title: 'Frieren: Beyond Journey\'s End', releaseYear: 2023, communityScore: 9.1, poster: './assets/fallback-anime.webp?v=26', aiReasoning: 'Cozy bittersweet fantasy journey.' },
-  { id: 'curated_bladerunner', provider: 'tmdb', numericId: 335984, mediaType: 'movie', title: 'Blade Runner 2049', releaseYear: 2017, communityScore: 8.0, poster: './assets/fallback-synthwave.webp?v=26', aiReasoning: 'Dystopian neon city with synthwave rain.' },
-  { id: 'curated_aot', provider: 'anilist', numericId: 16498, mediaType: 'anime', title: 'Attack on Titan', releaseYear: 2013, communityScore: 8.9, poster: './assets/fallback-anime.webp?v=26', aiReasoning: 'High-stakes dark fantasy action epic.' },
-  { id: 'curated_dark', provider: 'tmdb', numericId: 70523, mediaType: 'tv', title: 'Dark', releaseYear: 2017, communityScore: 8.7, poster: './assets/fallback-thriller.webp?v=26', aiReasoning: 'Atmospheric time-looping mystery series.' },
-  { id: 'curated_spirited', provider: 'anilist', numericId: 199, mediaType: 'anime', title: 'Spirited Away', releaseYear: 2001, communityScore: 8.6, poster: './assets/fallback-anime.webp?v=26', aiReasoning: 'Dreamlike animated masterpiece.' },
-  { id: 'curated_interstellar', provider: 'tmdb', numericId: 157336, mediaType: 'movie', title: 'Interstellar', releaseYear: 2014, communityScore: 8.4, poster: './assets/fallback-odyssey.webp?v=26', aiReasoning: 'Emotional deep-space odyssey.' },
+  { id: 'curated_dune2', provider: 'tmdb', numericId: 693134, mediaType: 'movie', title: 'Dune: Part Two', releaseYear: 2024, communityScore: 8.3, poster: './assets/fallback-odyssey.webp?v=27', aiReasoning: 'Grand desert sci-fi epic with sweeping cinematography.' },
+  { id: 'curated_severance', provider: 'tmdb', numericId: 95396, mediaType: 'tv', title: 'Severance', releaseYear: 2022, communityScore: 8.7, poster: './assets/fallback-thriller.webp?v=27', aiReasoning: 'Mind-bending workplace mystery thriller.' },
+  { id: 'curated_frieren', provider: 'anilist', numericId: 154587, mediaType: 'anime', title: 'Frieren: Beyond Journey\'s End', releaseYear: 2023, communityScore: 9.1, poster: './assets/fallback-anime.webp?v=27', aiReasoning: 'Cozy bittersweet fantasy journey.' },
+  { id: 'curated_bladerunner', provider: 'tmdb', numericId: 335984, mediaType: 'movie', title: 'Blade Runner 2049', releaseYear: 2017, communityScore: 8.0, poster: './assets/fallback-synthwave.webp?v=27', aiReasoning: 'Dystopian neon city with synthwave rain.' },
+  { id: 'curated_aot', provider: 'anilist', numericId: 16498, mediaType: 'anime', title: 'Attack on Titan', releaseYear: 2013, communityScore: 8.9, poster: './assets/fallback-anime.webp?v=27', aiReasoning: 'High-stakes dark fantasy action epic.' },
+  { id: 'curated_dark', provider: 'tmdb', numericId: 70523, mediaType: 'tv', title: 'Dark', releaseYear: 2017, communityScore: 8.7, poster: './assets/fallback-thriller.webp?v=27', aiReasoning: 'Atmospheric time-looping mystery series.' },
+  { id: 'curated_spirited', provider: 'anilist', numericId: 199, mediaType: 'anime', title: 'Spirited Away', releaseYear: 2001, communityScore: 8.6, poster: './assets/fallback-anime.webp?v=27', aiReasoning: 'Dreamlike animated masterpiece.' },
+  { id: 'curated_interstellar', provider: 'tmdb', numericId: 157336, mediaType: 'movie', title: 'Interstellar', releaseYear: 2014, communityScore: 8.4, poster: './assets/fallback-odyssey.webp?v=27', aiReasoning: 'Emotional deep-space odyssey.' },
 ];
 
 function getLocalFallbackRecommendations() {
@@ -1160,9 +1394,20 @@ async function executeLiveSearch(queryOverride = null) {
 
 function updateSearchRegionIfActive() {
   const region = document.getElementById('searchResultsRegion');
+  const liveStatus = document.getElementById('searchLiveStatus');
   if (region && state.tab === 'search') {
     region.innerHTML = renderSearchResultsBody();
     bindActionEvents(region);
+    if (liveStatus) {
+      const q = state.searchQuery.trim();
+      const filteredCount = state.searchFilter === 'all'
+        ? state.searchResults.length
+        : state.searchResults.filter((i) => i.mediaType === state.searchFilter).length;
+      if (!q) liveStatus.textContent = '';
+      else if (state.searchLoading) liveStatus.textContent = 'Searching…';
+      else if (state.searchError) liveStatus.textContent = `Search error: ${state.searchError}`;
+      else liveStatus.textContent = `${filteredCount} ${filteredCount === 1 ? 'match' : 'matches'} found for ${q}`;
+    }
   } else {
     render();
   }
@@ -1197,12 +1442,21 @@ function renderMediaGridCard(rawItem, options = {}) {
       aiReason: item.aiReason || item.aiReasoning,
       genres: item.genres,
     }))}">
-      <div class="poster-2x3 ${state.duotone ? 'duotone' : ''} ${posterUrl ? '' : 'poster-fallback-active'}">
-        ${renderPosterMedia(posterUrl, item.title)}
-        <span class="poster-format-tag">${esc(item.mediaType === 'tv' ? 'SERIES' : item.mediaType)}</span>
-        ${item.communityScore ? `<span class="poster-score-tag tabular">★ ${Number(item.communityScore).toFixed(1)}</span>` : ''}
+      <div class="card-poster-wrap">
+        <button type="button" class="card-open-btn" data-open-trigger aria-label="Open details for ${esc(item.title)}">
+          <div class="poster-2x3 ${state.duotone ? 'duotone' : ''} ${posterUrl ? '' : 'poster-fallback-active'}">
+            ${renderPosterMedia(posterUrl, item.title)}
+            <span class="poster-format-tag">${esc(item.mediaType === 'tv' ? 'SERIES' : item.mediaType)}</span>
+            ${item.communityScore ? `<span class="poster-score-tag tabular">★ ${Number(item.communityScore).toFixed(1)}</span>` : ''}
+          </div>
+        </button>
+        <button type="button" class="card-more-btn" data-action="open-bento-menu" aria-label="Quick actions for ${esc(item.title)}" title="Quick actions">
+          <span class="card-more-chip" aria-hidden="true">
+            <span class="material-symbols-rounded" style="font-size:18px;">more_horiz</span>
+          </span>
+        </button>
       </div>
-      <div class="card-meta-title">${esc(item.title)}</div>
+      <div class="card-meta-title" data-open-title>${esc(item.title)}</div>
       <div class="card-meta-sub tabular">
         <span>${esc(item.releaseYear || '—')}</span>
         ${isWatched
@@ -1218,7 +1472,7 @@ function renderMediaGridCard(rawItem, options = {}) {
       <div class="card-actions-row ${showLikeDislike ? 'compact' : ''}">
         ${showLikeDislike ? `
           <button type="button" class="rec-action-btn" data-action="like-rec" data-title="${esc(item.title)}" aria-label="Like recommendation" aria-pressed="${isLiked}">
-            <span class="material-symbols-rounded" style="font-size:18px; color:${isLiked ? 'var(--active-pill-bg)' : 'inherit'};">thumb_up</span>
+            <span class="material-symbols-rounded" style="font-size:18px; color:${isLiked ? 'var(--accent-ink)' : 'inherit'};">thumb_up</span>
           </button>
           <button type="button" class="rec-action-btn" data-action="dislike-rec" data-title="${esc(item.title)}" aria-label="Not interested">
             <span class="material-symbols-rounded" style="font-size:18px;">thumb_down</span>
@@ -1399,7 +1653,7 @@ function renderCollectionDetail(collection) {
       ${items.length === 0 ? `
         <div class="empty-state-box">
           <div style="display:grid; place-items:center; color:var(--on-surface-variant);">${renderCollectionIconSvg(collection.emoji, { size: 36 })}</div>
-          <h3 style="margin:0; font-family:var(--font-wide); font-size:18px;">No matching titles in ${esc(collection.name)}</h3>
+          <h2 style="margin:0; font-family:var(--font-wide); font-size:18px;">No matching titles in ${esc(collection.name)}</h2>
           <p class="text-pretty" style="margin:0; color:var(--on-surface-variant); max-width:42ch;">Search TMDB, Jikan, or Gemini AI—or tap + to quick-add movies, series, and anime to this collection.</p>
           <div style="display:flex; gap:10px; flex-wrap:wrap; justify-content:center; margin-top:6px;">
             <button type="button" class="pill-toggle-btn primary" data-nav="search">
@@ -1427,20 +1681,25 @@ function renderCollectionDetail(collection) {
             const isWatched = item.watchStatus === 'completed';
             return `
               <article class="seg-row" data-open-item="${esc(item.id)}">
-                <div class="list-poster-2x3 ${cleanImageUrl(item.poster) ? '' : 'poster-fallback-active'}">
-                  ${renderPosterMedia(item.poster, item.title, { fallbackClass: 'micro' })}
-                </div>
-                <div style="flex:1; min-width:0;">
-                  <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                    <span style="font-weight:600; font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(item.title)}</span>
-                    ${isWatched ? '<span class="watched-pill">Watched</span>' : ''}
+                <button type="button" class="row-open-btn" data-open-trigger aria-label="Open details for ${esc(item.title)}">
+                  <div class="list-poster-2x3 ${cleanImageUrl(item.poster) ? '' : 'poster-fallback-active'}">
+                    ${renderPosterMedia(item.poster, item.title, { fallbackClass: 'micro' })}
                   </div>
-                  <div class="tabular" style="font-family:var(--font-mono); font-size:11.5px; color:var(--on-surface-variant);">
-                    ${esc(item.mediaType.toUpperCase())} · ${esc(item.releaseYear)}${item.communityScore ? ` · ★ ${Number(item.communityScore).toFixed(1)}` : ''}
-                    ${item.mediaType !== 'movie' && prog.total > 0 ? ` · S${String(prog.seasonNumber).padStart(2, '0')} E${String(prog.watched).padStart(2, '0')}/${String(prog.total).padStart(2, '0')}` : ''}
+                  <div style="flex:1; min-width:0;">
+                    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                      <span style="font-weight:600; font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(item.title)}</span>
+                      ${isWatched ? '<span class="watched-pill">Watched</span>' : ''}
+                    </div>
+                    <div class="tabular" style="font-family:var(--font-mono); font-size:11.5px; color:var(--on-surface-variant);">
+                      ${esc(item.mediaType.toUpperCase())} · ${esc(item.releaseYear)}${item.communityScore ? ` · ★ ${Number(item.communityScore).toFixed(1)}` : ''}
+                      ${item.mediaType !== 'movie' && prog.total > 0 ? ` · S${String(prog.seasonNumber).padStart(2, '0')} E${String(prog.watched).padStart(2, '0')}/${String(prog.total).padStart(2, '0')}` : ''}
+                    </div>
                   </div>
-                </div>
+                </button>
                 <div style="display:flex; gap:6px; align-items:center;">
+                  <button type="button" class="icon-btn-48" style="background:var(--surface-container-high);" data-action="open-bento-menu" aria-label="Quick actions for ${esc(item.title)}" title="Quick actions">
+                    <span class="material-symbols-rounded" style="font-size:18px">more_horiz</span>
+                  </button>
                   ${item.mediaType !== 'movie' && !isWatched ? `
                     <button type="button" class="pill-toggle-btn primary" data-action="inc-ep" data-id="${esc(item.id)}">
                       +1 Ep
@@ -1650,6 +1909,7 @@ function renderHome() {
 
   return `
     <div class="stage-container">
+      <h1 class="sr-only">Loopa — Format Breakdown &amp; My Lists</h1>
       <!-- 1. Format Breakdown Metrics (Top of Home) -->
       <section aria-labelledby="formatBreakdownHeading">
         <div class="section-heading">
@@ -1679,26 +1939,27 @@ function renderHome() {
             <div class="detail-label">Create Custom Visual Collection</div>
             <div class="emoji-picker-row">
               ${COLLECTION_ICON_IDS.map((iconId) => `
-                <button type="button" class="emoji-opt ${normalizeCollectionIcon(state.newColEmoji) === iconId ? 'active' : ''}" data-action="pick-col-emoji" data-val="${iconId}" aria-label="Select ${esc(getCollectionIconLabel(iconId))} icon" title="${esc(getCollectionIconLabel(iconId))}">${renderCollectionIconSvg(iconId, { size: 22 })}</button>
+                <button type="button" class="emoji-opt ${normalizeCollectionIcon(state.newColEmoji) === iconId ? 'active' : ''}" data-action="pick-col-emoji" data-val="${iconId}" aria-label="Select ${esc(getCollectionIconLabel(iconId))} icon" aria-pressed="${normalizeCollectionIcon(state.newColEmoji) === iconId}" title="${esc(getCollectionIconLabel(iconId))}">${renderCollectionIconSvg(iconId, { size: 22 })}</button>
               `).join('')}
             </div>
             <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
-              <input id="newColNameInput" class="m3-input" style="flex:1; min-width:220px;" type="text" placeholder="Collection name (e.g. Cyberpunk Weekend, Studio Ghibli)" value="${esc(state.newColName)}" />
+              <label for="newColNameInput" class="sr-only">Collection name</label>
+              <input id="newColNameInput" class="m3-input" style="flex:1; min-width:220px;" type="text" placeholder="Collection name (e.g. Cyberpunk Weekend, Studio Ghibli)" value="${esc(state.newColName)}" ${state.newColError ? 'aria-invalid="true" aria-describedby="newColErrorMsg"' : ''} />
               <div class="pill-strip">
                 ${COLLECTION_ACCENTS.map((acc, idx) => `
-                  <button type="button" class="icon-btn-48" style="background:${acc.bg}; border:${state.newColAccent === idx ? '3px solid var(--active-pill-bg)' : '1px solid var(--outline-variant)'};" data-action="pick-col-accent" data-idx="${idx}" aria-label="Accent ${idx + 1}"></button>
+                  <button type="button" class="icon-btn-48" style="background:${acc.bg}; border:${state.newColAccent === idx ? '3px solid var(--focus-ring)' : '1px solid var(--outline)'};" data-action="pick-col-accent" data-idx="${idx}" aria-label="Accent ${idx + 1}" aria-pressed="${state.newColAccent === idx}"></button>
                 `).join('')}
               </div>
               <button type="button" class="pill-toggle-btn primary" data-action="create-col">Create Collection</button>
             </div>
-            ${state.newColError ? `<p class="inline-error">${esc(state.newColError)}</p>` : ''}
+            ${state.newColError ? `<p id="newColErrorMsg" class="inline-error" role="alert">${esc(state.newColError)}</p>` : ''}
           </div>
         ` : ''}
 
         ${allCollections.length === 0 ? `
           <div class="empty-state-box">
             <div style="display:grid; place-items:center; color:var(--on-surface-variant);">${renderCollectionIconSvg(DEFAULT_COLLECTION_ICON, { size: 34 })}</div>
-            <h3 style="margin:0; font-family:var(--font-wide); font-size:18px;">No collections yet</h3>
+            <h2 style="margin:0; font-family:var(--font-wide); font-size:18px;">No collections yet</h2>
             <p class="text-pretty" style="margin:0; color:var(--on-surface-variant); max-width:42ch;">Create a visual collection to organize your movies, series, and anime.</p>
             <button type="button" class="pill-toggle-btn primary" data-action="toggle-new-col" style="margin-top:6px;">
               ${esc(t('home_new_collection'))}
@@ -1779,8 +2040,8 @@ function renderSearchResultsBody() {
       return `
         <div class="empty-state-box">
           <span class="material-symbols-rounded" style="font-size:34px;">wifi_off</span>
-          <h3 style="margin:0; font-family:var(--font-wide);">Search Error</h3>
-          <p class="inline-error">${esc(state.searchError)}</p>
+          <h2 style="margin:0; font-family:var(--font-wide);">Search Error</h2>
+          <p class="inline-error" role="alert">${esc(state.searchError)}</p>
           <button type="button" class="pill-toggle-btn primary" data-action="run-search">Retry Search</button>
         </div>
       `;
@@ -1795,7 +2056,7 @@ function renderSearchResultsBody() {
       return `
         <div class="empty-state-box">
           <span class="material-symbols-rounded" style="font-size:36px;">search_off</span>
-          <h3 style="margin:0; font-family:var(--font-wide);">No matches for "${esc(displayQuery)}"</h3>
+          <h2 style="margin:0; font-family:var(--font-wide);">No matches for "${esc(displayQuery)}"</h2>
           <p class="text-pretty" style="margin:0; color:var(--on-surface-variant); max-width:46ch;">
             ${isAi
               ? 'Try broader vibe keywords or switch the format filter to All.'
@@ -1853,7 +2114,7 @@ function renderSearchResultsBody() {
           </div>
         ` : state.personalizedError ? `
           <div class="empty-state-box">
-            <p class="inline-error">${esc(state.personalizedError)}</p>
+            <p class="inline-error" role="alert">${esc(state.personalizedError)}</p>
             <button type="button" class="pill-toggle-btn primary" data-action="refresh-recs">Retry AI Recommendations</button>
           </div>
         ` : filteredRecs.length === 0 ? `
@@ -1943,7 +2204,8 @@ function renderSearch() {
         </div>
       </div>
 
-      <div id="searchResultsRegion">
+      <div id="searchLiveStatus" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+      <div id="searchResultsRegion" aria-live="polite">
         ${renderSearchResultsBody()}
       </div>
     </div>
@@ -2039,7 +2301,7 @@ function renderDetailSheet() {
                   <span class="detail-mono-value">${esc(typeLabel)}${item.communityScore ? ` · ★ ${Number(item.communityScore).toFixed(1)}` : ''}</span>
                 </div>
               </div>
-              <button type="button" class="pill-toggle-btn primary" style="min-height:42px; padding:0 14px; font-size:12px;" data-action="open-detail-collection-picker" data-id="${esc(item.id)}">
+              <button type="button" class="pill-toggle-btn primary" style="min-height:44px; padding:0 14px; font-size:12px;" data-action="open-detail-collection-picker" data-id="${esc(item.id)}">
                 <span class="material-symbols-rounded" style="font-size:18px;">${includedCollectionsCount > 0 ? 'bookmark_added' : 'playlist_add'}</span>
                 ${includedCollectionsCount > 0 ? `In ${includedCollectionsCount} ${includedCollectionsCount === 1 ? 'List' : 'Lists'}` : '+ Add to Collection'}
               </button>
@@ -2072,11 +2334,11 @@ function renderDetailSheet() {
           <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
             <span class="detail-label">Your Rating (1–10)</span>
             <div style="display:flex; align-items:center; gap:8px;">
-              <span id="detailRatingValueLabel" class="tabular" style="font-family:var(--font-mono); font-weight:700; font-size:13px; color:var(--active-pill-bg);">
+              <span id="detailRatingValueLabel" class="tabular" style="font-family:var(--font-mono); font-weight:700; font-size:13px; color:var(--accent-ink);">
                 ${item.userRating ? `★ ${item.userRating} / 10` : 'Unrated'}
               </span>
               ${item.userRating ? `
-                <button type="button" class="pill-toggle-btn" style="min-height:32px; padding:0 12px; font-size:11px; background:var(--surface-container-high); color:var(--on-surface);" data-action="clear-rating" data-id="${esc(item.id)}">Clear</button>
+                <button type="button" class="pill-toggle-btn" style="min-height:44px; padding:0 14px; font-size:12px; background:var(--surface-container-high); color:var(--on-surface);" data-action="clear-rating" data-id="${esc(item.id)}">Clear</button>
               ` : ''}
             </div>
           </div>
@@ -2117,12 +2379,12 @@ function renderDetailSheet() {
           <div style="font-weight:600; font-size:16px;">Watch Diary</div>
           <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
             <div style="display:flex; align-items:center; gap:8px; min-width:0;">
-              <span class="material-symbols-rounded" style="font-size:20px; color:var(--active-pill-bg);">calendar_month</span>
+              <span class="material-symbols-rounded" style="font-size:20px; color:var(--accent-ink);">calendar_month</span>
               <span style="font-size:13.5px; color:var(--on-surface-variant);">${item.diaryDate ? esc(formatDiaryDisplayDate(item.diaryDate)) : 'No watched date logged'}</span>
             </div>
             <div style="display:flex; align-items:center; gap:8px;">
               ${item.diaryDate ? `
-                <button type="button" class="pill-toggle-btn" style="min-height:40px; padding:0 12px; font-size:12px; background:transparent; color:var(--on-surface-variant);" data-action="clear-diary-date" data-id="${esc(item.id)}">Clear</button>
+                <button type="button" class="pill-toggle-btn" style="min-height:44px; padding:0 12px; font-size:12px; background:transparent; color:var(--on-surface-variant);" data-action="clear-diary-date" data-id="${esc(item.id)}">Clear</button>
               ` : ''}
               <label class="diary-date-pill">
                 <span>Set Date</span>
@@ -2131,7 +2393,7 @@ function renderDetailSheet() {
             </div>
           </div>
 
-          <div style="font-weight:600; font-size:16px; margin-top:4px;">Personal Notes</div>
+          <label for="detailNotesInput" style="font-weight:600; font-size:16px; margin-top:4px;">Personal Notes</label>
           <textarea id="detailNotesInput" class="m3-input" rows="3" style="min-height:86px; resize:vertical;" placeholder="Jot down favorite scenes, timestamps, or thoughts...">${esc(item.personalNotes || '')}</textarea>
           <div style="display:flex; justify-content:flex-end; align-items:center; gap:10px;">
             <button type="button" class="pill-toggle-btn primary" data-action="save-notes-diary" data-id="${esc(item.id)}">
@@ -2173,16 +2435,16 @@ function renderDetailSheet() {
             ` : `
               <div class="segmented-list">
                 ${visibleEps.map((ep) => `
-                  <div class="seg-row" data-action="toggle-ep" data-id="${esc(item.id)}" data-season="${state.detailSeason}" data-ep="${ep.number}">
-                    <button type="button" class="ep-check-btn ${ep.watched ? 'watched' : ''}" aria-label="Toggle episode ${ep.number} watched" aria-pressed="${Boolean(ep.watched)}">
+                  <button type="button" class="seg-row ep-row-btn" data-action="toggle-ep" data-id="${esc(item.id)}" data-season="${state.detailSeason}" data-ep="${ep.number}" aria-pressed="${Boolean(ep.watched)}" aria-label="Episode ${ep.number}: ${esc(ep.title)}${ep.watched ? ', watched' : ', not watched'}">
+                    <span class="ep-check-btn ${ep.watched ? 'watched' : ''}" aria-hidden="true">
                       ${ep.watched ? '✓' : `E${String(ep.number).padStart(2, '0')}`}
-                    </button>
+                    </span>
                     <div style="flex:1; min-width:0;">
                       <div style="font-weight:700; font-size:14px;">${esc(ep.title)}</div>
                       <div class="text-pretty" style="font-size:12px; color:var(--on-surface-variant); display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;">${esc(ep.synopsis || '')}</div>
                     </div>
                     <span class="tabular" style="font-family:var(--font-mono); font-size:11px; color:var(--on-surface-variant);">${ep.runtime || 24}m</span>
-                  </div>
+                  </button>
                 `).join('')}
               </div>
               ${seasonEps.length > 5 ? `
@@ -2244,7 +2506,7 @@ function renderSettings() {
 
       <!-- Live Supabase Auth & Sync -->
       <section class="settings-group" aria-labelledby="authHeading">
-        <div class="detail-label" id="authHeading">Supabase Cloud Account &amp; LWW Sync</div>
+        <h2 class="detail-label" id="authHeading" style="margin:0;">Supabase Cloud Account &amp; LWW Sync</h2>
         ${state.user ? `
           <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
             <div>
@@ -2252,7 +2514,7 @@ function renderSettings() {
               <div class="tabular" style="font-family:var(--font-mono); font-size:12px; color:var(--on-surface-variant); margin-top:3px;">
                 ${syncSt.isSyncing ? 'Syncing…' : `${syncSt.pendingCount} pending ops`} · Last synced: ${esc(lastSyncStr)}
               </div>
-              ${syncSt.lastError ? `<p class="inline-error" style="margin-top:6px;">${esc(syncSt.lastError)}</p>` : ''}
+              ${syncSt.lastError ? `<p class="inline-error" role="alert" style="margin-top:6px;">${esc(syncSt.lastError)}</p>` : ''}
             </div>
             <div style="display:flex; gap:10px; flex-wrap:wrap;">
               <button type="button" class="pill-toggle-btn primary" data-action="sync-now">
@@ -2268,9 +2530,13 @@ function renderSettings() {
         ` : `
           <p class="text-pretty" style="margin:0; font-size:13.5px; color:var(--on-surface-variant);">Sign in or create an account to sync your watchlist, episode checkmarks, custom collections, and Color World across Web &amp; Android.</p>
           <div class="auth-form-grid">
-            <input id="authEmailInput" class="m3-input" type="email" placeholder="you@example.com" autocomplete="email" aria-label="Email address" value="${esc(state.authEmailInput)}" />
+            <div>
+              <label for="authEmailInput" class="sr-only">Email address</label>
+              <input id="authEmailInput" class="m3-input" type="email" placeholder="you@example.com" autocomplete="email" value="${esc(state.authEmailInput)}" ${state.authError ? 'aria-invalid="true" aria-describedby="authErrorMsg"' : ''} />
+            </div>
             <div class="password-input-wrap">
-              <input id="authPassInput" class="m3-input password-input" type="${state.authPassVisible ? 'text' : 'password'}" placeholder="Password (min 6 characters)" autocomplete="current-password" aria-label="Password" value="${esc(state.authPassInput)}" />
+              <label for="authPassInput" class="sr-only">Password</label>
+              <input id="authPassInput" class="m3-input password-input" type="${state.authPassVisible ? 'text' : 'password'}" placeholder="Password (min 6 characters)" autocomplete="current-password" value="${esc(state.authPassInput)}" ${state.authError ? 'aria-invalid="true" aria-describedby="authErrorMsg"' : ''} />
               <button
                 type="button"
                 id="authPassToggleBtn"
@@ -2283,8 +2549,8 @@ function renderSettings() {
               </button>
             </div>
           </div>
-          ${state.authError ? `<p class="inline-error">${esc(state.authError)}</p>` : ''}
-          ${state.authMessage ? `<p style="margin:0; font-size:13px; font-weight:700; color:var(--active-pill-bg);">${esc(state.authMessage)}</p>` : ''}
+          ${state.authError ? `<p id="authErrorMsg" class="inline-error" role="alert">${esc(state.authError)}</p>` : ''}
+          ${state.authMessage ? `<p role="status" style="margin:0; font-size:13px; font-weight:700; color:var(--accent-ink);">${esc(state.authMessage)}</p>` : ''}
           <div class="auth-actions-row" style="display:flex; gap:10px; flex-wrap:wrap;">
             <button type="button" class="pill-toggle-btn primary" data-action="sign-in" ${state.authLoading ? 'disabled' : ''}>
               <span class="material-symbols-rounded" style="font-size:18px;">login</span>
@@ -2299,8 +2565,8 @@ function renderSettings() {
       </section>
 
       <!-- 5 Expressive Color Worlds -->
-      <section class="settings-group">
-        <div class="detail-label">${t('settings_worlds')}</div>
+      <section class="settings-group" aria-labelledby="worldsHeading">
+        <h2 class="detail-label" id="worldsHeading" style="margin:0;">${t('settings_worlds')}</h2>
         <div class="world-studio-row">
           ${WORLDS.map((w) => `
             <button type="button" class="mini-phone-card ${state.palette === w.id ? 'active' : ''}" data-action="set-palette" data-val="${w.id}" aria-pressed="${state.palette === w.id ? 'true' : 'false'}">
@@ -2355,8 +2621,8 @@ function renderSettings() {
       </section>
 
       <!-- Data Portability -->
-      <section class="settings-group">
-        <div class="detail-label">${t('settings_portability')}</div>
+      <section class="settings-group" aria-labelledby="portabilityHeading">
+        <h2 class="detail-label" id="portabilityHeading" style="margin:0;">${t('settings_portability')}</h2>
         <div class="segmented-list">
           <button type="button" class="seg-row" style="text-align:start; font:inherit;" data-action="export-json">
             <span class="material-symbols-rounded">download</span>
@@ -2719,7 +2985,7 @@ function renderQuickAddModal() {
           </div>
         ` : ''}
 
-        ${state.quickAddError ? `<p class="inline-error">${esc(state.quickAddError)}</p>` : ''}
+        ${state.quickAddError ? `<p id="quickAddErrorMsg" class="inline-error" role="alert">${esc(state.quickAddError)}</p>` : ''}
 
         <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:4px;">
           <button type="button" class="pill-toggle-btn" data-action="close-quick-add">Cancel</button>
@@ -2762,13 +3028,14 @@ function renderCollectionPickerModal() {
           <p class="text-pretty" style="margin:0; font-size:13px; color:var(--on-surface-variant);">
             ${isMulti ? 'Toggle collections for this title:' : 'Choose which collection to add this title to:'}
           </p>
-          <button type="button" class="pill-toggle-btn" style="min-height:38px; padding:0 12px; font-size:11.5px; background:var(--surface-container-high); color:var(--on-surface);" data-action="toggle-picker-new-col">
+          <button type="button" class="pill-toggle-btn" style="min-height:44px; padding:0 12px; font-size:12px; background:var(--surface-container-high); color:var(--on-surface);" data-action="toggle-picker-new-col">
             ${state.pickerNewColOpen ? 'Hide' : '+ New Collection'}
           </button>
         </div>
 
         ${state.pickerNewColOpen ? `
           <div style="display:flex; gap:8px;">
+            <label for="pickerNewColInput" class="sr-only">New collection name</label>
             <input id="pickerNewColInput" class="m3-input" type="text" placeholder="New collection name…" value="${esc(state.pickerNewColName)}" />
             <button type="button" class="pill-toggle-btn primary" data-action="picker-create-col">Create &amp; Add</button>
           </div>
@@ -2787,7 +3054,7 @@ function renderCollectionPickerModal() {
                   <div style="font-weight:700; font-size:14.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(col.name)}</div>
                   <div class="tabular" style="font-family:var(--font-mono); font-size:11px; color:var(--on-surface-variant);">${formatTitlesCount(count)}</div>
                 </div>
-                <span class="material-symbols-rounded" style="font-size:20px; color:${alreadyIn ? 'var(--active-pill-bg)' : 'var(--on-surface-variant)'};">
+                <span class="material-symbols-rounded" style="font-size:20px; color:${alreadyIn ? 'var(--accent-ink)' : 'var(--on-surface-variant)'};">
                   ${alreadyIn ? 'check_circle' : 'add_circle'}
                 </span>
               </button>
@@ -2841,6 +3108,8 @@ let _lastRenderedDetailId = null;
 
 function render() {
   if (typeof document === 'undefined') return;
+  const prevActiveEl = document.activeElement;
+  const prevFocusDesc = captureFocusDescriptor(prevActiveEl);
   const prevDetailEl = document.querySelector('.detail-drawer');
   const prevDetailScroll = prevDetailEl ? prevDetailEl.scrollTop : 0;
   const prevDetailId = _lastRenderedDetailId;
@@ -2901,7 +3170,7 @@ function render() {
               </button>
             </div>
 
-            <div class="island-group island-links nav-center-links" role="tablist" aria-label="Views">
+            <div class="island-group island-links nav-center-links" aria-label="Views">
               <span class="nav-pill-indicator" aria-hidden="true"></span>
               ${navItems.map((n) => `
                 <button type="button" class="nav-link-item ${state.tab === n.id ? 'active' : ''}" data-nav="${n.id}" aria-current="${state.tab === n.id ? 'page' : 'false'}">
@@ -2934,10 +3203,10 @@ function render() {
             </div>
 
             <div class="mobile-island mobile-island-actions nav-actions-right">
-              <button type="button" class="nav-icon-btn" data-action="toggle-theme-quick" aria-label="Toggle theme" style="width:34px;height:34px;">
+              <button type="button" class="nav-icon-btn" data-action="toggle-theme-quick" aria-label="Toggle theme" style="width:44px;height:44px;min-width:44px;min-height:44px;">
                 <span class="material-symbols-rounded" style="font-size:18px;">${themeIcon}</span>
               </button>
-              <button type="button" class="nav-account-pill ${state.user ? 'signed-in' : ''}" data-action="go-account" aria-label="${authAria}" style="height:34px;padding:0 12px 0 9px;font-size:12.5px;">
+              <button type="button" class="nav-account-pill ${state.user ? 'signed-in' : ''}" data-action="go-account" aria-label="${authAria}" style="height:44px;min-height:44px;padding:0 12px 0 9px;font-size:12.5px;">
                 <span class="material-symbols-rounded" style="font-size:17px;">${authIcon}</span>
                 <span class="header-auth-name">${authLabel}</span>
               </button>
@@ -2970,6 +3239,11 @@ function render() {
     if (!window._loopaNavResizeBound) {
       window._loopaNavResizeBound = true;
       window.addEventListener('resize', () => syncNavPillIndicators({ animate: false }));
+      document.fonts?.ready?.then(() => syncNavPillIndicators({ animate: false })).catch(() => {});
+      if (typeof ResizeObserver !== 'undefined') {
+        const ro = new ResizeObserver(() => syncNavPillIndicators({ animate: false }));
+        document.querySelectorAll('.nav-center-links, .mobile-bottom-pill').forEach((el) => ro.observe(el));
+      }
     }
   } else {
     // Update persistent chrome in-place so floating pills & sliding indicators never tear down
@@ -2998,7 +3272,7 @@ function render() {
     const stageActive = document.getElementById('loopaStageActive');
     mainStage.querySelectorAll('.stage-outgoing').forEach((oldEl) => oldEl.remove());
 
-    if (shouldAnimatePrimary && !isReducedMotionEnabled() && stageActive.innerHTML.trim() !== '') {
+    if (shouldAnimatePrimary && stageActive.innerHTML.trim() !== '') {
       const outgoing = stageActive.cloneNode(true);
       outgoing.removeAttribute('id');
       outgoing.querySelectorAll('[id]').forEach((el) => el.removeAttribute('id'));
@@ -3021,7 +3295,7 @@ function render() {
 
     stageActive.innerHTML = mainHtml;
     stageActive.classList.remove('anim-primary');
-    if (shouldAnimatePrimary && !isReducedMotionEnabled()) {
+    if (shouldAnimatePrimary) {
       void stageActive.offsetWidth;
       stageActive.classList.add('anim-primary');
     }
@@ -3039,6 +3313,11 @@ function render() {
   state.collectionAnimateOpen = false;
   syncNavPillIndicators({ animate: shouldAnimatePrimary });
   bindAllEvents();
+
+  const modalHandledFocus = syncModalFocusAndInert(prevFocusDesc, prevActiveEl);
+  if (!modalHandledFocus && prevFocusDesc) {
+    restoreFocusDescriptor(prevFocusDesc);
+  }
 }
 
 function bindActionEvents(scope = document) {
@@ -3074,21 +3353,32 @@ function bindActionEvents(scope = document) {
       return raw;
     };
 
-    el.onclick = (e) => {
-      if (e.target.closest('button')) return;
+    const triggerBtn = el.querySelector('[data-open-trigger]');
+    const titleEl = el.querySelector('[data-open-title]');
+    const openFromCard = (e) => {
+      e.stopPropagation();
       const raw = resolveRaw();
       if (raw) {
         captureMorphOrigin(el);
         openDetailSheet(raw);
       }
     };
+    if (triggerBtn) {
+      triggerBtn.onclick = openFromCard;
+      if (titleEl) titleEl.onclick = openFromCard;
+    } else {
+      el.onclick = (e) => {
+        if (e.target.closest('button')) return;
+        openFromCard(e);
+      };
+    }
 
     el.oncontextmenu = (e) => {
       e.preventDefault();
       e.stopPropagation();
       const raw = resolveRaw();
       if (raw) {
-        openBentoContextMenu(el, raw);
+        openBentoContextMenu(el, raw, triggerBtn || el);
       }
     };
   });
@@ -3100,7 +3390,30 @@ function bindActionEvents(scope = document) {
 
       if (act === 'toggle-duotone') {
         state.duotone = !state.duotone;
-        render();
+        applyTheme(false);
+        el.classList.toggle('on', state.duotone);
+        el.setAttribute('aria-checked', String(state.duotone));
+        document.querySelectorAll('.poster-2x3, .detail-backdrop').forEach((node) => {
+          node.classList.toggle('duotone', state.duotone);
+        });
+      } else if (act === 'open-bento-menu') {
+        const card = el.closest('[data-open-item]');
+        if (card) {
+          const itemId = card.dataset.openItem;
+          const jsonStr = card.dataset.itemJson;
+          let raw = findCatalogMatch(itemId);
+          if (!raw && jsonStr) {
+            try { raw = JSON.parse(jsonStr); } catch {}
+          }
+          if (!raw) {
+            raw = state.searchResults.find((x) => x.id === itemId)
+              || state.personalizedRecs.find((x) => x.id === itemId)
+              || state.trendingFeed.find((x) => x.id === itemId);
+          }
+          if (raw) {
+            openBentoContextMenu(card, raw, el);
+          }
+        }
       } else if (act === 'toggle-theme-quick') {
         runCascadeThemeSwitch(el, () => {
           state.theme = resolveEffectiveTheme(state.theme) === 'dark' ? 'light' : 'dark';
@@ -3189,8 +3502,14 @@ function bindActionEvents(scope = document) {
         render();
       } else if (act === 'toggle-m3-dropdown') {
         const ddId = el.dataset.dropdown;
-        state.openDropdownId = state.openDropdownId === ddId ? null : ddId;
+        const opening = state.openDropdownId !== ddId;
+        state.openDropdownId = opening ? ddId : null;
         render();
+        if (opening) {
+          const menu = document.querySelector(`.m3-dropdown[data-dropdown-id="${cssEscapeVal(ddId)}"] .m3-dropdown-menu`);
+          const targetOpt = menu?.querySelector('.m3-dropdown-item.active') || menu?.querySelector('.m3-dropdown-item');
+          targetOpt?.focus();
+        }
       } else if (act === 'pick-m3-dropdown') {
         const ddId = el.dataset.dropdown;
         const val = el.dataset.val ?? '';
@@ -3201,6 +3520,7 @@ function bindActionEvents(scope = document) {
           state.quickAddCollectionId = val;
         }
         render();
+        document.querySelector(`.m3-dropdown[data-dropdown-id="${cssEscapeVal(ddId)}"] .m3-dropdown-trigger`)?.focus();
       } else if (act === 'open-collection') {
         captureMorphOrigin(el);
         state.collectionAnimateOpen = true;
@@ -3212,8 +3532,7 @@ function bindActionEvents(scope = document) {
       } else if (act === 'close-collection') {
         state.openDropdownId = null;
         const stage = document.getElementById('collectionDetailStage');
-        const reduced = state.reducedMotion || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-        if (stage && !reduced) {
+        if (stage) {
           stage.style.setProperty('--morph-x', state.morphOrigin.x);
           stage.style.setProperty('--morph-y', state.morphOrigin.y);
           stage.classList.remove('morph-emerge');
@@ -3344,7 +3663,12 @@ function bindActionEvents(scope = document) {
         if (state.searchQuery.trim()) executeLiveSearch();
       } else if (act === 'search-filter') {
         state.searchFilter = el.dataset.val;
-        render();
+        document.querySelectorAll('.search-filter-strip [data-action="search-filter"]').forEach((chip) => {
+          const isMatch = chip.dataset.val === state.searchFilter;
+          chip.classList.toggle('active', isMatch);
+          chip.setAttribute('aria-pressed', String(isMatch));
+        });
+        updateSearchRegionIfActive();
       } else if (act === 'run-search') {
         executeLiveSearch();
       } else if (act === 'clear-search') {
@@ -4200,6 +4524,66 @@ export async function boot() {
 
   if (typeof document !== 'undefined') {
     document.addEventListener('keydown', (e) => {
+      // 1. Dropdown keyboard navigation (ArrowDown/Up/Home/End/Escape-first)
+      if (state.openDropdownId) {
+        const ddWrap = document.querySelector(`.m3-dropdown[data-dropdown-id="${cssEscapeVal(state.openDropdownId)}"]`);
+        if (ddWrap) {
+          if (e.key === 'Escape') {
+            e.preventDefault();
+            e.stopPropagation();
+            const ddId = state.openDropdownId;
+            state.openDropdownId = null;
+            render();
+            document.querySelector(`.m3-dropdown[data-dropdown-id="${cssEscapeVal(ddId)}"] .m3-dropdown-trigger`)?.focus();
+            return;
+          }
+          const opts = Array.from(ddWrap.querySelectorAll('.m3-dropdown-item'));
+          if (opts.length && ['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) {
+            e.preventDefault();
+            const cur = opts.indexOf(document.activeElement);
+            let next = 0;
+            if (e.key === 'ArrowDown') next = cur < 0 ? 0 : (cur + 1) % opts.length;
+            else if (e.key === 'ArrowUp') next = cur < 0 ? opts.length - 1 : (cur - 1 + opts.length) % opts.length;
+            else if (e.key === 'Home') next = 0;
+            else if (e.key === 'End') next = opts.length - 1;
+            opts[next]?.focus();
+            return;
+          }
+        }
+      }
+
+      // 2. Focus trap inside topmost active modal / drawer / Bento menu
+      if (e.key === 'Tab') {
+        const top = getTopmostDialogInfo();
+        if (top) {
+          const focusables = getFocusableElements(top.el);
+          if (focusables.length === 0) {
+            e.preventDefault();
+            top.el.focus?.();
+            return;
+          }
+          const first = focusables[0];
+          const last = focusables[focusables.length - 1];
+          const active = document.activeElement;
+          if (!top.el.contains(active)) {
+            e.preventDefault();
+            (e.shiftKey ? last : first).focus();
+            return;
+          }
+          if (e.shiftKey && active === first) {
+            e.preventDefault();
+            last.focus();
+            return;
+          }
+          if (!e.shiftKey && active === last) {
+            e.preventDefault();
+            first.focus();
+            return;
+          }
+        }
+      }
+
+      // 3. Escape closes topmost overlay and restores focus
       if (e.key === 'Escape') {
         if (document.getElementById('loopaBentoOverlay')) {
           closeBentoContextMenu();

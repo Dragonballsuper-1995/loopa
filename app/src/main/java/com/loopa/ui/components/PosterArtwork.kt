@@ -104,7 +104,7 @@ fun LoopaPosterImage(
             Icon(
                 painter = painterResource(R.drawable.ic_ms_movie_filter),
                 contentDescription = contentDescription.ifBlank { null },
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.80f),
                 modifier = Modifier.size(32.dp),
             )
         }

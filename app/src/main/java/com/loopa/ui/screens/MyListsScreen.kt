@@ -7,6 +7,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -68,6 +69,13 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextOverflow
@@ -80,12 +88,15 @@ import com.loopa.ui.components.LocalBentoMediaMenuController
 import com.loopa.ui.components.LoopaCollectionIcon
 import com.loopa.ui.components.LoopaPosterImage
 import com.loopa.ui.components.PillInPillToggle
+import com.loopa.ui.components.WavyLinearProgressBar
 import com.loopa.ui.components.mediaTypePluralLabel
 import com.loopa.ui.components.mediaTypeSingularLabel
 import com.loopa.ui.components.themeCascadeWave
 import com.loopa.ui.theme.LoopaExpressiveText
 import com.loopa.ui.theme.LoopaThemeTokens
+import com.loopa.ui.theme.expressivePressBounce
 import com.loopa.ui.theme.loopaSharedBounds
+import com.loopa.ui.theme.loopaStaggeredEntrance
 import com.loopa.ui.theme.segmentedItemShape
 import com.loopa.viewmodel.LoopaUiState
 import com.loopa.viewmodel.LoopaViewModel
@@ -213,11 +224,24 @@ fun MyListsScreen(
             // 1. EXPRESSIVE HEADER BAND (MATCHING WEBSITE, ADAPTED FOR MOBILE)
             // ═══════════════════════════════════════════════════════════════════════
             item(key = "collection_detail_header") {
+                val backInteraction = remember { MutableInteractionSource() }
+                val quickLogInteraction = remember { MutableInteractionSource() }
+                val watchedRatio = if (scopedCatalog.isEmpty()) 0f else {
+                    (watchedCount.toFloat() / scopedCatalog.size.toFloat()).coerceIn(0f, 1f)
+                }
                 Surface(
                     shape = RoundedCornerShape(28.dp),
                     color = expressive.stageBg,
                     contentColor = expressive.onStage,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .loopaStaggeredEntrance(
+                            index = 0,
+                            triggerKey = selectedCollectionId ?: "all",
+                            baseDelayMs = 28L,
+                            offsetYDp = 12f,
+                            initialScale = 0.96f,
+                        ),
                 ) {
                     Column(
                         modifier = Modifier
@@ -233,11 +257,13 @@ fun MyListsScreen(
                             if (showBackButton) {
                                 Surface(
                                     onClick = onBack,
+                                    interactionSource = backInteraction,
                                     shape = CircleShape,
                                     color = expressive.inactivePillBg,
                                     contentColor = expressive.onInactivePill,
                                     modifier = Modifier
-                                        .height(40.dp)
+                                        .expressivePressBounce(backInteraction, pressedScale = 0.93f)
+                                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                                         .testTag("lists_back_button"),
                                 ) {
                                     Row(
@@ -266,11 +292,13 @@ fun MyListsScreen(
                             ) {
                                 Surface(
                                     onClick = onQuickLogClick,
+                                    interactionSource = quickLogInteraction,
                                     shape = CircleShape,
                                     color = expressive.activePillBg,
                                     contentColor = expressive.onActivePill,
                                     modifier = Modifier
-                                        .height(40.dp)
+                                        .expressivePressBounce(quickLogInteraction, pressedScale = 0.93f)
+                                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                                         .testTag("lists_quick_log_button"),
                                 ) {
                                     Row(
@@ -318,7 +346,7 @@ fun MyListsScreen(
                                         color = expressive.inactivePillBg,
                                         contentColor = MaterialTheme.colorScheme.error,
                                         modifier = Modifier
-                                            .size(40.dp)
+                                            .size(48.dp)
                                             .testTag("lists_delete_collection"),
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
@@ -360,6 +388,7 @@ fun MyListsScreen(
                                     color = expressive.onStage,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.semantics { heading() },
                                 )
                                 Text(
                                     text = pluralStringResource(
@@ -372,6 +401,18 @@ fun MyListsScreen(
                                 )
                             }
                         }
+
+                        if (scopedCatalog.isNotEmpty()) {
+                            WavyLinearProgressBar(
+                                progress = watchedRatio,
+                                activeColor = expressive.onStage,
+                                trackColor = expressive.onStage.copy(alpha = 0.24f),
+                                height = 16.dp,
+                                amplitudeDp = 3.2.dp,
+                                wavelengthDp = 22.dp,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
                     }
                 }
             }
@@ -382,7 +423,15 @@ fun MyListsScreen(
             item(key = "filter_and_sort_bar") {
                 @OptIn(ExperimentalLayoutApi::class)
                 FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .loopaStaggeredEntrance(
+                            index = 1,
+                            triggerKey = selectedCollectionId ?: "all",
+                            baseDelayMs = 34L,
+                            offsetYDp = 14f,
+                            initialScale = 0.96f,
+                        ),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
@@ -400,7 +449,12 @@ fun MyListsScreen(
                                 shape = CircleShape,
                                 color = if (selected) expressive.activePillBg else MaterialTheme.colorScheme.surfaceContainerHigh,
                                 contentColor = if (selected) expressive.onActivePill else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.height(40.dp),
+                                modifier = Modifier
+                                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                    .semantics {
+                                        this.selected = selected
+                                        this.role = Role.RadioButton
+                                    },
                             ) {
                                 Box(
                                     modifier = Modifier.padding(horizontal = 14.dp),
@@ -428,7 +482,11 @@ fun MyListsScreen(
                         color = if (!showWatchedOnly) expressive.activePillBg else MaterialTheme.colorScheme.surfaceContainerHigh,
                         contentColor = if (!showWatchedOnly) expressive.onActivePill else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier
-                            .height(40.dp)
+                            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                            .semantics {
+                                this.selected = !showWatchedOnly
+                                this.role = Role.RadioButton
+                            }
                             .testTag("list_tab_all"),
                     ) {
                         Box(
@@ -451,7 +509,11 @@ fun MyListsScreen(
                         color = if (showWatchedOnly) expressive.activePillBg else MaterialTheme.colorScheme.surfaceContainerHigh,
                         contentColor = if (showWatchedOnly) expressive.onActivePill else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier
-                            .height(40.dp)
+                            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                            .semantics {
+                                this.selected = showWatchedOnly
+                                this.role = Role.RadioButton
+                            }
                             .testTag("list_tab_completed"),
                     ) {
                         Box(
@@ -473,7 +535,7 @@ fun MyListsScreen(
                             contentColor = MaterialTheme.colorScheme.onSurface,
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                             modifier = Modifier
-                                .height(40.dp)
+                                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                                 .testTag("lists_sort_dropdown"),
                         ) {
                             Row(
@@ -549,9 +611,17 @@ fun MyListsScreen(
                 }
             } else if (useGrid) {
                 val rows = filteredItems.chunked(columnCount)
-                itemsIndexed(rows, key = { idx, row -> "grid_row_${idx}_" + row.joinToString("_") { it.id } }) { _, rowItems ->
+                itemsIndexed(rows, key = { idx, row -> "grid_row_${idx}_" + row.joinToString("_") { it.id } }) { idx, rowItems ->
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .loopaStaggeredEntrance(
+                                index = idx + 2,
+                                triggerKey = selectedCollectionId ?: "all",
+                                baseDelayMs = 36L,
+                                offsetYDp = 18f,
+                                initialScale = 0.93f,
+                            ),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         rowItems.forEach { item ->
@@ -575,6 +645,8 @@ fun MyListsScreen(
                     val isWatched = item.watchStatus == WatchStatus.COMPLETED
                     val bentoMenu = LocalBentoMediaMenuController.current
                     val haptic = LocalHapticFeedback.current
+                    val quickActionsLabel = stringResource(R.string.cd_quick_actions)
+                    val rowInteraction = remember { MutableInteractionSource() }
                     var rowBounds by remember { mutableStateOf(Rect.Zero) }
                     Surface(
                         shape = shape,
@@ -582,9 +654,28 @@ fun MyListsScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .onGloballyPositioned { rowBounds = it.boundsInRoot() }
+                            .loopaStaggeredEntrance(
+                                index = idx + 2,
+                                triggerKey = selectedCollectionId ?: "all",
+                                baseDelayMs = 32L,
+                                offsetYDp = 16f,
+                                initialScale = 0.94f,
+                            )
+                            .expressivePressBounce(rowInteraction, pressedScale = 0.97f)
                             .themeCascadeWave()
+                            .semantics {
+                                customActions = listOf(
+                                    CustomAccessibilityAction(quickActionsLabel) {
+                                        bentoMenu?.open(item, rowBounds)
+                                        true
+                                    },
+                                )
+                            }
                             .combinedClickable(
+                                interactionSource = rowInteraction,
+                                indication = null,
                                 onClick = { onMediaClick(item.id) },
+                                onLongClickLabel = quickActionsLabel,
                                 onLongClick = {
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                     bentoMenu?.open(item, rowBounds)
@@ -602,7 +693,7 @@ fun MyListsScreen(
                             LoopaPosterImage(
                                 remoteUrl = item.remotePosterUrl,
                                 title = item.title,
-                                contentDescription = stringResource(R.string.cd_open_detail, item.title),
+                                contentDescription = "",
                                 shape = RoundedCornerShape(14.dp),
                                 duotoneTint = if (uiState.duotonePosters) expressive.duotoneTint else null,
                                 modifier = Modifier
@@ -636,6 +727,18 @@ fun MyListsScreen(
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
+                                if (item.mediaType != MediaType.MOVIE && item.totalEpisodes > 0) {
+                                    WavyLinearProgressBar(
+                                        progress = item.progressFraction,
+                                        activeColor = MaterialTheme.colorScheme.primary,
+                                        trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                        height = 10.dp,
+                                        amplitudeDp = 2.0.dp,
+                                        wavelengthDp = 16.dp,
+                                        showThumb = false,
+                                        modifier = Modifier.fillMaxWidth(0.92f),
+                                    )
+                                }
                             }
                             if (item.mediaType != MediaType.MOVIE && item.totalEpisodes > 0 && !isWatched && item.watchedEpisodes < item.totalEpisodes) {
                                 Surface(
@@ -695,6 +798,8 @@ private fun CollectionPosterGridCard(
     val expressive = LoopaThemeTokens.expressive
     val bentoMenu = LocalBentoMediaMenuController.current
     val haptic = LocalHapticFeedback.current
+    val quickActionsLabel = stringResource(R.string.cd_quick_actions)
+    val cardInteraction = remember { MutableInteractionSource() }
     var cardBounds by remember { mutableStateOf(Rect.Zero) }
     val isWatched = item.watchStatus == WatchStatus.COMPLETED
     Surface(
@@ -702,9 +807,21 @@ private fun CollectionPosterGridCard(
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         modifier = modifier
             .onGloballyPositioned { cardBounds = it.boundsInRoot() }
+            .expressivePressBounce(cardInteraction, pressedScale = 0.945f)
             .themeCascadeWave()
+            .semantics {
+                customActions = listOf(
+                    CustomAccessibilityAction(quickActionsLabel) {
+                        bentoMenu?.open(item, cardBounds)
+                        true
+                    },
+                )
+            }
             .combinedClickable(
+                interactionSource = cardInteraction,
+                indication = null,
                 onClick = onClick,
+                onLongClickLabel = quickActionsLabel,
                 onLongClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     bentoMenu?.open(item, cardBounds)
@@ -724,7 +841,7 @@ private fun CollectionPosterGridCard(
                 LoopaPosterImage(
                     remoteUrl = item.remotePosterUrl,
                     title = item.title,
-                    contentDescription = stringResource(R.string.cd_open_detail, item.title),
+                    contentDescription = "",
                     shape = RoundedCornerShape(16.dp),
                     duotoneTint = if (duotonePosters) expressive.duotoneTint else null,
                     modifier = Modifier.fillMaxSize(),

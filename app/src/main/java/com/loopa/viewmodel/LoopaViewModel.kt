@@ -745,10 +745,6 @@ class LoopaViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { themeStore.setDynamicColor(enabled) }
     }
 
-    fun setReducedMotion(enabled: Boolean) {
-        viewModelScope.launch { themeStore.setReducedMotion(enabled) }
-    }
-
     fun setOfflineSimulation(offline: Boolean) {
         viewModelScope.launch { syncRepo().setOfflineSimulation(offline) }
     }

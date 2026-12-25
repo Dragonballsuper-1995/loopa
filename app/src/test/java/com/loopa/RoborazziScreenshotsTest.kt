@@ -43,7 +43,6 @@ class RoborazziScreenshotsTest {
         val testPreferences = ThemePreferences(
             palette = ExpressivePalette.ELECTRIC_LAVENDER,
             themeMode = targetMode,
-            reducedMotion = true,
         )
 
         composeTestRule.setContent {

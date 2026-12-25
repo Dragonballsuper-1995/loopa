@@ -99,37 +99,6 @@ export function initLoopaSplash() {
     document.fonts.ready.then(measureMetrics).catch(() => {});
   }
 
-  const prefersReduced =
-    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ||
-    document.documentElement.dataset.reducedMotion === 'true';
-
-  if (prefersReduced) {
-    const showSettled = () => {
-      measureMetrics();
-      badgeBg.style.opacity = '1';
-      badgeBg.style.transform = 'scale(1)';
-      loopOuter.style.opacity = '1';
-      loopOuter.style.strokeDasharray = 'none';
-      loopInner.style.opacity = '1';
-      loopInner.style.strokeDasharray = 'none';
-      playGroup.style.opacity = '1';
-      playGroup.style.transform = 'scale(1)';
-      lockup.style.transform = `translateX(${glideShift.toFixed(2)}px)`;
-      letters.forEach((el) => {
-        el.style.opacity = '1';
-        el.style.transform = 'translate(0px, 0px) scale(1)';
-      });
-    };
-    showSettled();
-    document.fonts?.ready?.then(showSettled).catch(() => {});
-    setTimeout(() => {
-      overlay.style.transition = 'opacity 220ms ease';
-      overlay.style.opacity = '0';
-      setTimeout(() => overlay.remove(), 240);
-    }, 450);
-    return;
-  }
-
   function setPose(i, op, tx, ty, rot, sx, sy) {
     const el = letters[i];
     el.style.opacity = String(op.toFixed(3));

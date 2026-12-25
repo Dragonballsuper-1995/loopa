@@ -2,8 +2,6 @@ package com.loopa.ui.screens
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibilityScope
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.LinearEasing
@@ -11,14 +9,17 @@ import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -95,6 +96,14 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -114,11 +123,13 @@ import com.loopa.ui.components.themeCascadeWave
 import com.loopa.ui.components.LoopaCollectionIcon
 import com.loopa.ui.components.LoopaPosterImage
 import com.loopa.ui.components.PillInPillToggle
+import com.loopa.ui.components.WavyLinearProgressBar
 import com.loopa.ui.components.mediaTypePluralLabel
 import com.loopa.ui.components.mediaTypeSingularLabel
-import com.loopa.ui.theme.LocalReducedMotion
 import com.loopa.ui.theme.LoopaExpressiveText
+import com.loopa.ui.theme.LoopaMotion
 import com.loopa.ui.theme.LoopaThemeTokens
+import com.loopa.ui.theme.expressivePressBounce
 import com.loopa.ui.theme.loopaSharedBounds
 import com.loopa.viewmodel.LoopaUiState
 import com.loopa.viewmodel.LoopaViewModel
@@ -226,6 +237,7 @@ fun SearchScreen(
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.semantics { heading() },
                 )
             }
         }
@@ -305,6 +317,9 @@ fun SearchScreen(
                                         overflow = TextOverflow.Ellipsis,
                                     )
                                 }
+                                val searchFieldCd = stringResource(
+                                    if (isAiMode) R.string.search_placeholder_ai else R.string.search_placeholder_fast,
+                                )
                                 BasicTextField(
                                     value = localQuery,
                                     onValueChange = { updated ->
@@ -320,7 +335,7 @@ fun SearchScreen(
                                             trim = LineHeightStyle.Trim.Both,
                                         ),
                                     ),
-                                    cursorBrush = SolidColor(expressive.activePillBg),
+                                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                                     keyboardActions = KeyboardActions(
                                         onSearch = {
@@ -335,6 +350,7 @@ fun SearchScreen(
                                     ),
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .semantics { contentDescription = searchFieldCd }
                                         .testTag("search_query_input"),
                                 )
                             }
@@ -398,6 +414,10 @@ fun SearchScreen(
                         contentColor = if (selected) expressive.onActivePill else MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier
                             .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                            .semantics {
+                                this.selected = selected
+                                this.role = Role.RadioButton
+                            }
                             .testTag("search_filter_${filter?.name?.lowercase() ?: "all"}"),
                     ) {
                         Box(
@@ -433,6 +453,7 @@ fun SearchScreen(
                         text = stringResource(R.string.search_vibe_prompts_title),
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.semantics { heading() },
                     )
                     Row(
                         modifier = Modifier
@@ -507,7 +528,6 @@ fun SearchScreen(
         // 5. SEAMLESS ANIMATED RESULTS BODY (PERSONALIZED / FAST / VIBE)
         // ═══════════════════════════════════════════════════════════════════════
         item(key = "search_results_body") {
-            val reducedMotion = LocalReducedMotion.current
             val showEmptyState = localQuery.isBlank() &&
                 (!isAiMode || (uiState.aiMatches.isEmpty() && !uiState.isAiSearching))
             val bodyState = when {
@@ -524,13 +544,10 @@ fun SearchScreen(
             AnimatedContent(
                 targetState = bodyState,
                 transitionSpec = {
-                    if (reducedMotion) {
-                        EnterTransition.None togetherWith ExitTransition.None
-                    } else {
-                        (fadeIn(animationSpec = tween(durationMillis = 160)) +
-                            scaleIn(initialScale = 0.985f, animationSpec = tween(durationMillis = 160)))
-                            .togetherWith(fadeOut(animationSpec = tween(durationMillis = 120)))
-                    }
+                    (fadeIn(animationSpec = tween(durationMillis = 190, easing = LoopaMotion.WebsiteSnappyEasing)) +
+                        scaleIn(initialScale = 0.95f, animationSpec = spring(dampingRatio = 0.58f, stiffness = 420f)) +
+                        slideInVertically(animationSpec = spring(dampingRatio = 0.60f, stiffness = 420f)) { (it * 0.03f).toInt().coerceIn(16, 40) })
+                        .togetherWith(fadeOut(animationSpec = tween(durationMillis = 120)))
                 },
                 label = "search_results_crossfade",
             ) { state ->
@@ -550,6 +567,7 @@ fun SearchScreen(
                                         text = stringResource(R.string.search_personalized_title),
                                         style = MaterialTheme.typography.headlineMedium.copy(lineBreak = LineBreak.Heading),
                                         color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.semantics { heading() },
                                     )
                                     Text(
                                         text = stringResource(R.string.search_personalized_subtitle),
@@ -666,24 +684,39 @@ fun SearchScreen(
 
                         SearchBodyState.VIBE_LOADING,
                         SearchBodyState.FAST_LOADING -> {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                ExpressiveMorphingPolygonLoader(
-                                    size = 28.dp,
-                                    color = MaterialTheme.colorScheme.primary,
-                                )
-                                Text(
-                                    text = stringResource(
-                                        if (state == SearchBodyState.VIBE_LOADING) {
-                                            R.string.search_ai_thinking
-                                        } else {
-                                            R.string.search_loading_fast
-                                        },
-                                    ),
-                                    style = LoopaExpressiveText.MonoMetaLabel,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    ExpressiveMorphingPolygonLoader(
+                                        size = 28.dp,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                    Text(
+                                        text = stringResource(
+                                            if (state == SearchBodyState.VIBE_LOADING) {
+                                                R.string.search_ai_thinking
+                                            } else {
+                                                R.string.search_loading_fast
+                                            },
+                                        ),
+                                        style = LoopaExpressiveText.MonoMetaLabel,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                WavyLinearProgressBar(
+                                    progress = 1f,
+                                    activeColor = MaterialTheme.colorScheme.primary,
+                                    trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                    height = 14.dp,
+                                    amplitudeDp = 3.0.dp,
+                                    wavelengthDp = 20.dp,
+                                    speedMs = 1250,
+                                    showThumb = false,
                                 )
                             }
                             repeat(2) {
@@ -958,6 +991,8 @@ private fun PersonalizedRecPosterCard(
     val expressive = LoopaThemeTokens.expressive
     val bentoMenu = LocalBentoMediaMenuController.current
     val haptic = LocalHapticFeedback.current
+    val quickActionsLabel = stringResource(R.string.cd_quick_actions)
+    val cardInteraction = remember { MutableInteractionSource() }
     var cardBounds by remember { mutableStateOf(Rect.Zero) }
     Surface(
         shape = RoundedCornerShape(24.dp),
@@ -965,9 +1000,21 @@ private fun PersonalizedRecPosterCard(
         modifier = modifier
             .loopaSharedBounds("media_${item.id}")
             .onGloballyPositioned { cardBounds = it.boundsInRoot() }
+            .expressivePressBounce(cardInteraction, pressedScale = 0.945f)
             .themeCascadeWave()
+            .semantics {
+                customActions = listOf(
+                    CustomAccessibilityAction(quickActionsLabel) {
+                        bentoMenu?.open(item, cardBounds)
+                        true
+                    },
+                )
+            }
             .combinedClickable(
+                interactionSource = cardInteraction,
+                indication = null,
                 onClick = onClick,
+                onLongClickLabel = quickActionsLabel,
                 onLongClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     bentoMenu?.open(item, cardBounds)
@@ -987,7 +1034,7 @@ private fun PersonalizedRecPosterCard(
                 LoopaPosterImage(
                     remoteUrl = item.remotePosterUrl,
                     title = item.title,
-                    contentDescription = stringResource(R.string.cd_open_detail, item.title),
+                    contentDescription = "",
                     shape = RoundedCornerShape(16.dp),
                     duotoneTint = if (duotonePosters) expressive.duotoneTint else null,
                     modifier = Modifier.fillMaxSize(),
@@ -1106,15 +1153,29 @@ private fun FastSearchPosterCard(
     val expressive = LoopaThemeTokens.expressive
     val bentoMenu = LocalBentoMediaMenuController.current
     val haptic = LocalHapticFeedback.current
+    val quickActionsLabel = stringResource(R.string.cd_quick_actions)
+    val cardInteraction = remember { MutableInteractionSource() }
     var cardBounds by remember { mutableStateOf(Rect.Zero) }
     Surface(
         shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         modifier = modifier
             .onGloballyPositioned { cardBounds = it.boundsInRoot() }
+            .expressivePressBounce(cardInteraction, pressedScale = 0.945f)
             .themeCascadeWave()
+            .semantics {
+                customActions = listOf(
+                    CustomAccessibilityAction(quickActionsLabel) {
+                        bentoMenu?.open(item, cardBounds)
+                        true
+                    },
+                )
+            }
             .combinedClickable(
+                interactionSource = cardInteraction,
+                indication = null,
                 onClick = onClick,
+                onLongClickLabel = quickActionsLabel,
                 onLongClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     bentoMenu?.open(item, cardBounds)
@@ -1134,7 +1195,7 @@ private fun FastSearchPosterCard(
                 LoopaPosterImage(
                     remoteUrl = item.remotePosterUrl,
                     title = item.title,
-                    contentDescription = stringResource(R.string.cd_open_detail, item.title),
+                    contentDescription = "",
                     shape = RoundedCornerShape(16.dp),
                     duotoneTint = if (duotonePosters) expressive.duotoneTint else null,
                     modifier = Modifier.fillMaxSize(),
@@ -1258,21 +1319,16 @@ private fun FastSearchPosterCard(
 
 @Composable
 private fun PosterShimmerCard(modifier: Modifier = Modifier) {
-    val reducedMotion = LocalReducedMotion.current
-    val alpha = if (reducedMotion) {
-        0.55f
-    } else {
-        val infinite = rememberInfiniteTransition(label = "poster_shimmer")
-        infinite.animateFloat(
-            initialValue = 0.35f,
-            targetValue = 0.75f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(900, easing = LinearEasing),
-                repeatMode = RepeatMode.Reverse,
-            ),
-            label = "shimmer_alpha",
-        ).value
-    }
+    val infinite = rememberInfiniteTransition(label = "poster_shimmer")
+    val alpha by infinite.animateFloat(
+        initialValue = 0.45f,
+        targetValue = 0.85f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(700, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "shimmer_alpha",
+    )
 
     Surface(
         shape = RoundedCornerShape(24.dp),

@@ -321,13 +321,11 @@ class Phase3ComponentsAndDataUnitTest {
 
         store.setPalette(ExpressivePalette.CYAN_SURGE)
         store.setThemeMode(ThemeMode.DARK)
-        store.setReducedMotion(true)
         store.setDuotonePosters(true)
 
         val prefs = store.preferencesFlow.first()
         assertEquals(ExpressivePalette.CYAN_SURGE, prefs.palette)
         assertEquals(ThemeMode.DARK, prefs.themeMode)
-        assertTrue(prefs.reducedMotion)
         assertFalse(prefs.useDynamicColor)
         assertTrue(prefs.duotonePosters)
 

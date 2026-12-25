@@ -1,31 +1,41 @@
 package com.loopa.ui.components
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -38,6 +48,9 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
@@ -46,17 +59,20 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.loopa.ui.theme.BigShouldersBlackFamily
-import com.loopa.ui.theme.LocalReducedMotion
 import com.loopa.ui.theme.LoopaMotion
 import com.loopa.ui.theme.LoopaThemeTokens
 import com.loopa.ui.theme.PlayfairDisplayFamily
 import com.loopa.ui.theme.SyneDisplayFamily
+import com.loopa.ui.theme.expressivePressBounce
+import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
@@ -125,7 +141,7 @@ fun HollowOutlinedWordmark(
 }
 
 /**
- * Animated sinusoidal wavy progress indicator for AI Vibe match bars.
+ * Animated sinusoidal wavy progress indicator for series/anime progress & AI Vibe loading bars.
  */
 @Composable
 fun WavyLinearProgressBar(
@@ -134,28 +150,27 @@ fun WavyLinearProgressBar(
     activeColor: Color = Color.White,
     trackColor: Color = Color.White.copy(alpha = 0.28f),
     height: Dp = 18.dp,
+    amplitudeDp: Dp = 3.5.dp,
+    wavelengthDp: Dp = 20.dp,
+    speedMs: Int = 1650,
+    showThumb: Boolean = true,
 ) {
-    val reducedMotion = LocalReducedMotion.current
     val animatedProgress by animateFloatAsState(
         targetValue = progress.coerceIn(0f, 1f),
-        animationSpec = LoopaMotion.spatialQuick(reducedMotion),
+        animationSpec = LoopaMotion.spatialBouncy(),
         label = "wavy_linear_progress",
     )
 
-    val phase = if (reducedMotion) {
-        0f
-    } else {
-        val infinite = rememberInfiniteTransition(label = "wavy_linear_phase")
-        infinite.animateFloat(
-            initialValue = 0f,
-            targetValue = (2f * PI.toFloat()),
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 1900, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart,
-            ),
-            label = "wavy_phase",
-        ).value
-    }
+    val infinite = rememberInfiniteTransition(label = "wavy_linear_phase")
+    val phase by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = (2f * PI.toFloat()),
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = speedMs, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "wavy_phase",
+    )
 
     Canvas(
         modifier = modifier
@@ -164,19 +179,21 @@ fun WavyLinearProgressBar(
     ) {
         val midY = size.height / 2f
         val strokePx = 3.dp.toPx()
-        val thumbX = (size.width * animatedProgress).coerceIn(strokePx, size.width - strokePx)
+        val thumbX = (size.width * animatedProgress).coerceIn(strokePx, (size.width - strokePx).coerceAtLeast(strokePx))
 
-        drawLine(
-            color = trackColor,
-            start = Offset(thumbX + 6.dp.toPx(), midY),
-            end = Offset(size.width, midY),
-            strokeWidth = strokePx,
-            cap = StrokeCap.Round,
-        )
+        if (animatedProgress < 0.995f) {
+            drawLine(
+                color = trackColor,
+                start = Offset((thumbX + 6.dp.toPx()).coerceAtMost(size.width), midY),
+                end = Offset(size.width, midY),
+                strokeWidth = strokePx,
+                cap = StrokeCap.Round,
+            )
+        }
 
         if (thumbX > 4f) {
-            val amplitude = 3.8.dp.toPx()
-            val wavelength = 22.dp.toPx()
+            val amplitude = amplitudeDp.toPx()
+            val wavelength = wavelengthDp.toPx()
             val path = Path()
             var x = 0f
             while (x <= thumbX) {
@@ -191,12 +208,60 @@ fun WavyLinearProgressBar(
             )
         }
 
-        drawLine(
-            color = activeColor,
-            start = Offset(thumbX, 2.dp.toPx()),
-            end = Offset(thumbX, size.height - 2.dp.toPx()),
-            strokeWidth = 3.4.dp.toPx(),
-            cap = StrokeCap.Round,
+        if (showThumb) {
+            drawLine(
+                color = activeColor,
+                start = Offset(thumbX, 2.dp.toPx()),
+                end = Offset(thumbX, size.height - 2.dp.toPx()),
+                strokeWidth = 3.4.dp.toPx(),
+                cap = StrokeCap.Round,
+            )
+        }
+    }
+}
+
+/**
+ * Subtle living sinusoidal wavy accent divider matching Loopa's M3 Expressive motion language.
+ */
+@Composable
+fun WavyAccentDivider(
+    modifier: Modifier = Modifier,
+    color: Color = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f),
+    height: Dp = 10.dp,
+    amplitudeDp: Dp = 2.4.dp,
+    wavelengthDp: Dp = 24.dp,
+    strokeWidthDp: Dp = 2.2.dp,
+) {
+    val infinite = rememberInfiniteTransition(label = "wavy_divider")
+    val phase by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = (2f * PI.toFloat()),
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2200, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "wavy_divider_phase",
+    )
+
+    Canvas(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(height),
+    ) {
+        val midY = size.height / 2f
+        val ampPx = amplitudeDp.toPx()
+        val wavePx = wavelengthDp.toPx()
+        val path = Path()
+        var x = 0f
+        while (x <= size.width) {
+            val y = midY + sin((x / wavePx) * 2f * PI.toFloat() - phase) * ampPx
+            if (x == 0f) path.moveTo(x, y) else path.lineTo(x, y)
+            x += 3f
+        }
+        drawPath(
+            path = path,
+            color = color,
+            style = Stroke(width = strokeWidthDp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
         )
     }
 }
@@ -234,8 +299,8 @@ fun SlantedStickerBadge(
 }
 
 /**
- * Pill-in-Pill Segmented Toggle for dual-mode switches (Fast/AI Vibe, List/Grid) with 48dp touch targets
- * and compositor-only color/alpha transitions.
+ * Pill-in-Pill Segmented Toggle for dual-mode switches (Fast/AI Vibe, List/Grid, Yes/No)
+ * with a bouncy sliding spring pill indicator and 48dp touch targets.
  */
 @Composable
 fun PillInPillToggle(
@@ -252,47 +317,99 @@ fun PillInPillToggle(
     leftTestTag: String = "pill_toggle_left",
     rightTestTag: String = "pill_toggle_right",
 ) {
-    val reducedMotion = LocalReducedMotion.current
+    val density = LocalDensity.current
+    val activeIdx = if (leftSelected) 0 else 1
+    val itemBounds = remember { mutableStateMapOf<Int, Triple<Float, Float, Float>>() }
+    val indicatorX = remember { Animatable(0f) }
+    val indicatorWidth = remember { Animatable(0f) }
+    val indicatorHeight = remember { Animatable(0f) }
+    var hasSnapped by remember { mutableStateOf(false) }
+    val activeBounds = itemBounds[activeIdx]
+
+    LaunchedEffect(activeIdx, activeBounds) {
+        val (targetX, targetW, targetH) = activeBounds ?: return@LaunchedEffect
+        if (!hasSnapped) {
+            indicatorX.snapTo(targetX)
+            indicatorWidth.snapTo(targetW)
+            indicatorHeight.snapTo(targetH)
+            hasSnapped = true
+        } else {
+            val slideSpring = spring<Float>(dampingRatio = 0.50f, stiffness = 430f)
+            val widthSpring = spring<Float>(dampingRatio = 0.56f, stiffness = 460f)
+            launch { indicatorX.animateTo(targetX, slideSpring) }
+            launch { indicatorWidth.animateTo(targetW, widthSpring) }
+            indicatorHeight.snapTo(targetH)
+        }
+    }
+
     Surface(
         shape = CircleShape,
         color = containerColor,
         modifier = modifier.defaultMinSize(minHeight = 48.dp),
     ) {
-        Row(
+        Box(
             modifier = Modifier.padding(4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            contentAlignment = Alignment.CenterStart,
         ) {
-            listOf(
-                Triple(leftLabel, leftSelected, onSelectLeft to leftTestTag),
-                Triple(rightLabel, !leftSelected, onSelectRight to rightTestTag),
-            ).forEach { (label, selected, pair) ->
-                val bg by animateColorAsState(
-                    targetValue = if (selected) activePillColor else Color.Transparent,
-                    animationSpec = LoopaMotion.effectsSnappy(reducedMotion),
-                    label = "pill_toggle_bg",
-                )
-                val fg by animateColorAsState(
-                    targetValue = if (selected) activeContentColor else inactiveContentColor,
-                    animationSpec = LoopaMotion.effectsSnappy(reducedMotion),
-                    label = "pill_toggle_fg",
-                )
+            if (hasSnapped && indicatorWidth.value > 0f && indicatorHeight.value > 0f) {
                 Box(
                     modifier = Modifier
-                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                        .offset { IntOffset(indicatorX.value.roundToInt(), 0) }
+                        .width(with(density) { indicatorWidth.value.toDp() })
+                        .height(with(density) { indicatorHeight.value.toDp() })
                         .clip(CircleShape)
-                        .background(bg)
-                        .clickable(role = Role.RadioButton, onClick = pair.first)
-                        .padding(horizontal = 16.dp, vertical = 10.dp)
-                        .testTag(pair.second),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = fg,
-                        maxLines = 1,
+                        .background(activePillColor),
+                )
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                listOf(
+                    Triple(leftLabel, leftSelected, onSelectLeft to leftTestTag),
+                    Triple(rightLabel, !leftSelected, onSelectRight to rightTestTag),
+                ).forEachIndexed { idx, (label, selected, pair) ->
+                    val interactionSource = remember { MutableInteractionSource() }
+                    val fallbackBg = if (!hasSnapped && selected) activePillColor else Color.Transparent
+                    val fg by animateColorAsState(
+                        targetValue = if (selected) activeContentColor else inactiveContentColor,
+                        animationSpec = LoopaMotion.effectsSnappy(),
+                        label = "pill_toggle_fg",
                     )
+                    Box(
+                        modifier = Modifier
+                            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                            .onGloballyPositioned { coords ->
+                                val next = Triple(
+                                    coords.positionInParent().x,
+                                    coords.size.width.toFloat(),
+                                    coords.size.height.toFloat(),
+                                )
+                                if (itemBounds[idx] != next) {
+                                    itemBounds[idx] = next
+                                }
+                            }
+                            .expressivePressBounce(interactionSource, pressedScale = 0.94f)
+                            .clip(CircleShape)
+                            .background(fallbackBg)
+                            .clickable(
+                                interactionSource = interactionSource,
+                                indication = null,
+                                role = Role.RadioButton,
+                                onClick = pair.first,
+                            )
+                            .padding(horizontal = 16.dp, vertical = 10.dp)
+                            .testTag(pair.second),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = fg,
+                            maxLines = 1,
+                        )
+                    }
                 }
             }
         }
@@ -308,31 +425,25 @@ fun ExpressiveMorphingPolygonLoader(
     size: Dp = 58.dp,
     color: Color = LoopaThemeTokens.expressive.stageBg,
 ) {
-    val reducedMotion = LocalReducedMotion.current
-    val (morph, rotation) = if (reducedMotion) {
-        0.5f to 0f
-    } else {
-        val infinite = rememberInfiniteTransition(label = "morph_loader")
-        val m = infinite.animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(1350, easing = LinearEasing),
-                repeatMode = RepeatMode.Reverse,
-            ),
-            label = "morph_depth",
-        ).value
-        val r = infinite.animateFloat(
-            initialValue = 0f,
-            targetValue = 360f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(2800, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart,
-            ),
-            label = "morph_rotation",
-        ).value
-        m to r
-    }
+    val infinite = rememberInfiniteTransition(label = "morph_loader")
+    val morph by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1350, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "morph_depth",
+    )
+    val rotation by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(2800, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "morph_rotation",
+    )
 
     Canvas(modifier = modifier.size(size)) {
         val cx = this.size.width / 2f

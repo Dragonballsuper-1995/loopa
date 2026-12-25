@@ -91,7 +91,7 @@ private val ElectricLavenderLightScheme = lightColorScheme(
     surfaceContainer = Color(0xFFEED9FF),
     surfaceContainerHigh = Color(0xFFE4C6FF),
     surfaceContainerHighest = Color(0xFFD9B2FF),
-    outline = Color(0xFF7B6194),
+    outline = Color(0xFF72568C),
     outlineVariant = Color(0xFFD0B2EC),
 )
 
@@ -164,7 +164,7 @@ private val ElectricLavenderExpressiveLight = LoopaExpressiveColors(
     statInactiveBg = Color(0xFF221633),
     onStatInactive = Color(0xFFCBB6E8),
     stickerBg = Color(0xFF00A8E8),
-    onSticker = Color(0xFFFFFFFF),
+    onSticker = Color(0xFF021724),
     duotoneTint = Color(0xFF9C4DFF),
     vividInputBarBg = Color(0xFF00AEFF),
     onVividInputBar = Color(0xFF031926),
@@ -214,7 +214,7 @@ private val CobaltCoralLightScheme = lightColorScheme(
     surfaceContainer = Color(0xFFE2EAFF),
     surfaceContainerHigh = Color(0xFFD5E0FF),
     surfaceContainerHighest = Color(0xFFC7D5FF),
-    outline = Color(0xFF6B779B),
+    outline = Color(0xFF626E94),
     outlineVariant = Color(0xFFBEC8E6),
 )
 
@@ -369,7 +369,7 @@ private val SolarAmberLightScheme = lightColorScheme(
     onPrimary = Color(0xFFFFEDE4),
     primaryContainer = Color(0xFFFFB27D),
     onPrimaryContainer = Color(0xFF2E0D00),
-    secondary = Color(0xFFD9532F),
+    secondary = Color(0xFFBE4018),
     onSecondary = Color(0xFFFFFFFF),
     secondaryContainer = Color(0xFFFFDBD0),
     onSecondaryContainer = Color(0xFF3D0C00),
@@ -428,10 +428,10 @@ private fun solarAmberExpressive(dark: Boolean) = ElectricLavenderExpressiveLigh
     breathingWaveTrack = Color(0xFF692B12),
     orchidSheetBg = if (dark) Color(0xFF24120B) else Color(0xFFFFF5EE),
     onOrchidSheet = if (dark) Color(0xFFFFEDE2) else Color(0xFF261209),
-    royalSquircleBg = Color(0xFFE05224),
+    royalSquircleBg = Color(0xFFBE4018),
     onRoyalSquircle = Color(0xFFFFFFFF),
     scrubberTrack = if (dark) Color(0xFF592B19) else Color(0xFFFFD0B5),
-    scrubberThumb = Color(0xFFE05224),
+    scrubberThumb = Color(0xFFBE4018),
     toolbarBg = Color(0xFFFFAF78),
     onToolbar = Color(0xFF2B0B00),
     splitButtonBg = Color(0xFF5C1C00),
@@ -549,6 +549,6 @@ fun paletteSwatchPreview(palette: ExpressivePalette): Triple<Color, Color, Color
     ExpressivePalette.ELECTRIC_LAVENDER -> Triple(Color(0xFFCA94FF), Color(0xFF3A006E), Color(0xFFEAFF96))
     ExpressivePalette.COBALT_CORAL -> Triple(Color(0xFF0E42E0), Color(0xFFFF6B63), Color(0xFF00B2FF))
     ExpressivePalette.ACID_CARDFOLIO -> Triple(Color(0xFFEAFF96), Color(0xFF0C0C0E), Color(0xFF9FA8FF))
-    ExpressivePalette.SOLAR_AMBER -> Triple(Color(0xFFFFA970), Color(0xFF4D1700), Color(0xFFE05224))
+    ExpressivePalette.SOLAR_AMBER -> Triple(Color(0xFFFFA970), Color(0xFF4D1700), Color(0xFFBE4018))
     ExpressivePalette.CYAN_SURGE -> Triple(Color(0xFF33C4FF), Color(0xFF0B1433), Color(0xFF989BFF))
 }

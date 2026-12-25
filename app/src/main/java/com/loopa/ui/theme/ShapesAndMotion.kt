@@ -5,8 +5,11 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.SpringSpec
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -15,7 +18,12 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.interaction.InteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.foundation.shape.GenericShape
@@ -26,8 +34,12 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -163,70 +175,158 @@ fun Modifier.microDotBackground(
 }
 
 object LoopaMotion {
-    fun <T> spatialBouncy(reducedMotion: Boolean): SpringSpec<T> = if (reducedMotion) {
-        spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium)
-    } else {
-        spring(dampingRatio = 0.58f, stiffness = 420f)
-    }
+    /** Matches website `--spring-bouncy: cubic-bezier(0.34, 1.56, 0.64, 1)`. */
+    val WebsiteSpringEasing = CubicBezierEasing(0.34f, 1.56f, 0.64f, 1f)
 
-    fun <T> spatialQuick(reducedMotion: Boolean): SpringSpec<T> = if (reducedMotion) {
-        spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessHigh)
-    } else {
-        spring(dampingRatio = 0.72f, stiffness = 620f)
-    }
+    /** Matches website `--spring-quick: cubic-bezier(0.22, 1.24, 0.36, 1)`. */
+    val WebsiteQuickEasing = CubicBezierEasing(0.22f, 1.24f, 0.36f, 1f)
 
-    fun <T> effectsSnappy(reducedMotion: Boolean): SpringSpec<T> = if (reducedMotion) {
-        spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessHigh)
-    } else {
+    /** Matches website `--ease-snappy: cubic-bezier(0.2, 0, 0, 1)`. */
+    val WebsiteSnappyEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
+
+    /** Matches website `morphEmerge` / `detailModalIn` curve. */
+    val WebsiteEmergeEasing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)
+
+    /** Matches website `morphCollapse` curve. */
+    val WebsiteCollapseEasing = CubicBezierEasing(0.32f, 0f, 0.67f, 0f)
+
+    /** Primary bouncy spring physics for pills, cards, FAB, islands, and indicators. */
+    fun <T> spatialBouncy(): SpringSpec<T> =
+        spring(dampingRatio = 0.50f, stiffness = 380f)
+
+    /** Quick playful spring for micro-interactions and press feedback. */
+    fun <T> spatialQuick(): SpringSpec<T> =
+        spring(dampingRatio = 0.62f, stiffness = 540f)
+
+    /** Snappy non-overshooting spring for color/alpha transitions. */
+    fun <T> effectsSnappy(): SpringSpec<T> =
         spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 900f)
-    }
 
-    fun primaryEnterTransition(reducedMotion: Boolean): EnterTransition = if (reducedMotion) {
-        EnterTransition.None
-    } else {
-        fadeIn(animationSpec = tween(durationMillis = 180)) +
+    /** Matches website `@keyframes primarySwitch` (~320ms bouncy cross-transition). */
+    fun primaryEnterTransition(): EnterTransition =
+        fadeIn(animationSpec = tween(durationMillis = 200, easing = WebsiteSnappyEasing)) +
             scaleIn(
-                initialScale = 0.955f,
-                animationSpec = spring(dampingRatio = 0.56f, stiffness = 440f),
+                initialScale = 0.945f,
+                animationSpec = spring(dampingRatio = 0.54f, stiffness = 410f),
             ) +
             slideInVertically(
-                animationSpec = spring(dampingRatio = 0.58f, stiffness = 440f),
-            ) { (it * 0.025f).toInt().coerceIn(20, 52) }
-    }
+                animationSpec = spring(dampingRatio = 0.54f, stiffness = 410f),
+            ) { (it * 0.028f).toInt().coerceIn(22, 56) }
 
-    fun primaryExitTransition(reducedMotion: Boolean): ExitTransition = if (reducedMotion) {
-        ExitTransition.None
-    } else {
-        fadeOut(animationSpec = tween(durationMillis = 110)) +
-            scaleOut(targetScale = 0.985f, animationSpec = tween(durationMillis = 110))
-    }
+    fun primaryExitTransition(): ExitTransition =
+        fadeOut(animationSpec = tween(durationMillis = 120, easing = WebsiteCollapseEasing)) +
+            scaleOut(targetScale = 0.98f, animationSpec = tween(durationMillis = 120))
 
-    fun morphBoundsSpring(reducedMotion: Boolean): SpringSpec<Rect> = if (reducedMotion) {
-        spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 10_000f)
-    } else {
-        spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)
-    }
+    fun morphBoundsSpring(): SpringSpec<Rect> =
+        spring(dampingRatio = 0.58f, stiffness = 360f)
 
-    fun secondaryEnterTransition(reducedMotion: Boolean): EnterTransition = if (reducedMotion) {
-        EnterTransition.None
-    } else {
+    /**
+     * Matches website `morph-emerge` collection opening animation anchored at the tapped card's
+     * normalized viewport center (`TransformOrigin` clamped to 0.1..0.9).
+     */
+    fun collectionEnterTransition(origin: TransformOrigin): EnterTransition =
         scaleIn(
-            initialScale = 0.92f,
-            animationSpec = spring(
-                dampingRatio = Spring.DampingRatioNoBouncy,
-                stiffness = Spring.StiffnessMediumLow,
-            ),
-        ) + fadeIn(animationSpec = tween(durationMillis = 220))
+            initialScale = 0.80f,
+            transformOrigin = origin,
+            animationSpec = spring(dampingRatio = 0.58f, stiffness = 400f),
+        ) + fadeIn(animationSpec = tween(durationMillis = 220, easing = WebsiteEmergeEasing))
+
+    /**
+     * Matches website `morph-collapse` collection closing animation shrinking cleanly back into
+     * the originating collection card's bounds.
+     */
+    fun collectionExitTransition(origin: TransformOrigin): ExitTransition =
+        scaleOut(
+            targetScale = 0.86f,
+            transformOrigin = origin,
+            animationSpec = tween(durationMillis = 210, easing = WebsiteCollapseEasing),
+        ) + fadeOut(animationSpec = tween(durationMillis = 190, easing = WebsiteCollapseEasing))
+
+    /** Bouncy spring entrance for secondary detail destinations (matching `detailModalIn`). */
+    fun secondaryEnterTransition(): EnterTransition =
+        scaleIn(
+            initialScale = 0.90f,
+            animationSpec = spring(dampingRatio = 0.58f, stiffness = 410f),
+        ) + slideInVertically(
+            animationSpec = spring(dampingRatio = 0.60f, stiffness = 410f),
+        ) { (it * 0.032f).toInt().coerceIn(24, 60) } +
+            fadeIn(animationSpec = tween(durationMillis = 210, easing = WebsiteEmergeEasing))
+
+    fun secondaryExitTransition(): ExitTransition =
+        scaleOut(
+            targetScale = 0.90f,
+            animationSpec = tween(durationMillis = 190, easing = WebsiteCollapseEasing),
+        ) + slideOutVertically(animationSpec = tween(durationMillis = 190, easing = WebsiteCollapseEasing)) { it / 16 } +
+            fadeOut(animationSpec = tween(durationMillis = 180, easing = WebsiteCollapseEasing))
+
+    /** Computes normalized viewport origin matching Website's `captureMorphOrigin(el)`. */
+    fun computeMorphOrigin(cardCenter: Offset, rootWidth: Float, rootHeight: Float): TransformOrigin {
+        if (rootWidth <= 1f || rootHeight <= 1f || cardCenter == Offset.Zero) {
+            return TransformOrigin.Center
+        }
+        val cx = (cardCenter.x / rootWidth).coerceIn(0.10f, 0.90f)
+        val cy = (cardCenter.y / rootHeight).coerceIn(0.10f, 0.90f)
+        return TransformOrigin(cx, cy)
+    }
+}
+
+/**
+ * Tactile compositor-only press squish & spring overshoot rebound for cards, pills, and buttons.
+ */
+@Composable
+fun Modifier.expressivePressBounce(
+    interactionSource: InteractionSource,
+    pressedScale: Float = 0.945f,
+): Modifier {
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) pressedScale else 1f,
+        animationSpec = if (isPressed) {
+            tween(durationMillis = 75, easing = LoopaMotion.WebsiteSnappyEasing)
+        } else {
+            spring(dampingRatio = 0.44f, stiffness = 460f)
+        },
+        label = "expressive_press_scale",
+    )
+    return this.graphicsLayer {
+        scaleX = scale
+        scaleY = scale
+    }
+}
+
+/**
+ * Staggered spring entrance matching Loopa's lively card cascade when a view or collection opens.
+ */
+@Composable
+fun Modifier.loopaStaggeredEntrance(
+    index: Int,
+    triggerKey: Any? = Unit,
+    baseDelayMs: Long = 36L,
+    maxIndex: Int = 8,
+    offsetYDp: Float = 20f,
+    initialScale: Float = 0.92f,
+): Modifier {
+    val alpha = remember(triggerKey) { Animatable(0f) }
+    val scale = remember(triggerKey) { Animatable(initialScale) }
+    val translateY = remember(triggerKey) { Animatable(offsetYDp) }
+    val cappedIndex = index.coerceIn(0, maxIndex)
+
+    LaunchedEffect(triggerKey, cappedIndex) {
+        alpha.snapTo(0f)
+        scale.snapTo(initialScale)
+        translateY.snapTo(offsetYDp)
+        val delayMs = cappedIndex * baseDelayMs
+        if (delayMs > 0L) delay(delayMs)
+        launch { alpha.animateTo(1f, tween(durationMillis = 200, easing = LoopaMotion.WebsiteEmergeEasing)) }
+        launch { scale.animateTo(1f, spring(dampingRatio = 0.56f, stiffness = 410f)) }
+        launch { translateY.animateTo(0f, spring(dampingRatio = 0.58f, stiffness = 410f)) }
     }
 
-    fun secondaryExitTransition(reducedMotion: Boolean): ExitTransition = if (reducedMotion) {
-        ExitTransition.None
-    } else {
-        scaleOut(
-            targetScale = 0.88f,
-            animationSpec = tween(durationMillis = 220),
-        ) + slideOutVertically(animationSpec = tween(durationMillis = 220)) { it / 14 } +
-            fadeOut(animationSpec = tween(durationMillis = 200))
+    return this.graphicsLayer {
+        this.alpha = alpha.value
+        scaleX = scale.value
+        scaleY = scale.value
+        translationY = translateY.value.dp.toPx()
     }
 }
 
