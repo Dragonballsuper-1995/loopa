@@ -54,7 +54,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -123,6 +127,7 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val ioScope = rememberCoroutineScope()
     val expressive = LoopaThemeTokens.expressive
     val cascadeController = LocalThemeCascadeController.current
     val prefs = uiState.themePreferences
@@ -136,14 +141,22 @@ fun SettingsScreen(
         contract = ActivityResultContracts.CreateDocument("application/octet-stream"),
     ) { uri ->
         if (uri != null) {
-            runCatching {
-                val (payload, count) = if (pendingExportFormat == "csv") onBuildCsvExport() else onBuildJsonExport()
-                context.contentResolver.openOutputStream(uri)?.use { stream ->
-                    stream.write(payload.toByteArray(Charsets.UTF_8))
+            val exportFormat = pendingExportFormat
+            ioScope.launch {
+                val result = runCatching {
+                    withContext(Dispatchers.IO) {
+                        val (payload, count) = if (exportFormat == "csv") onBuildCsvExport() else onBuildJsonExport()
+                        context.contentResolver.openOutputStream(uri)?.use { stream ->
+                            stream.write(payload.toByteArray(Charsets.UTF_8))
+                        }
+                        count
+                    }
                 }
-                onStatusMessage(context.getString(R.string.settings_export_success, count))
-            }.onFailure { err ->
-                onStatusMessage(context.getString(R.string.settings_portability_error, err.message ?: "IO"))
+                result.onSuccess { count ->
+                    onStatusMessage(context.getString(R.string.settings_export_success, count))
+                }.onFailure { err ->
+                    onStatusMessage(context.getString(R.string.settings_portability_error, err.message ?: "IO"))
+                }
             }
         }
     }
@@ -152,11 +165,17 @@ fun SettingsScreen(
         contract = ActivityResultContracts.OpenDocument(),
     ) { uri ->
         if (uri != null) {
-            runCatching {
-                val raw = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }.orEmpty()
-                onImportRawPayload(raw)
-            }.onFailure { err ->
-                onStatusMessage(context.getString(R.string.settings_portability_error, err.message ?: "IO"))
+            ioScope.launch {
+                val result = runCatching {
+                    withContext(Dispatchers.IO) {
+                        context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }.orEmpty()
+                    }
+                }
+                result.onSuccess { raw ->
+                    onImportRawPayload(raw)
+                }.onFailure { err ->
+                    onStatusMessage(context.getString(R.string.settings_portability_error, err.message ?: "IO"))
+                }
             }
         }
     }
@@ -474,12 +493,12 @@ fun SettingsScreen(
                             val selected = !prefs.useDynamicColor && prefs.palette == palette
                             val (stageColor, pillColor, accentColor) = paletteSwatchPreview(palette)
 
-                            var swatchOrigin by remember { mutableStateOf(Offset.Zero) }
+                            val swatchOriginRef = remember { com.loopa.ui.components.BoundsRef(Offset.Zero) }
                             val swatchInteraction = remember { MutableInteractionSource() }
                             Surface(
                                 onClick = {
                                     if (cascadeController != null) {
-                                        cascadeController.trigger(swatchOrigin) {
+                                        cascadeController.trigger(swatchOriginRef.value) {
                                             onPaletteChange(palette)
                                         }
                                     } else {
@@ -495,7 +514,7 @@ fun SettingsScreen(
                                 },
                                 modifier = Modifier
                                     .width(144.dp)
-                                    .onGloballyPositioned { swatchOrigin = it.boundsInRoot().center }
+                                    .onGloballyPositioned { swatchOriginRef.value = it.boundsInRoot().center }
                                     .expressivePressBounce(swatchInteraction, pressedScale = 0.94f)
                                     .themeCascadeWave()
                                     .semantics {
@@ -607,12 +626,12 @@ fun SettingsScreen(
                                 ThemeMode.LIGHT -> R.drawable.ic_ms_light_mode
                                 ThemeMode.DARK -> R.drawable.ic_ms_dark_mode
                             }
-                            var modeOrigin by remember { mutableStateOf(Offset.Zero) }
+                            val modeOriginRef = remember { com.loopa.ui.components.BoundsRef(Offset.Zero) }
                             val modeInteraction = remember { MutableInteractionSource() }
                             Surface(
                                 onClick = {
                                     if (cascadeController != null) {
-                                        cascadeController.trigger(modeOrigin) {
+                                        cascadeController.trigger(modeOriginRef.value) {
                                             onThemeModeChange(mode)
                                         }
                                     } else {
@@ -633,7 +652,7 @@ fun SettingsScreen(
                                 },
                                 modifier = Modifier
                                     .height(48.dp)
-                                    .onGloballyPositioned { modeOrigin = it.boundsInRoot().center }
+                                    .onGloballyPositioned { modeOriginRef.value = it.boundsInRoot().center }
                                     .expressivePressBounce(modeInteraction, pressedScale = 0.93f)
                                     .semantics {
                                         this.selected = selected

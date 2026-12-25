@@ -60,9 +60,7 @@ export function authorizeClient(request, env) {
   const expectedKey = env.LOOPA_CLIENT_KEY;
   if (!expectedKey) return true; // If key is not configured in env, pass through
 
-  const url = new URL(request.url);
-  const paramKey = url.searchParams.get('k') || url.searchParams.get('key') || url.searchParams.get('client_key');
+  // Strictly read client key from header — never accept ?k= secrets in query URLs
   const headerKey = request.headers.get('X-Loopa-Client-Key');
-
-  return paramKey === expectedKey || headerKey === expectedKey;
+  return headerKey === expectedKey;
 }

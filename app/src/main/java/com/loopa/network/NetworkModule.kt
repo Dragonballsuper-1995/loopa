@@ -3,7 +3,6 @@ package com.loopa.network
 import android.content.Context
 import com.loopa.app.BuildConfig
 import com.squareup.moshi.Moshi
-import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import io.github.jan.supabase.auth.Auth
 import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.postgrest.Postgrest
@@ -86,9 +85,7 @@ object NetworkModule {
         }
     }
 
-    internal val moshi: Moshi = Moshi.Builder()
-        .add(KotlinJsonAdapterFactory())
-        .build()
+    internal val moshi: Moshi = Moshi.Builder().build()
 
     private fun createOkHttpClient(cache: Cache? = null): OkHttpClient {
         val proxyHost = resolveAiProxyBaseUrl().toHttpUrlOrNull()?.host
@@ -123,12 +120,22 @@ object NetworkModule {
     var okHttpClient: OkHttpClient = createOkHttpClient()
         private set
 
+    @Volatile
+    private var isInitialized: Boolean = false
+
     fun initialize(context: Context) {
-        try {
-            val cacheDir = File(context.cacheDir, "loopa_http_cache")
-            val cache = Cache(cacheDir, 30L * 1024 * 1024) // 30 MB
-            okHttpClient = createOkHttpClient(cache)
-        } catch (_: Exception) {
+        if (isInitialized) return
+        synchronized(this) {
+            if (isInitialized) return
+            try {
+                val previous = okHttpClient
+                val cacheDir = File(context.cacheDir, "loopa_http_cache")
+                val cache = Cache(cacheDir, 30L * 1024 * 1024) // 30 MB
+                okHttpClient = createOkHttpClient(cache)
+                previous.connectionPool.evictAll()
+                isInitialized = true
+            } catch (_: Exception) {
+            }
         }
         prewarmConnections()
     }

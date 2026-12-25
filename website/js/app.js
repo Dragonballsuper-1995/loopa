@@ -1,13 +1,13 @@
-import { loadLocale, t, toggleDirection, setDirection, getDirection } from './i18n.js?v=27';
-import { exportToJson, exportToCsv, parseImportPayload, downloadFile } from './portability.js?v=27';
-import { LoopaBackendAdapter, DefaultLoopaBackendAdapter, DEFAULT_CUSTOM_COLLECTIONS } from './backend-adapter.js?v=27';
+import { loadLocale, t, toggleDirection, setDirection, getDirection } from './i18n.js?v=29';
+import { exportToJson, exportToCsv, parseImportPayload, downloadFile } from './portability.js?v=29';
+import { LoopaBackendAdapter, DefaultLoopaBackendAdapter, DEFAULT_CUSTOM_COLLECTIONS } from './backend-adapter.js?v=29';
 import {
   COLLECTION_ICON_IDS,
   DEFAULT_COLLECTION_ICON,
   normalizeCollectionIcon,
   getCollectionIconLabel,
   renderCollectionIconSvg,
-} from './collection-icons.js?v=27';
+} from './collection-icons.js?v=29';
 
 const root = typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : {});
 const storage = (() => {
@@ -63,39 +63,42 @@ function cleanImageUrl(url) {
   return trimmed;
 }
 
-function renderPosterMedia(url, title, { fallbackClass = '', loadingAttr = '', imgStyle = '' } = {}) {
+function renderPosterMedia(url, title, { fallbackClass = '', loadingAttr = 'lazy', imgStyle = '' } = {}) {
   const cleanUrl = cleanImageUrl(url);
   const safeTitle = esc(title || 'Untitled');
   if (!cleanUrl) {
     return `<div class="poster-title-fallback ${fallbackClass}">${safeTitle}</div>`;
   }
-  const loading = loadingAttr ? ` loading="${loadingAttr}"` : ' decoding="async"';
+  const loading = loadingAttr ? ` loading="${loadingAttr}" decoding="async"` : ' decoding="async"';
   const style = imgStyle ? ` style="${imgStyle}"` : '';
   return `
-    <img src="${esc(cleanUrl)}" alt="${safeTitle}"${loading}${style} onerror="window.LoopaImgErr(this)" />
+    <img class="loopa-poster-img" src="${esc(cleanUrl)}" alt="${safeTitle}"${loading}${style} />
     <div class="poster-title-fallback ${fallbackClass}" hidden>${safeTitle}</div>
   `;
 }
 
-if (typeof window !== 'undefined') {
-  window.LoopaImgErr = (img) => {
-    if (!img) return;
-    if (!img.dataset.proxyTried && root.API?.proxyPosterFallback) {
-      const proxyUrl = root.API.proxyPosterFallback(img.src);
+if (typeof document !== 'undefined' && !window._loopaImgErrListenerBound) {
+  window._loopaImgErrListenerBound = true;
+  document.addEventListener('error', (ev) => {
+    const target = ev.target;
+    if (!(target instanceof HTMLImageElement)) return;
+    if (!target.classList.contains('loopa-poster-img') && !target.classList.contains('detail-backdrop')) return;
+    if (!target.dataset.proxyTried && root.API?.proxyPosterFallback) {
+      const proxyUrl = root.API.proxyPosterFallback(target.src);
       if (proxyUrl) {
-        img.dataset.proxyTried = '1';
-        img.src = proxyUrl;
+        target.dataset.proxyTried = '1';
+        target.src = proxyUrl;
         return;
       }
     }
-    img.style.display = 'none';
-    const box = img.parentElement;
+    target.style.display = 'none';
+    const box = target.parentElement;
     if (box) {
       box.classList.add('poster-fallback-active');
       const fallback = box.querySelector('.poster-title-fallback');
       if (fallback) fallback.hidden = false;
     }
-  };
+  }, true);
 }
 
 function readJsonList(key) {
@@ -284,29 +287,51 @@ function bounceFloatingIslands() {
 function syncNavPillIndicators({ animate = false } = {}) {
   if (typeof document === 'undefined') return;
   const noAnim = !animate;
-  document.querySelectorAll('.nav-center-links, .mobile-bottom-pill').forEach((container) => {
+  const containers = Array.from(document.querySelectorAll('.nav-center-links, .mobile-bottom-pill'));
+
+  // Batch Phase 1: Read all layout geometry upfront (prevents layout thrashing / forced reflow)
+  const measurements = [];
+  for (const container of containers) {
     const indicator = container.querySelector('.nav-pill-indicator');
     const activeBtn = container.querySelector('.nav-link-item.active');
-    if (!indicator || !activeBtn) return;
+    if (!indicator || !activeBtn) continue;
     const w = activeBtn.offsetWidth;
     const h = activeBtn.offsetHeight;
-    if (w === 0 || h === 0) return;
-    const x = activeBtn.offsetLeft;
-    const isInitialSnap = container.dataset.pillReady !== '1';
-    if (isInitialSnap || noAnim) {
-      indicator.style.transition = 'none';
-      indicator.style.width = `${w}px`;
-      indicator.style.height = `${h}px`;
-      indicator.style.transform = `translate3d(${x}px, -50%, 0)`;
-      void indicator.offsetWidth;
-      container.dataset.pillReady = '1';
-      indicator.style.transition = '';
-    } else {
-      indicator.style.width = `${w}px`;
-      indicator.style.height = `${h}px`;
-      indicator.style.transform = `translate3d(${x}px, -50%, 0)`;
+    if (w === 0 || h === 0) continue;
+    measurements.push({
+      container,
+      indicator,
+      x: activeBtn.offsetLeft,
+      w,
+      h,
+      isInitialSnap: container.dataset.pillReady !== '1',
+    });
+  }
+
+  // Batch Phase 2: Write geometry onto a single seamless capsule (zero DPR seams, zero cap gaps)
+  for (const m of measurements) {
+    if (m.indicator._pillSnapRaf) {
+      cancelAnimationFrame(m.indicator._pillSnapRaf);
+      m.indicator._pillSnapRaf = null;
     }
-  });
+    const applyGeometry = () => {
+      m.indicator.style.width = `${m.w}px`;
+      m.indicator.style.height = `${m.h}px`;
+      m.indicator.style.transform = `translate3d(${m.x}px, -50%, 0)`;
+    };
+    if (m.isInitialSnap || noAnim) {
+      m.indicator.style.transition = 'none';
+      applyGeometry();
+      m.container.dataset.pillReady = '1';
+      m.indicator._pillSnapRaf = requestAnimationFrame(() => {
+        m.indicator._pillSnapRaf = null;
+        m.indicator.style.transition = '';
+      });
+    } else {
+      m.indicator.style.transition = '';
+      applyGeometry();
+    }
+  }
 }
 
 function runCascadeThemeSwitch(triggerEl, updateFn) {
@@ -1252,14 +1277,14 @@ async function loadSeasonForDetail(item, seasonNumber) {
 }
 
 const BUILTIN_CURATED_PICKS = [
-  { id: 'curated_dune2', provider: 'tmdb', numericId: 693134, mediaType: 'movie', title: 'Dune: Part Two', releaseYear: 2024, communityScore: 8.3, poster: './assets/fallback-odyssey.webp?v=27', aiReasoning: 'Grand desert sci-fi epic with sweeping cinematography.' },
-  { id: 'curated_severance', provider: 'tmdb', numericId: 95396, mediaType: 'tv', title: 'Severance', releaseYear: 2022, communityScore: 8.7, poster: './assets/fallback-thriller.webp?v=27', aiReasoning: 'Mind-bending workplace mystery thriller.' },
-  { id: 'curated_frieren', provider: 'anilist', numericId: 154587, mediaType: 'anime', title: 'Frieren: Beyond Journey\'s End', releaseYear: 2023, communityScore: 9.1, poster: './assets/fallback-anime.webp?v=27', aiReasoning: 'Cozy bittersweet fantasy journey.' },
-  { id: 'curated_bladerunner', provider: 'tmdb', numericId: 335984, mediaType: 'movie', title: 'Blade Runner 2049', releaseYear: 2017, communityScore: 8.0, poster: './assets/fallback-synthwave.webp?v=27', aiReasoning: 'Dystopian neon city with synthwave rain.' },
-  { id: 'curated_aot', provider: 'anilist', numericId: 16498, mediaType: 'anime', title: 'Attack on Titan', releaseYear: 2013, communityScore: 8.9, poster: './assets/fallback-anime.webp?v=27', aiReasoning: 'High-stakes dark fantasy action epic.' },
-  { id: 'curated_dark', provider: 'tmdb', numericId: 70523, mediaType: 'tv', title: 'Dark', releaseYear: 2017, communityScore: 8.7, poster: './assets/fallback-thriller.webp?v=27', aiReasoning: 'Atmospheric time-looping mystery series.' },
-  { id: 'curated_spirited', provider: 'anilist', numericId: 199, mediaType: 'anime', title: 'Spirited Away', releaseYear: 2001, communityScore: 8.6, poster: './assets/fallback-anime.webp?v=27', aiReasoning: 'Dreamlike animated masterpiece.' },
-  { id: 'curated_interstellar', provider: 'tmdb', numericId: 157336, mediaType: 'movie', title: 'Interstellar', releaseYear: 2014, communityScore: 8.4, poster: './assets/fallback-odyssey.webp?v=27', aiReasoning: 'Emotional deep-space odyssey.' },
+  { id: 'curated_dune2', provider: 'tmdb', numericId: 693134, mediaType: 'movie', title: 'Dune: Part Two', releaseYear: 2024, communityScore: 8.3, poster: './assets/fallback-odyssey.webp?v=29', aiReasoning: 'Grand desert sci-fi epic with sweeping cinematography.' },
+  { id: 'curated_severance', provider: 'tmdb', numericId: 95396, mediaType: 'tv', title: 'Severance', releaseYear: 2022, communityScore: 8.7, poster: './assets/fallback-thriller.webp?v=29', aiReasoning: 'Mind-bending workplace mystery thriller.' },
+  { id: 'curated_frieren', provider: 'anilist', numericId: 154587, mediaType: 'anime', title: 'Frieren: Beyond Journey\'s End', releaseYear: 2023, communityScore: 9.1, poster: './assets/fallback-anime.webp?v=29', aiReasoning: 'Cozy bittersweet fantasy journey.' },
+  { id: 'curated_bladerunner', provider: 'tmdb', numericId: 335984, mediaType: 'movie', title: 'Blade Runner 2049', releaseYear: 2017, communityScore: 8.0, poster: './assets/fallback-synthwave.webp?v=29', aiReasoning: 'Dystopian neon city with synthwave rain.' },
+  { id: 'curated_aot', provider: 'anilist', numericId: 16498, mediaType: 'anime', title: 'Attack on Titan', releaseYear: 2013, communityScore: 8.9, poster: './assets/fallback-anime.webp?v=29', aiReasoning: 'High-stakes dark fantasy action epic.' },
+  { id: 'curated_dark', provider: 'tmdb', numericId: 70523, mediaType: 'tv', title: 'Dark', releaseYear: 2017, communityScore: 8.7, poster: './assets/fallback-thriller.webp?v=29', aiReasoning: 'Atmospheric time-looping mystery series.' },
+  { id: 'curated_spirited', provider: 'anilist', numericId: 199, mediaType: 'anime', title: 'Spirited Away', releaseYear: 2001, communityScore: 8.6, poster: './assets/fallback-anime.webp?v=29', aiReasoning: 'Dreamlike animated masterpiece.' },
+  { id: 'curated_interstellar', provider: 'tmdb', numericId: 157336, mediaType: 'movie', title: 'Interstellar', releaseYear: 2014, communityScore: 8.4, poster: './assets/fallback-odyssey.webp?v=29', aiReasoning: 'Emotional deep-space odyssey.' },
 ];
 
 function getLocalFallbackRecommendations() {
@@ -2259,7 +2284,7 @@ function renderDetailSheet() {
     <div class="detail-scrim ${animClass}" data-action="close-detail" aria-hidden="true"></div>
     <aside class="detail-drawer ${animClass}" role="dialog" aria-modal="true" aria-labelledby="detailTitleHeading">
       <div class="detail-hero">
-        ${backdropUrl ? `<img class="detail-backdrop ${state.duotone ? 'duotone' : ''}" src="${esc(backdropUrl)}" alt="" onerror="window.LoopaImgErr(this)" />` : ''}
+        ${backdropUrl ? `<img class="detail-backdrop ${state.duotone ? 'duotone' : ''}" src="${esc(backdropUrl)}" alt="" decoding="async" />` : ''}
         <div class="detail-hero-scrim" aria-hidden="true"></div>
 
         <div class="detail-hero-top">
@@ -3272,32 +3297,24 @@ function render() {
     const stageActive = document.getElementById('loopaStageActive');
     mainStage.querySelectorAll('.stage-outgoing').forEach((oldEl) => oldEl.remove());
 
-    if (shouldAnimatePrimary && stageActive.innerHTML.trim() !== '') {
-      const outgoing = stageActive.cloneNode(true);
-      outgoing.removeAttribute('id');
-      outgoing.querySelectorAll('[id]').forEach((el) => el.removeAttribute('id'));
-      outgoing.className = 'stage-outgoing';
-      outgoing.setAttribute('aria-hidden', 'true');
-      const prevScrollY = typeof window !== 'undefined' ? window.scrollY : 0;
-      if (prevScrollY > 0) {
-        outgoing.style.top = `${-prevScrollY}px`;
-      }
-      mainStage.insertBefore(outgoing, stageActive);
-      const exitAnim = outgoing.animate(
-        [
-          { opacity: 1, transform: 'scale(1)' },
-          { opacity: 0, transform: 'scale(0.985)' }
-        ],
-        { duration: 120, easing: 'ease-out', fill: 'forwards' }
-      );
-      exitAnim.onfinish = () => outgoing.remove();
-    }
-
     stageActive.innerHTML = mainHtml;
     stageActive.classList.remove('anim-primary');
-    if (shouldAnimatePrimary) {
-      void stageActive.offsetWidth;
-      stageActive.classList.add('anim-primary');
+    if (stageActive._stageEnterAnim) {
+      stageActive._stageEnterAnim.cancel();
+      stageActive._stageEnterAnim = null;
+    }
+    if (shouldAnimatePrimary && typeof stageActive.animate === 'function') {
+      const anim = stageActive.animate(
+        [
+          { opacity: 0, transform: 'translate3d(0, 10px, 0) scale(0.988)' },
+          { opacity: 1, transform: 'translate3d(0, 0, 0) scale(1)' },
+        ],
+        { duration: 240, easing: 'cubic-bezier(0.22, 1.24, 0.36, 1)' }
+      );
+      stageActive._stageEnterAnim = anim;
+      anim.onfinish = () => {
+        if (stageActive._stageEnterAnim === anim) stageActive._stageEnterAnim = null;
+      };
     }
 
     document.getElementById('loopaOverlays').innerHTML = overlaysHtml;

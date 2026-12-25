@@ -117,6 +117,7 @@ import com.loopa.model.MediaItem
 import com.loopa.model.MediaType
 import com.loopa.model.SearchMode
 import com.loopa.model.WatchStatus
+import com.loopa.ui.components.BoundsRef
 import com.loopa.ui.components.ExpressiveMorphingPolygonLoader
 import com.loopa.ui.components.LocalBentoMediaMenuController
 import com.loopa.ui.components.themeCascadeWave
@@ -253,9 +254,9 @@ fun SearchScreen(
             )
             Surface(
                 shape = CircleShape,
-                color = if (isAiMode) vibeBarColor else expressive.stageBg,
-                contentColor = if (isAiMode) MaterialTheme.colorScheme.onSurface else expressive.onStage,
-                shadowElevation = 4.dp,
+                color = if (isAiMode) vibeBarColor else MaterialTheme.colorScheme.surfaceContainerHigh,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                shadowElevation = 0.dp,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Row(
@@ -525,327 +526,335 @@ fun SearchScreen(
         }
 
         // ═══════════════════════════════════════════════════════════════════════
-        // 5. SEAMLESS ANIMATED RESULTS BODY (PERSONALIZED / FAST / VIBE)
+        // 5. VIRTUALIZED RESULTS BODY (PERSONALIZED / FAST / VIBE)
         // ═══════════════════════════════════════════════════════════════════════
-        item(key = "search_results_body") {
-            val showEmptyState = localQuery.isBlank() &&
-                (!isAiMode || (uiState.aiMatches.isEmpty() && !uiState.isAiSearching))
-            val bodyState = when {
-                showEmptyState -> SearchBodyState.PERSONALIZED
-                isAiMode && uiState.isAiSearching -> SearchBodyState.VIBE_LOADING
-                isAiMode && uiState.aiMatches.isEmpty() -> SearchBodyState.VIBE_EMPTY
-                isAiMode -> SearchBodyState.VIBE_RESULTS
-                uiState.isSearchingFast -> SearchBodyState.FAST_LOADING
-                uiState.searchError != null && uiState.liveSearchResults.isEmpty() -> SearchBodyState.FAST_ERROR
-                uiState.liveSearchResults.isEmpty() -> SearchBodyState.FAST_EMPTY
-                else -> SearchBodyState.FAST_RESULTS
-            }
+        val showEmptyState = localQuery.isBlank() &&
+            (!isAiMode || (uiState.aiMatches.isEmpty() && !uiState.isAiSearching))
+        val bodyState = when {
+            showEmptyState -> SearchBodyState.PERSONALIZED
+            isAiMode && uiState.isAiSearching -> SearchBodyState.VIBE_LOADING
+            isAiMode && uiState.aiMatches.isEmpty() -> SearchBodyState.VIBE_EMPTY
+            isAiMode -> SearchBodyState.VIBE_RESULTS
+            uiState.isSearchingFast -> SearchBodyState.FAST_LOADING
+            uiState.searchError != null && uiState.liveSearchResults.isEmpty() -> SearchBodyState.FAST_ERROR
+            uiState.liveSearchResults.isEmpty() -> SearchBodyState.FAST_EMPTY
+            else -> SearchBodyState.FAST_RESULTS
+        }
 
-            AnimatedContent(
-                targetState = bodyState,
-                transitionSpec = {
-                    (fadeIn(animationSpec = tween(durationMillis = 190, easing = LoopaMotion.WebsiteSnappyEasing)) +
-                        scaleIn(initialScale = 0.95f, animationSpec = spring(dampingRatio = 0.58f, stiffness = 420f)) +
-                        slideInVertically(animationSpec = spring(dampingRatio = 0.60f, stiffness = 420f)) { (it * 0.03f).toInt().coerceIn(16, 40) })
-                        .togetherWith(fadeOut(animationSpec = tween(durationMillis = 120)))
-                },
-                label = "search_results_crossfade",
-            ) { state ->
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    when (state) {
-                        SearchBodyState.PERSONALIZED -> {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = stringResource(R.string.search_personalized_title),
-                                        style = MaterialTheme.typography.headlineMedium.copy(lineBreak = LineBreak.Heading),
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        modifier = Modifier.semantics { heading() },
-                                    )
-                                    Text(
-                                        text = stringResource(R.string.search_personalized_subtitle),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                                Surface(
-                                    onClick = onRefreshRecs,
-                                    shape = CircleShape,
-                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                    contentColor = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier
-                                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                                        .testTag("search_refresh_recs_button"),
-                                ) {
-                                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(12.dp)) {
-                                        Icon(
-                                            imageVector = Icons.Default.Refresh,
-                                            contentDescription = stringResource(R.string.search_refresh_recs),
-                                        )
-                                    }
-                                }
-                            }
-
-                            if (uiState.isLoadingRecs && !recsTimedOut) {
-                                repeat(2) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                    ) {
-                                        PosterShimmerCard(modifier = Modifier.weight(1f))
-                                        PosterShimmerCard(modifier = Modifier.weight(1f))
-                                    }
-                                }
-                            } else if (uiState.isLoadingRecs && recsTimedOut) {
-                                Surface(
-                                    shape = RoundedCornerShape(24.dp),
-                                    color = MaterialTheme.colorScheme.errorContainer,
-                                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .testTag("recs_timeout_card"),
-                                ) {
-                                    Column(
-                                        modifier = Modifier.padding(20.dp),
-                                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                                    ) {
-                                        Text(
-                                            text = "Couldn't load recommendations",
-                                            style = MaterialTheme.typography.titleMedium,
-                                        )
-                                        Text(
-                                            text = "This is taking longer than expected. Tap to retry.",
-                                            style = MaterialTheme.typography.bodyMedium,
-                                        )
-                                        Button(
-                                            onClick = {
-                                                recsTimedOut = false
-                                                onRefreshRecs()
-                                            },
-                                            shape = CircleShape,
-                                        ) {
-                                            Text("Tap to retry")
-                                        }
-                                    }
-                                }
-                            } else {
-                                val liveRecs = uiState.personalizedRecs.filter {
-                                    uiState.searchFilter == null || it.mediaType == uiState.searchFilter
-                                }
-                                val filteredRecs = if (liveRecs.isNotEmpty()) {
-                                    liveRecs
-                                } else {
-                                    uiState.catalog.filter {
-                                        uiState.searchFilter == null || it.mediaType == uiState.searchFilter
-                                    }.take(6)
-                                }
-                                if (filteredRecs.isEmpty()) {
-                                    EmptyExpressiveCard(
-                                        title = stringResource(R.string.search_personalized_title),
-                                        subtitle = stringResource(R.string.search_recs_empty),
-                                    )
-                                } else {
-                                    filteredRecs.chunked(2).forEach { pair ->
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                        ) {
-                                            pair.forEach { rec ->
-                                                val isLiked = likedTitles.contains(rec.title)
-                                                val inLibrary = rec.id in catalogIds
-                                                PersonalizedRecPosterCard(
-                                                    item = rec,
-                                                    duotonePosters = uiState.duotonePosters,
-                                                    isLiked = isLiked,
-                                                    inLibrary = inLibrary,
-                                                    onClick = { onMediaClick(rec.id) },
-                                                    onLike = {
-                                                        likedTitles = likedTitles + rec.title
-                                                        onLikeRec(rec.title)
-                                                    },
-                                                    onDislike = { onDislikeRec(rec.title) },
-                                                    onAddToLibrary = { handleAddClick(rec) },
-                                                    modifier = Modifier.weight(1f),
-                                                )
-                                            }
-                                            if (pair.size == 1) Spacer(modifier = Modifier.weight(1f))
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        SearchBodyState.VIBE_LOADING,
-                        SearchBodyState.FAST_LOADING -> {
-                            Column(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                ) {
-                                    ExpressiveMorphingPolygonLoader(
-                                        size = 28.dp,
-                                        color = MaterialTheme.colorScheme.primary,
-                                    )
-                                    Text(
-                                        text = stringResource(
-                                            if (state == SearchBodyState.VIBE_LOADING) {
-                                                R.string.search_ai_thinking
-                                            } else {
-                                                R.string.search_loading_fast
-                                            },
-                                        ),
-                                        style = LoopaExpressiveText.MonoMetaLabel,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                                WavyLinearProgressBar(
-                                    progress = 1f,
-                                    activeColor = MaterialTheme.colorScheme.primary,
-                                    trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                    height = 14.dp,
-                                    amplitudeDp = 3.0.dp,
-                                    wavelengthDp = 20.dp,
-                                    speedMs = 1250,
-                                    showThumb = false,
-                                )
-                            }
-                            repeat(2) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                ) {
-                                    PosterShimmerCard(modifier = Modifier.weight(1f))
-                                    PosterShimmerCard(modifier = Modifier.weight(1f))
-                                }
-                            }
-                        }
-
-                        SearchBodyState.FAST_ERROR -> {
-                            Surface(
-                                shape = RoundedCornerShape(24.dp),
-                                color = MaterialTheme.colorScheme.errorContainer,
-                                contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("search_error_card"),
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(20.dp),
-                                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.search_error_title),
-                                        style = MaterialTheme.typography.titleMedium,
-                                    )
-                                    Text(
-                                        text = uiState.searchError.orEmpty(),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                    )
-                                    Button(
-                                        onClick = { onPerformFastSearch(localQuery, uiState.searchFilter) },
-                                        shape = CircleShape,
-                                        modifier = Modifier.defaultMinSize(minHeight = 48.dp),
-                                    ) {
-                                        Text(stringResource(R.string.search_retry))
-                                    }
-                                }
-                            }
-                        }
-
-                        SearchBodyState.FAST_EMPTY -> {
-                            Surface(
-                                shape = RoundedCornerShape(26.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("search_fast_empty_card"),
-                            ) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(24.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.search_empty_title),
-                                        style = MaterialTheme.typography.headlineSmall.copy(lineBreak = LineBreak.Heading),
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                    )
-                                    Text(
-                                        text = stringResource(R.string.search_empty_subtitle),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                    Button(
-                                        onClick = { onSubmitAiPrompt(localQuery) },
-                                        shape = CircleShape,
-                                        modifier = Modifier
-                                            .defaultMinSize(minHeight = 48.dp)
-                                            .testTag("search_try_vibe_button"),
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.AutoAwesome,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(16.dp),
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text(text = "Try Vibe AI")
-                                    }
-                                }
-                            }
-                        }
-
-                        SearchBodyState.VIBE_EMPTY -> {
-                            EmptyExpressiveCard(
-                                title = stringResource(R.string.search_empty_title),
-                                subtitle = stringResource(R.string.search_empty_subtitle),
-                            )
-                        }
-
-                        SearchBodyState.FAST_RESULTS,
-                        SearchBodyState.VIBE_RESULTS -> {
-                            val isVibe = state == SearchBodyState.VIBE_RESULTS
-                            val items = if (isVibe) {
-                                uiState.aiMatches.map { it.media }
-                            } else {
-                                uiState.liveSearchResults
-                            }
+        when (bodyState) {
+            SearchBodyState.PERSONALIZED -> {
+                item(key = "search_recs_header", contentType = "search_header") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "${items.size} matches · ${if (isVibe) "Vibe" else "Exact"}",
-                                style = LoopaExpressiveText.MonoMetaLabel.copy(fontFeatureSettings = "tnum"),
+                                text = stringResource(R.string.search_personalized_title),
+                                style = MaterialTheme.typography.headlineMedium.copy(lineBreak = LineBreak.Heading),
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.semantics { heading() },
+                            )
+                            Text(
+                                text = stringResource(R.string.search_personalized_subtitle),
+                                style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                            items.chunked(2).forEach { pair ->
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        }
+                        Surface(
+                            onClick = onRefreshRecs,
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier
+                                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                .testTag("search_refresh_recs_button"),
+                        ) {
+                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(12.dp)) {
+                                Icon(
+                                    imageVector = Icons.Default.Refresh,
+                                    contentDescription = stringResource(R.string.search_refresh_recs),
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (uiState.isLoadingRecs && !recsTimedOut) {
+                    items(count = 2, key = { "rec_shimmer_$it" }, contentType = { "shimmer_pair" }) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            PosterShimmerCard(modifier = Modifier.weight(1f))
+                            PosterShimmerCard(modifier = Modifier.weight(1f))
+                        }
+                    }
+                } else if (uiState.isLoadingRecs && recsTimedOut) {
+                    item(key = "recs_timeout", contentType = "search_state") {
+                        Surface(
+                            shape = RoundedCornerShape(24.dp),
+                            color = MaterialTheme.colorScheme.errorContainer,
+                            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("recs_timeout_card"),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(20.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Text(
+                                    text = "Couldn't load recommendations",
+                                    style = MaterialTheme.typography.titleMedium,
+                                )
+                                Text(
+                                    text = "This is taking longer than expected. Tap to retry.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                                Button(
+                                    onClick = {
+                                        recsTimedOut = false
+                                        onRefreshRecs()
+                                    },
+                                    shape = CircleShape,
                                 ) {
-                                    pair.forEach { item ->
-                                        val inLibrary = item.id in catalogIds
-                                        FastSearchPosterCard(
-                                            item = item,
-                                            duotonePosters = uiState.duotonePosters,
-                                            inLibrary = inLibrary,
-                                            onClick = { onMediaClick(item.id) },
-                                            onAddToLibrary = { handleAddClick(item) },
-                                            modifier = Modifier.weight(1f),
-                                        )
-                                    }
-                                    if (pair.size == 1) Spacer(modifier = Modifier.weight(1f))
+                                    Text("Tap to retry")
                                 }
                             }
                         }
+                    }
+                } else {
+                    val liveRecs = uiState.personalizedRecs.filter {
+                        uiState.searchFilter == null || it.mediaType == uiState.searchFilter
+                    }
+                    val filteredRecs = if (liveRecs.isNotEmpty()) {
+                        liveRecs
+                    } else {
+                        uiState.catalog.filter {
+                            uiState.searchFilter == null || it.mediaType == uiState.searchFilter
+                        }.take(6)
+                    }
+                    if (filteredRecs.isEmpty()) {
+                        item(key = "recs_empty", contentType = "search_state") {
+                            EmptyExpressiveCard(
+                                title = stringResource(R.string.search_personalized_title),
+                                subtitle = stringResource(R.string.search_recs_empty),
+                            )
+                        }
+                    } else {
+                        val recPairs = filteredRecs.distinctBy { it.id }.chunked(2)
+                        itemsIndexed(
+                            items = recPairs,
+                            key = { _, pair -> "rec_pair_" + pair.joinToString("_") { it.id } },
+                            contentType = { _, _ -> "rec_poster_pair" },
+                        ) { _, pair ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                pair.forEach { rec ->
+                                    val isLiked = likedTitles.contains(rec.title)
+                                    val inLibrary = rec.id in catalogIds
+                                    PersonalizedRecPosterCard(
+                                        item = rec,
+                                        duotonePosters = uiState.duotonePosters,
+                                        isLiked = isLiked,
+                                        inLibrary = inLibrary,
+                                        onClick = { onMediaClick(rec.id) },
+                                        onLike = {
+                                            likedTitles = likedTitles + rec.title
+                                            onLikeRec(rec.title)
+                                        },
+                                        onDislike = { onDislikeRec(rec.title) },
+                                        onAddToLibrary = { handleAddClick(rec) },
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                                if (pair.size == 1) Spacer(modifier = Modifier.weight(1f))
+                            }
+                        }
+                    }
+                }
+            }
+
+            SearchBodyState.VIBE_LOADING,
+            SearchBodyState.FAST_LOADING -> {
+                item(key = "search_loading_header", contentType = "search_header") {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            ExpressiveMorphingPolygonLoader(
+                                size = 28.dp,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                            Text(
+                                text = stringResource(
+                                    if (bodyState == SearchBodyState.VIBE_LOADING) {
+                                        R.string.search_ai_thinking
+                                    } else {
+                                        R.string.search_loading_fast
+                                    },
+                                ),
+                                style = LoopaExpressiveText.MonoMetaLabel,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        WavyLinearProgressBar(
+                            progress = 1f,
+                            activeColor = MaterialTheme.colorScheme.primary,
+                            trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                            height = 14.dp,
+                            amplitudeDp = 3.0.dp,
+                            wavelengthDp = 20.dp,
+                            speedMs = 1250,
+                            showThumb = false,
+                        )
+                    }
+                }
+                items(count = 2, key = { "search_shimmer_$it" }, contentType = { "shimmer_pair" }) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        PosterShimmerCard(modifier = Modifier.weight(1f))
+                        PosterShimmerCard(modifier = Modifier.weight(1f))
+                    }
+                }
+            }
+
+            SearchBodyState.FAST_ERROR -> {
+                item(key = "search_fast_error", contentType = "search_state") {
+                    Surface(
+                        shape = RoundedCornerShape(24.dp),
+                        color = MaterialTheme.colorScheme.errorContainer,
+                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("search_error_card"),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(20.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.search_error_title),
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                            Text(
+                                text = uiState.searchError.orEmpty(),
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                            Button(
+                                onClick = { onPerformFastSearch(localQuery, uiState.searchFilter) },
+                                shape = CircleShape,
+                                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                            ) {
+                                Text(stringResource(R.string.search_retry))
+                            }
+                        }
+                    }
+                }
+            }
+
+            SearchBodyState.FAST_EMPTY -> {
+                item(key = "search_fast_empty", contentType = "search_state") {
+                    Surface(
+                        shape = RoundedCornerShape(26.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("search_fast_empty_card"),
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.search_empty_title),
+                                style = MaterialTheme.typography.headlineSmall.copy(lineBreak = LineBreak.Heading),
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = stringResource(R.string.search_empty_subtitle),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Button(
+                                onClick = { onSubmitAiPrompt(localQuery) },
+                                shape = CircleShape,
+                                modifier = Modifier
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .testTag("search_try_vibe_button"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.AutoAwesome,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(text = "Try Vibe AI")
+                            }
+                        }
+                    }
+                }
+            }
+
+            SearchBodyState.VIBE_EMPTY -> {
+                item(key = "search_vibe_empty", contentType = "search_state") {
+                    EmptyExpressiveCard(
+                        title = stringResource(R.string.search_empty_title),
+                        subtitle = stringResource(R.string.search_empty_subtitle),
+                    )
+                }
+            }
+
+            SearchBodyState.FAST_RESULTS,
+            SearchBodyState.VIBE_RESULTS -> {
+                val isVibe = bodyState == SearchBodyState.VIBE_RESULTS
+                val itemsList = (if (isVibe) {
+                    uiState.aiMatches.map { it.media }
+                } else {
+                    uiState.liveSearchResults
+                }).distinctBy { it.id }
+                item(key = "search_results_count", contentType = "search_header") {
+                    Text(
+                        text = "${itemsList.size} matches · ${if (isVibe) "Vibe" else "Exact"}",
+                        style = LoopaExpressiveText.MonoMetaLabel.copy(fontFeatureSettings = "tnum"),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                val resultPairs = itemsList.chunked(2)
+                itemsIndexed(
+                    items = resultPairs,
+                    key = { _, pair -> (if (isVibe) "vibe_pair_" else "fast_pair_") + pair.joinToString("_") { it.id } },
+                    contentType = { _, _ -> "search_poster_pair" },
+                ) { _, pair ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        pair.forEach { item ->
+                            val inLibrary = item.id in catalogIds
+                            FastSearchPosterCard(
+                                item = item,
+                                duotonePosters = uiState.duotonePosters,
+                                inLibrary = inLibrary,
+                                onClick = { onMediaClick(item.id) },
+                                onAddToLibrary = { handleAddClick(item) },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        if (pair.size == 1) Spacer(modifier = Modifier.weight(1f))
                     }
                 }
             }
@@ -993,19 +1002,19 @@ private fun PersonalizedRecPosterCard(
     val haptic = LocalHapticFeedback.current
     val quickActionsLabel = stringResource(R.string.cd_quick_actions)
     val cardInteraction = remember { MutableInteractionSource() }
-    var cardBounds by remember { mutableStateOf(Rect.Zero) }
+    val cardBoundsRef = remember { BoundsRef(Rect.Zero) }
     Surface(
         shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = modifier
             .loopaSharedBounds("media_${item.id}")
-            .onGloballyPositioned { cardBounds = it.boundsInRoot() }
+            .onGloballyPositioned { cardBoundsRef.value = it.boundsInRoot() }
             .expressivePressBounce(cardInteraction, pressedScale = 0.945f)
             .themeCascadeWave()
             .semantics {
                 customActions = listOf(
                     CustomAccessibilityAction(quickActionsLabel) {
-                        bentoMenu?.open(item, cardBounds)
+                        bentoMenu?.open(item, cardBoundsRef.value)
                         true
                     },
                 )
@@ -1017,7 +1026,7 @@ private fun PersonalizedRecPosterCard(
                 onLongClickLabel = quickActionsLabel,
                 onLongClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    bentoMenu?.open(item, cardBounds)
+                    bentoMenu?.open(item, cardBoundsRef.value)
                 },
             )
             .testTag("rec_card_${item.id}"),
@@ -1155,18 +1164,18 @@ private fun FastSearchPosterCard(
     val haptic = LocalHapticFeedback.current
     val quickActionsLabel = stringResource(R.string.cd_quick_actions)
     val cardInteraction = remember { MutableInteractionSource() }
-    var cardBounds by remember { mutableStateOf(Rect.Zero) }
+    val cardBoundsRef = remember { BoundsRef(Rect.Zero) }
     Surface(
         shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = modifier
-            .onGloballyPositioned { cardBounds = it.boundsInRoot() }
+            .onGloballyPositioned { cardBoundsRef.value = it.boundsInRoot() }
             .expressivePressBounce(cardInteraction, pressedScale = 0.945f)
             .themeCascadeWave()
             .semantics {
                 customActions = listOf(
                     CustomAccessibilityAction(quickActionsLabel) {
-                        bentoMenu?.open(item, cardBounds)
+                        bentoMenu?.open(item, cardBoundsRef.value)
                         true
                     },
                 )
@@ -1178,7 +1187,7 @@ private fun FastSearchPosterCard(
                 onLongClickLabel = quickActionsLabel,
                 onLongClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    bentoMenu?.open(item, cardBounds)
+                    bentoMenu?.open(item, cardBoundsRef.value)
                 },
             )
             .testTag("search_result_${item.id}"),
@@ -1332,7 +1341,7 @@ private fun PosterShimmerCard(modifier: Modifier = Modifier) {
 
     Surface(
         shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = modifier,
     ) {
         Column(

@@ -208,6 +208,12 @@ fun Modifier.themeCascadeWave(): Modifier {
 }
 
 /**
+ * Plain non-observable reference holder for caching layout bounds/origins
+ * inside `onGloballyPositioned` without triggering recomposition on scroll (LOOPA-041).
+ */
+class BoundsRef<T>(var value: T)
+
+/**
  * State holder for the bordered Bento long-press action menu (no blur, left/right placement).
  */
 @Stable

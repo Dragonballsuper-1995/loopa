@@ -19,9 +19,21 @@
 
 const API = {
 
-    // ── Response Cache (30-minute TTL) ───────────────────────────────────────
+    // ── Response Cache (30-minute TTL, bounded LRU) ──────────────────────────
     _cache: new Map(),
     _CACHE_TTL_MS: 30 * 60 * 1000, // 30 minutes
+    _CACHE_MAX_ENTRIES: 150,
+
+    _hashKey(str) {
+        let h1 = 0x811c9dc5;
+        let h2 = 0x01000193;
+        for (let i = 0; i < str.length; i++) {
+            const c = str.charCodeAt(i);
+            h1 = Math.imul(h1 ^ c, 0x01000193) >>> 0;
+            h2 = Math.imul(h2 ^ c, 0x85ebca6b) >>> 0;
+        }
+        return `${h1.toString(16).padStart(8, '0')}${h2.toString(16).padStart(8, '0')}_${str.length}`;
+    },
 
     _cacheGet(key) {
         const entry = this._cache.get(key);
@@ -30,10 +42,26 @@ const API = {
             this._cache.delete(key);
             return null;
         }
+        // Refresh recency for true LRU eviction
+        this._cache.delete(key);
+        this._cache.set(key, entry);
         return entry.data;
     },
 
     _cacheSet(key, data) {
+        if (this._cache.has(key)) {
+            this._cache.delete(key);
+        } else if (this._cache.size >= this._CACHE_MAX_ENTRIES) {
+            const now = Date.now();
+            for (const [k, v] of this._cache) {
+                if (now - v.ts > this._CACHE_TTL_MS) this._cache.delete(k);
+            }
+            while (this._cache.size >= this._CACHE_MAX_ENTRIES) {
+                const oldestKey = this._cache.keys().next().value;
+                if (oldestKey === undefined) break;
+                this._cache.delete(oldestKey);
+            }
+        }
         this._cache.set(key, { data, ts: Date.now() });
     },
 
@@ -106,7 +134,7 @@ const API = {
     },
 
     async _anilist(query, variables = {}) {
-        const cacheKey = `anilist:${query.trim().substring(0, 60)}:${JSON.stringify(variables)}`;
+        const cacheKey = `anilist:${this._hashKey(query.trim())}:${JSON.stringify(variables)}`;
         const cached = this._cacheGet(cacheKey);
         if (cached) return cached;
 
@@ -482,9 +510,6 @@ const API = {
             const url = new URL(CONFIG.SEARCH_FAST_URL || `${CONFIG.AI_PROXY_URL}/api/search/fast`);
             url.searchParams.set('q', query.trim());
             url.searchParams.set('_cv', '2');
-            if (CONFIG.CLIENT_KEY) {
-                url.searchParams.set('k', CONFIG.CLIENT_KEY);
-            }
             const res = await fetch(url.toString(), {
                 signal,
                 headers: CONFIG.CLIENT_KEY ? { 'X-Loopa-Client-Key': CONFIG.CLIENT_KEY } : {},
@@ -528,9 +553,6 @@ const API = {
             const url = new URL(`${CONFIG.AI_PROXY_URL || 'https://loopa-ai-proxy.sujalsanjay-chhajed2023.workers.dev'}/api/search/semantic`);
             url.searchParams.set('q', cleanQ);
             url.searchParams.set('_cv', '2');
-            if (CONFIG.CLIENT_KEY) {
-                url.searchParams.set('k', CONFIG.CLIENT_KEY);
-            }
             const res = await fetch(url.toString(), {
                 signal,
                 headers: CONFIG.CLIENT_KEY ? { 'X-Loopa-Client-Key': CONFIG.CLIENT_KEY } : {},
@@ -693,11 +715,10 @@ const API = {
             url.searchParams.set('_cv', '2');
             if (mediaType) url.searchParams.set('type', mediaType);
             if (provider) url.searchParams.set('provider', provider);
-            if (CONFIG.CLIENT_KEY) {
-                url.searchParams.set('k', CONFIG.CLIENT_KEY);
-            }
 
-            const res = await fetch(url.toString());
+            const res = await fetch(url.toString(), {
+                headers: CONFIG.CLIENT_KEY ? { 'X-Loopa-Client-Key': CONFIG.CLIENT_KEY } : {},
+            });
             if (res.ok) {
                 const data = await res.json();
                 if (data && data.id) return data;

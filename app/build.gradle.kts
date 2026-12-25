@@ -125,7 +125,7 @@ dependencies {
   implementation(libs.kotlinx.coroutines.android)
   implementation(libs.kotlinx.coroutines.core)
   implementation(libs.logging.interceptor)
-  implementation(libs.moshi.kotlin)
+  testImplementation(libs.moshi.kotlin)
   implementation(libs.kotlinx.serialization.json)
   implementation(libs.okhttp)
   // implementation(libs.play.services.location)

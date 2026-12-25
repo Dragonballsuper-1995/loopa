@@ -84,6 +84,7 @@ import com.loopa.app.R
 import com.loopa.model.MediaItem
 import com.loopa.model.MediaType
 import com.loopa.model.WatchStatus
+import com.loopa.ui.components.BoundsRef
 import com.loopa.ui.components.LocalBentoMediaMenuController
 import com.loopa.ui.components.LoopaCollectionIcon
 import com.loopa.ui.components.LoopaPosterImage
@@ -172,7 +173,7 @@ fun MyListsScreen(
             ListSortOption.RECENT -> base.sortedByDescending { it.updatedAtMillis }
             ListSortOption.RATING -> base.sortedByDescending { it.userRating?.toDouble() ?: it.communityScore }
             ListSortOption.ALPHA -> base.sortedBy { it.title.lowercase() }
-        }
+        }.distinctBy { it.id }
     }
 
     val headerIconKey = when {
@@ -611,7 +612,11 @@ fun MyListsScreen(
                 }
             } else if (useGrid) {
                 val rows = filteredItems.chunked(columnCount)
-                itemsIndexed(rows, key = { idx, row -> "grid_row_${idx}_" + row.joinToString("_") { it.id } }) { idx, rowItems ->
+                itemsIndexed(
+                    items = rows,
+                    key = { _, row -> "grid_row_" + row.joinToString("_") { it.id } },
+                    contentType = { _, _ -> "list_grid_row" },
+                ) { idx, rowItems ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -640,20 +645,25 @@ fun MyListsScreen(
                     }
                 }
             } else {
-                itemsIndexed(filteredItems, key = { idx, item -> "list_item_${idx}_${item.id}" }) { idx, item ->
+                itemsIndexed(
+                    items = filteredItems,
+                    key = { _, item -> "list_item_${item.id}" },
+                    contentType = { _, _ -> "list_row" },
+                ) { idx, item ->
                     val shape = segmentedItemShape(idx, filteredItems.size)
                     val isWatched = item.watchStatus == WatchStatus.COMPLETED
                     val bentoMenu = LocalBentoMediaMenuController.current
                     val haptic = LocalHapticFeedback.current
                     val quickActionsLabel = stringResource(R.string.cd_quick_actions)
                     val rowInteraction = remember { MutableInteractionSource() }
-                    var rowBounds by remember { mutableStateOf(Rect.Zero) }
+                    val rowBoundsRef = remember { BoundsRef(Rect.Zero) }
                     Surface(
                         shape = shape,
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .onGloballyPositioned { rowBounds = it.boundsInRoot() }
+                            .onGloballyPositioned { rowBoundsRef.value = it.boundsInRoot() }
                             .loopaStaggeredEntrance(
                                 index = idx + 2,
                                 triggerKey = selectedCollectionId ?: "all",
@@ -666,7 +676,7 @@ fun MyListsScreen(
                             .semantics {
                                 customActions = listOf(
                                     CustomAccessibilityAction(quickActionsLabel) {
-                                        bentoMenu?.open(item, rowBounds)
+                                        bentoMenu?.open(item, rowBoundsRef.value)
                                         true
                                     },
                                 )
@@ -678,7 +688,7 @@ fun MyListsScreen(
                                 onLongClickLabel = quickActionsLabel,
                                 onLongClick = {
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    bentoMenu?.open(item, rowBounds)
+                                    bentoMenu?.open(item, rowBoundsRef.value)
                                 },
                             )
                             .testTag("list_row_${item.id}"),
@@ -800,19 +810,19 @@ private fun CollectionPosterGridCard(
     val haptic = LocalHapticFeedback.current
     val quickActionsLabel = stringResource(R.string.cd_quick_actions)
     val cardInteraction = remember { MutableInteractionSource() }
-    var cardBounds by remember { mutableStateOf(Rect.Zero) }
+    val cardBoundsRef = remember { BoundsRef(Rect.Zero) }
     val isWatched = item.watchStatus == WatchStatus.COMPLETED
     Surface(
         shape = RoundedCornerShape(22.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = modifier
-            .onGloballyPositioned { cardBounds = it.boundsInRoot() }
+            .onGloballyPositioned { cardBoundsRef.value = it.boundsInRoot() }
             .expressivePressBounce(cardInteraction, pressedScale = 0.945f)
             .themeCascadeWave()
             .semantics {
                 customActions = listOf(
                     CustomAccessibilityAction(quickActionsLabel) {
-                        bentoMenu?.open(item, cardBounds)
+                        bentoMenu?.open(item, cardBoundsRef.value)
                         true
                     },
                 )
@@ -824,7 +834,7 @@ private fun CollectionPosterGridCard(
                 onLongClickLabel = quickActionsLabel,
                 onLongClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    bentoMenu?.open(item, cardBounds)
+                    bentoMenu?.open(item, cardBoundsRef.value)
                 },
             )
             .testTag("list_grid_card_${item.id}"),
@@ -914,7 +924,7 @@ fun EmptyExpressiveCard(
 ) {
     Surface(
         shape = RoundedCornerShape(26.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = modifier.fillMaxWidth(),
     ) {
         Column(

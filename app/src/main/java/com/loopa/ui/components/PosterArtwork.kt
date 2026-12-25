@@ -2,7 +2,6 @@ package com.loopa.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -47,6 +46,7 @@ fun LoopaPosterImage(
     shape: Shape = RoundedCornerShape(18.dp),
     duotoneTint: Color? = null,
     showFallbackTitleText: Boolean = false,
+    compactFallback: Boolean = false,
 ) {
     val cleanUrl = remoteUrl?.trim()?.takeIf { it.isNotEmpty() }
     var loadFailed by remember(cleanUrl) { mutableStateOf(false) }
@@ -62,7 +62,7 @@ fun LoopaPosterImage(
 
     val showFallbackTitle = cleanUrl == null || loadFailed
 
-    BoxWithConstraints(
+    Box(
         modifier = modifier
             .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh),
@@ -86,7 +86,7 @@ fun LoopaPosterImage(
             }
         } else if (showFallbackTitleText) {
             val displayTitle = title.ifBlank { contentDescription }.ifBlank { "Untitled" }
-            val titleStyle = if (maxWidth < 80.dp) {
+            val titleStyle = if (compactFallback) {
                 MaterialTheme.typography.labelSmall
             } else {
                 MaterialTheme.typography.labelLarge

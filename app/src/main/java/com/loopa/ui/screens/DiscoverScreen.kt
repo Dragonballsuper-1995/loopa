@@ -144,7 +144,7 @@ fun DiscoverScreen(
         uiState.customCollections,
         catalogById,
     ) {
-        uiState.customCollections.map { col ->
+        uiState.customCollections.distinctBy { it.id }.map { col ->
             VisualCollectionCardModel(
                 id = col.id,
                 name = col.name,
@@ -337,7 +337,11 @@ fun DiscoverScreen(
             }
         } else {
             val collectionRows = allVisualCollections.chunked(2)
-            itemsIndexed(collectionRows, key = { idx, chunk -> "col_row_${idx}_" + chunk.joinToString("_") { it.id } }) { rowIdx, pair ->
+            itemsIndexed(
+                items = collectionRows,
+                key = { _, chunk -> "col_row_" + chunk.joinToString("_") { it.id } },
+                contentType = { _, _ -> "collection_row" },
+            ) { rowIdx, pair ->
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -374,7 +378,7 @@ private fun VisualCollectionCard(
     val stackItems = remember(model.items) { model.items.take(3) }
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    var cardCenter by remember { mutableStateOf(Offset.Zero) }
+    val cardCenterRef = remember { com.loopa.ui.components.BoundsRef(Offset.Zero) }
     val fanSpread by animateFloatAsState(
         targetValue = if (isPressed) 1.65f else 1f,
         animationSpec = LoopaMotion.spatialBouncy(),
@@ -383,7 +387,7 @@ private fun VisualCollectionCard(
 
     Surface(
         onClick = {
-            val origin = LoopaMotion.computeMorphOrigin(cardCenter, rootSize.width, rootSize.height)
+            val origin = LoopaMotion.computeMorphOrigin(cardCenterRef.value, rootSize.width, rootSize.height)
             model.onClick(origin)
         },
         interactionSource = interactionSource,
@@ -393,7 +397,7 @@ private fun VisualCollectionCard(
         modifier = modifier
             .loopaSharedBounds("collection_${model.id}")
             .onGloballyPositioned { coords ->
-                cardCenter = coords.boundsInRoot().center
+                cardCenterRef.value = coords.boundsInRoot().center
             }
             .expressivePressBounce(interactionSource, pressedScale = 0.945f)
             .themeCascadeWave()

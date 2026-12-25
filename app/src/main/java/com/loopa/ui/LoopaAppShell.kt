@@ -71,7 +71,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -112,6 +114,7 @@ import com.loopa.ui.components.BentoMediaMenuController
 import com.loopa.ui.components.BentoMediaMenuOverlay
 import com.loopa.ui.components.ExpandableCoralPillFabOverlay
 import com.loopa.ui.components.FabMenuAction
+import android.os.Build
 import com.loopa.ui.components.LocalBentoMediaMenuController
 import com.loopa.ui.components.LocalThemeCascadeController
 import com.loopa.ui.components.LoopaBrandMark
@@ -173,8 +176,7 @@ fun LoopaAppShell(
     initialRoute: String = ROUTE_DISCOVER,
     customUiState: LoopaUiState? = null,
 ) {
-    val collectedState by viewModel.uiState.collectAsStateWithLifecycle()
-    val uiState = customUiState ?: collectedState
+    val uiState = customUiState ?: viewModel.uiState.collectAsStateWithLifecycle().value
     val navController = rememberNavController()
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
@@ -1024,11 +1026,12 @@ private fun rememberLoopaGlassStyle(isDarkTheme: Boolean): HazeBlurStyle {
     }
     val tintColor = baseColor.copy(alpha = if (isDarkTheme) 0.42f else 0.50f)
     val fallbackColor = baseColor.copy(alpha = if (isDarkTheme) 0.86f else 0.90f)
-    return remember(baseColor, tintColor, fallbackColor) {
+    val blurSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    return remember(baseColor, tintColor, fallbackColor, blurSupported) {
         HazeBlurStyle {
-            blurEnabled(true)
-            blurRadius(22.dp)
-            noiseFactor(0.10f)
+            blurEnabled(blurSupported)
+            blurRadius(12.dp)
+            noiseFactor(0.04f)
             backgroundColor(baseColor)
             colorEffects(listOf(HazeColorEffect.tint(tintColor)))
             fallbackColorEffect(HazeColorEffect.tint(fallbackColor))
@@ -1168,15 +1171,15 @@ private fun SplitFloatingTopIslands(
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
             ) {
                 val cascadeController = LocalThemeCascadeController.current
-                var toggleOrigin by remember { mutableStateOf(Offset.Zero) }
+                val toggleOriginRef = remember { com.loopa.ui.components.BoundsRef(Offset.Zero) }
                 Box(
                     modifier = Modifier
                         .size(48.dp)
                         .clip(CircleShape)
-                        .onGloballyPositioned { toggleOrigin = it.boundsInRoot().center }
+                        .onGloballyPositioned { toggleOriginRef.value = it.boundsInRoot().center }
                         .clickable {
                             if (cascadeController != null) {
-                                cascadeController.trigger(toggleOrigin) {
+                                cascadeController.trigger(toggleOriginRef.value) {
                                     onToggleTheme()
                                 }
                             } else {
@@ -1291,7 +1294,6 @@ private fun SplitFloatingNavPill(
     modifier: Modifier = Modifier,
 ) {
     val expressive = LoopaThemeTokens.expressive
-    val density = LocalDensity.current
     val glassStyle = rememberLoopaGlassStyle(isDarkTheme)
     val glassBorder = BorderStroke(
         width = 1.dp,
@@ -1299,6 +1301,7 @@ private fun SplitFloatingNavPill(
     )
 
     val activeRoute = if (currentRoute == ROUTE_MY_LISTS) ROUTE_DISCOVER else currentRoute
+    val indicatorColor = expressive.activePillBg
     val tabBounds = remember { mutableStateMapOf<String, Pair<Float, Float>>() }
     val indicatorX = remember { Animatable(0f) }
     val indicatorWidth = remember { Animatable(0f) }
@@ -1333,21 +1336,22 @@ private fun SplitFloatingNavPill(
         Box(
             modifier = Modifier
                 .fillMaxHeight()
-                .padding(horizontal = 5.dp),
+                .padding(horizontal = 5.dp)
+                .drawBehind {
+                    if (hasSnappedIndicator && indicatorWidth.value > 0f) {
+                        val insetV = 5.dp.toPx()
+                        val pillHeight = (size.height - 2f * insetV).coerceAtLeast(0f)
+                        val cornerRadius = pillHeight / 2f
+                        drawRoundRect(
+                            color = indicatorColor,
+                            topLeft = Offset(indicatorX.value, insetV),
+                            size = Size(indicatorWidth.value, pillHeight),
+                            cornerRadius = CornerRadius(cornerRadius, cornerRadius),
+                        )
+                    }
+                },
             contentAlignment = Alignment.CenterStart,
         ) {
-            if (hasSnappedIndicator && indicatorWidth.value > 0f) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.CenterStart)
-                        .offset { IntOffset(indicatorX.value.roundToInt(), 0) }
-                        .width(with(density) { indicatorWidth.value.toDp() })
-                        .height(40.dp)
-                        .clip(CircleShape)
-                        .background(expressive.activePillBg),
-                )
-            }
-
             Row(
                 modifier = Modifier.fillMaxHeight(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1355,7 +1359,7 @@ private fun SplitFloatingNavPill(
             ) {
                 destinations.forEach { dest ->
                     val selected = activeRoute == dest.route
-                    val fallbackBg = if (!hasSnappedIndicator && selected) expressive.activePillBg else Color.Transparent
+                    val showFallbackPill = !hasSnappedIndicator && selected
                     val tabInteraction = remember { MutableInteractionSource() }
                     val tabFg by animateColorAsState(
                         targetValue = if (selected) expressive.onActivePill else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1388,8 +1392,20 @@ private fun SplitFloatingNavPill(
                                 }
                             }
                             .expressivePressBounce(tabInteraction, pressedScale = 0.93f)
+                            .drawBehind {
+                                if (showFallbackPill) {
+                                    val insetV = 5.dp.toPx()
+                                    val pillHeight = (size.height - 2f * insetV).coerceAtLeast(0f)
+                                    val cornerRadius = pillHeight / 2f
+                                    drawRoundRect(
+                                        color = indicatorColor,
+                                        topLeft = Offset(0f, insetV),
+                                        size = Size(size.width, pillHeight),
+                                        cornerRadius = CornerRadius(cornerRadius, cornerRadius),
+                                    )
+                                }
+                            }
                             .clip(CircleShape)
-                            .background(fallbackBg)
                             .selectable(
                                 selected = selected,
                                 interactionSource = tabInteraction,

@@ -1,11 +1,15 @@
 /**
  * Loopa — Finalized "Runaway Loop" Start Splash Animation (Web PWA)
  * Syne Bold (800) character story: Badge Ribbon Draw + Runaway O2 + Spatial Exit.
- * Total: 3320ms (exit handoff begins at 2900ms), matches Android LoopaSplashOverlay.
+ * Compresses timeline to 1280ms (exit handoff at 1050ms), runs once per session,
+ * supports tap/click/Escape/Enter/Space skip, and avoids per-frame getPointAtLength / reflows.
  */
 
-const TOTAL_DURATION = 3320;
-const EXIT_AT = 2900;
+const STORY_DURATION = 3320;
+const TOTAL_DURATION = 1280;
+const EXIT_AT = 1050;
+const TIME_SCALE = STORY_DURATION / TOTAL_DURATION;
+const SESSION_KEY = 'loopa_splash_seen';
 
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 const seg = (t, start, end) => clamp01((t - start) / (end - start));
@@ -23,9 +27,28 @@ const jelly = (tLocal, dur, amp, freq) => {
   return p <= 0 || p >= 1 ? 0 : Math.exp(-4.6 * p) * Math.sin(freq * p) * amp;
 };
 
+function markSplashSeen() {
+  try {
+    sessionStorage.setItem(SESSION_KEY, '1');
+  } catch {}
+}
+
+function hasSeenSplash() {
+  try {
+    return sessionStorage.getItem(SESSION_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
 export function initLoopaSplash() {
   const overlay = document.getElementById('loopaSplash');
   if (!overlay) return;
+
+  if (hasSeenSplash()) {
+    overlay.remove();
+    return;
+  }
 
   const lockup = overlay.querySelector('.loopa-splash-lockup');
   const badgeWrap = overlay.querySelector('.loopa-splash-badge');
@@ -60,28 +83,63 @@ export function initLoopaSplash() {
     !fontRow ||
     letters.some((el) => !el)
   ) {
+    markSplashSeen();
     overlay.remove();
     return;
   }
 
+  let finished = false;
+  let rafId = null;
+
+  const dismiss = () => {
+    if (finished) return;
+    finished = true;
+    markSplashSeen();
+    if (rafId !== null) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+    overlay.removeEventListener('click', onSkipClick);
+    window.removeEventListener('keydown', onSkipKey, true);
+    overlay.remove();
+  };
+
+  const onSkipClick = () => dismiss();
+  const onSkipKey = (ev) => {
+    if (ev.key === 'Escape' || ev.key === 'Enter' || ev.key === ' ') {
+      dismiss();
+    }
+  };
+
+  overlay.addEventListener('click', onSkipClick);
+  window.addEventListener('keydown', onSkipKey, true);
+
+  // Measure SVG ribbon lengths once and drive stroke reveal strictly via CSS stroke-dashoffset
   const outerLen = loopOuter.getTotalLength();
   const innerLen = loopInner.getTotalLength();
+  loopOuter.style.strokeDasharray = `${outerLen.toFixed(2)}`;
+  loopOuter.style.strokeDashoffset = `${outerLen.toFixed(2)}`;
+  loopOuter.style.opacity = '1';
+  loopInner.style.strokeDasharray = `${innerLen.toFixed(2)}`;
+  loopInner.style.strokeDashoffset = `${innerLen.toFixed(2)}`;
+  loopInner.style.opacity = '1';
 
-  let centers = [10, 34, 58, 82, 106];
+  // Hide legacy per-frame getPointAtLength halo nodes (zero geometry queries in rAF)
+  if (orbLavHalo) orbLavHalo.style.opacity = '0';
+  if (orbLilacHalo) orbLilacHalo.style.opacity = '0';
+
+  // Batch all layout reads once upfront (never inside rAF)
+  let measuredCenters = [10, 34, 58, 82, 106];
   let glideShift = -88;
   let fontSizeScale = 1;
-
-  function measureMetrics() {
-    if (!overlay.isConnected) return;
-    centers = letters.map((el) => el.offsetLeft + el.offsetWidth / 2);
-    const slotStyle = getComputedStyle(wordmarkWrap);
-    const rowStyle = getComputedStyle(fontRow);
-    const marginLeft = parseFloat(slotStyle.marginLeft) || 16;
+  const measureOnce = () => {
+    if (finished || !overlay.isConnected) return;
+    measuredCenters = letters.map((el) => el.offsetLeft + el.offsetWidth / 2);
+    const marginLeft = parseFloat(getComputedStyle(wordmarkWrap).marginLeft) || 16;
     const rowWidth = fontRow.offsetWidth || 150;
     const badgeW = badgeWrap.offsetWidth || 88;
-    const fontPx = parseFloat(rowStyle.fontSize) || 26;
+    const fontPx = parseFloat(getComputedStyle(fontRow).fontSize) || 26;
     fontSizeScale = fontPx / 26;
-
     let shift = -(marginLeft + rowWidth) / 2;
     const rightExtent = badgeW / 2 + marginLeft + rowWidth + shift;
     const halfViewport = Math.max(120, window.innerWidth / 2 - 12);
@@ -89,59 +147,45 @@ export function initLoopaSplash() {
       shift -= rightExtent - halfViewport;
     }
     glideShift = shift;
+    if (sparkStar) {
+      sparkStar.style.left = `${((measuredCenters[1] + measuredCenters[2]) / 2).toFixed(2)}px`;
+    }
+  };
+  measureOnce();
+  if (document.fonts?.load) {
+    document.fonts.load("800 26px 'Syne'").then(measureOnce).catch(() => {});
   }
 
-  measureMetrics();
-  if (document.fonts?.load) {
-    document.fonts.load("800 26px 'Syne'").then(measureMetrics).catch(() => {});
-  }
-  if (document.fonts?.ready) {
-    document.fonts.ready.then(measureMetrics).catch(() => {});
-  }
+  // Trigger CSS stroke-dashoffset ribbon draws on the compositor (double-rAF avoids coalescing)
+  const outerDurMs = Math.round((740 - 110) / TIME_SCALE);
+  const outerDelayMs = Math.round(110 / TIME_SCALE);
+  const innerDurMs = Math.round((820 - 330) / TIME_SCALE);
+  const innerDelayMs = Math.round(330 / TIME_SCALE);
+  loopOuter.style.transition = `stroke-dashoffset ${outerDurMs}ms cubic-bezier(0.65, 0, 0.35, 1) ${outerDelayMs}ms`;
+  loopInner.style.transition = `stroke-dashoffset ${innerDurMs}ms cubic-bezier(0.65, 0, 0.35, 1) ${innerDelayMs}ms`;
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      if (finished || !overlay.isConnected) return;
+      loopOuter.style.strokeDashoffset = '0';
+      loopInner.style.strokeDashoffset = '0';
+    });
+  });
 
   function setPose(i, op, tx, ty, rot, sx, sy) {
     const el = letters[i];
     el.style.opacity = String(op.toFixed(3));
-    el.style.transform = `translate(${tx.toFixed(2)}px, ${ty.toFixed(2)}px) rotate(${rot.toFixed(1)}deg) scale(${sx.toFixed(3)}, ${sy.toFixed(3)})`;
+    el.style.transform = `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0) rotate(${rot.toFixed(1)}deg) scale(${sx.toFixed(3)}, ${sy.toFixed(3)})`;
   }
 
-  function renderFrame(t) {
+  function renderFrame(elapsedMs) {
+    const t = elapsedMs * TIME_SCALE;
     const sc = fontSizeScale;
 
-    // 1. Badge Ribbon Draw (0ms -> 1180ms)
+    // 1. Badge entrance (stroke draw runs via CSS stroke-dashoffset)
     const pBadge = easeOutBack(seg(t, 0, 420), 1.45);
     const rot = -5.5 * (1 - easeOutQuart(seg(t, 0, 400)));
     badgeBg.style.opacity = String(clamp01(seg(t, 0, 170)));
     badgeBg.style.transform = `scale(${(0.70 + 0.30 * pBadge).toFixed(4)})`;
-
-    const pOuter = easeInOutCubic(seg(t, 110, 740));
-    const pInner = easeInOutCubic(seg(t, 330, 820));
-    loopOuter.style.opacity = pOuter > 0.004 ? '1' : '0';
-    loopOuter.style.strokeDasharray = `${(outerLen * pOuter).toFixed(2)} ${(outerLen + 20).toFixed(2)}`;
-    loopInner.style.opacity = pInner > 0.004 ? '1' : '0';
-    loopInner.style.strokeDasharray = `${(innerLen * pInner).toFixed(2)} ${(innerLen + 20).toFixed(2)}`;
-
-    if (orbLavHalo) {
-      if (pOuter > 0.01 && pOuter < 0.99) {
-        const ptO = loopOuter.getPointAtLength(outerLen * pOuter);
-        orbLavHalo.setAttribute('cx', ptO.x.toFixed(2));
-        orbLavHalo.setAttribute('cy', ptO.y.toFixed(2));
-        orbLavHalo.style.opacity = String((Math.sin(pOuter * Math.PI) * 0.45).toFixed(3));
-      } else {
-        orbLavHalo.style.opacity = '0';
-      }
-    }
-
-    if (orbLilacHalo) {
-      if (pInner > 0.01 && pInner < 0.99) {
-        const ptI = loopInner.getPointAtLength(Math.min(innerLen, innerLen * pInner));
-        orbLilacHalo.setAttribute('cx', ptI.x.toFixed(2));
-        orbLilacHalo.setAttribute('cy', ptI.y.toFixed(2));
-        orbLilacHalo.style.opacity = String((Math.sin(pInner * Math.PI) * 0.45).toFixed(3));
-      } else {
-        orbLilacHalo.style.opacity = '0';
-      }
-    }
 
     const pPlay = easeOutBack(seg(t, 650, 970), 2.2);
     playGroup.style.opacity = String(clamp01(seg(t, 650, 760)));
@@ -150,7 +194,8 @@ export function initLoopaSplash() {
     if (badgeSheen) {
       if (t >= 740 && t <= 1180) {
         const pSheen = easeInOutCubic(seg(t, 740, 1180));
-        badgeSheen.setAttribute('x', (-34 + 98 * pSheen).toFixed(2));
+        // Parent <g> holds rotate(24 22 22), so horizontal translate glides along the rotated sheen axis
+        badgeSheen.style.transform = `translate3d(${(10 + 98 * pSheen).toFixed(2)}px, 0, 0)`;
         badgeSheen.style.opacity = String((Math.sin(pSheen * Math.PI) * 0.9).toFixed(3));
       } else {
         badgeSheen.style.opacity = '0';
@@ -160,24 +205,22 @@ export function initLoopaSplash() {
     const recoil = Math.sin(seg(t, 670, 910) * Math.PI) * 0.03;
     badgeWrap.style.transform = `rotate(${rot.toFixed(2)}deg) scale(${(1 + recoil).toFixed(4)})`;
 
-    // 2. Lockup Centering Glide (780ms -> 1340ms)
+    // 2. Lockup Centering Glide
     const pGlide = easeOutQuint(seg(t, 780, 1340));
-    lockup.style.transform = `translateX(${(glideShift * pGlide).toFixed(2)}px)`;
+    lockup.style.transform = `translate3d(${(glideShift * pGlide).toFixed(2)}px, 0, 0)`;
 
-    // 3. Runaway Loop Story (780ms -> 2900ms)
-    const c = centers;
+    // 3. Runaway Loop Story
+    const c = measuredCenters;
     const startRollX = -(c[2] - 4 * sc);
     const footEndX = c[0] - c[2] + 8 * sc;
     const pBounceX = c[3] - c[2] - 8 * sc;
 
-    // L (0) and A (4) arrival
     const pL = easeOutBack(seg(t, 780, 1020), 1.45);
     setPose(0, clamp01(seg(t, 780, 890)), 0, 10 * sc * (1 - pL), 0, 1, 1);
 
     const pA = easeOutBack(seg(t, 945, 1185), 1.45);
     setPose(4, clamp01(seg(t, 945, 1055)), 0, 10 * sc * (1 - pA), 0, 1, 1);
 
-    // O1 (1) and P (3) curious peek + friendly reactions
     const peekAmt = easeOutCubic(seg(t, 1080, 1300)) * (1 - easeOutCubic(seg(t, 1780, 1980)));
 
     let o1Rot = 10 * peekAmt;
@@ -208,7 +251,6 @@ export function initLoopaSplash() {
       setPose(3, clamp01(seg(t, 890, 1000)), pTx, 10 * sc * (1 - pP), pRot, pSx, pSy);
     }
 
-    // Cheeky runaway O2 (2)
     if (t >= 1180) {
       let tx = startRollX;
       let ty = 0;
@@ -261,47 +303,39 @@ export function initLoopaSplash() {
       setPose(2, op2, tx, ty, rot2, sx, sy);
     }
 
-    // Coral celebration spark (2480 -> 2820ms)
     if (sparkStar) {
       const sp = seg(t, 2480, 2820);
       if (sp > 0 && sp < 1) {
         const s = Math.sin(sp * Math.PI);
-        sparkStar.style.left = `${((c[1] + c[2]) / 2).toFixed(2)}px`;
         sparkStar.style.opacity = String((s * 0.95).toFixed(3));
-        sparkStar.style.transform = `translate(-50%, ${(-6 * sc * easeOutCubic(sp)).toFixed(2)}px) scale(${(0.4 + 0.85 * s).toFixed(3)}) rotate(${(70 * sp).toFixed(1)}deg)`;
+        sparkStar.style.transform = `translate3d(-50%, ${(-6 * sc * easeOutCubic(sp)).toFixed(2)}px, 0) scale(${(0.4 + 0.85 * s).toFixed(3)}) rotate(${(70 * sp).toFixed(1)}deg)`;
       } else {
         sparkStar.style.opacity = '0';
       }
     }
 
-    // 4. Spatial Exit Handoff (2900 -> 3320ms)
-    if (t > EXIT_AT) {
-      const pExit = easeOutCubic(seg(t, EXIT_AT, TOTAL_DURATION));
+    // 4. Spatial Exit Handoff
+    if (elapsedMs > EXIT_AT) {
+      const pExit = easeOutCubic(seg(elapsedMs, EXIT_AT, TOTAL_DURATION));
       overlay.style.opacity = String((1 - pExit).toFixed(4));
       overlay.style.transform = `scale(${(1 + 0.065 * pExit).toFixed(4)})`;
     }
   }
 
   let startTime = null;
-  let metricsSynced = false;
-
   function tick(now) {
-    if (!overlay.isConnected) return;
+    if (finished || !overlay.isConnected) return;
     if (startTime === null) startTime = now;
     const elapsed = now - startTime;
-    if (!metricsSynced && elapsed >= 720) {
-      metricsSynced = true;
-      measureMetrics();
-    }
     if (elapsed >= TOTAL_DURATION) {
-      overlay.remove();
+      dismiss();
       return;
     }
     renderFrame(elapsed);
-    requestAnimationFrame(tick);
+    rafId = requestAnimationFrame(tick);
   }
 
-  requestAnimationFrame(tick);
+  rafId = requestAnimationFrame(tick);
 }
 
 initLoopaSplash();

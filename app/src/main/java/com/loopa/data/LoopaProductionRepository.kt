@@ -53,6 +53,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -105,6 +106,11 @@ class LoopaProductionRepository(
 ) : MediaCatalogGateway,
     WatchlistSyncRepository,
     AiDiscoveryGateway {
+
+    /** Cancels background coroutines and Realtime observers when owning ViewModel clears. */
+    fun close() {
+        runCatching { scope.cancel() }
+    }
 
     private val mediaItemDao: MediaItemDao = database.mediaItemDao()
     private val watchedEpisodeDao: WatchedEpisodeDao = database.watchedEpisodeDao()
@@ -362,8 +368,7 @@ class LoopaProductionRepository(
                 ).coerceAtMost(12)
 
                 val watchedPairs = runCatching {
-                    watchedEpisodeDao.getAllWatchedEpisodesSync()
-                        .filter { it.mediaId == numericId && it.mediaType == typeString }
+                    watchedEpisodeDao.getWatchedEpisodesForMediaSync(numericId, typeString)
                 }.getOrDefault(emptyList())
                 val watchedSet = watchedPairs.map { it.seasonNumber to it.episodeNumber }.toSet()
                 val existingWatched = base.seasons
@@ -560,12 +565,16 @@ class LoopaProductionRepository(
                                     !it.contains("example.com", ignoreCase = true)
                             }
 
-                        val searchMatch = runCatching {
-                            val candidates = loopaApi.searchFast(rec.title)
-                            candidates.firstOrNull {
-                                it.mediaType.equals(expectedType.name, ignoreCase = true) && !it.posterUrl.isNullOrBlank()
-                            } ?: candidates.firstOrNull { !it.posterUrl.isNullOrBlank() }
-                        }.getOrNull()
+                        val searchMatch = if (validDirectPoster != null) {
+                            null
+                        } else {
+                            runCatching {
+                                val candidates = loopaApi.searchFast(rec.title)
+                                candidates.firstOrNull {
+                                    it.mediaType.equals(expectedType.name, ignoreCase = true) && !it.posterUrl.isNullOrBlank()
+                                } ?: candidates.firstOrNull { !it.posterUrl.isNullOrBlank() }
+                            }.getOrNull()
+                        }
 
                         if (searchMatch != null) {
                             searchMatch.toMediaItem().copy(
@@ -784,9 +793,7 @@ class LoopaProductionRepository(
 
         ensurePriorWatchedEpisodesInRoom(item, numericId, mTypeString, nowIso)
 
-        val allWatched = watchedEpisodeDao.getAllWatchedEpisodesSync().filter {
-            it.mediaId == numericId && it.mediaType == mTypeString
-        }.sortedWith(compareBy({ it.seasonNumber }, { it.episodeNumber }))
+        val allWatched = watchedEpisodeDao.getWatchedEpisodesForMediaSync(numericId, mTypeString)
 
         val last = allWatched.lastOrNull() ?: return@withContext null
 
@@ -798,9 +805,7 @@ class LoopaProductionRepository(
         )
         syncEpisodeDelete(numericId, mTypeString, last.seasonNumber, last.episodeNumber)
 
-        val remainingWatched = watchedEpisodeDao.getAllWatchedEpisodesSync().filter {
-            it.mediaId == numericId && it.mediaType == mTypeString
-        }.sortedWith(compareBy({ it.seasonNumber }, { it.episodeNumber }))
+        val remainingWatched = watchedEpisodeDao.getWatchedEpisodesForMediaSync(numericId, mTypeString)
 
         val newCurrentSeason = remainingWatched.lastOrNull()?.seasonNumber ?: 1
         val newCurrentEpisode = remainingWatched.size
@@ -847,10 +852,12 @@ class LoopaProductionRepository(
 
             ensurePriorWatchedEpisodesInRoom(item, numericId, mTypeString, nowIso)
 
-            val existing = watchedEpisodeDao.getAllWatchedEpisodesSync().firstOrNull {
-                it.mediaId == numericId && it.mediaType == mTypeString &&
-                    it.seasonNumber == seasonNumber && it.episodeNumber == episodeNumber
-            }
+            val existing = watchedEpisodeDao.getWatchedEpisodeSync(
+                numericId,
+                mTypeString,
+                seasonNumber,
+                episodeNumber,
+            )
 
             if (existing != null) {
                 watchedEpisodeDao.deleteWatchedEpisode(numericId, mTypeString, seasonNumber, episodeNumber)
@@ -867,9 +874,7 @@ class LoopaProductionRepository(
                 syncEpisodesUpsert(listOf(epEntity))
             }
 
-            val remainingWatched = watchedEpisodeDao.getAllWatchedEpisodesSync().filter {
-                it.mediaId == numericId && it.mediaType == mTypeString
-            }.sortedWith(compareBy({ it.seasonNumber }, { it.episodeNumber }))
+            val remainingWatched = watchedEpisodeDao.getWatchedEpisodesForMediaSync(numericId, mTypeString)
 
             val totalWatched = remainingWatched.size
             val isAllCompleted = item.totalEpisodes > 0 && totalWatched >= item.totalEpisodes
@@ -1825,9 +1830,7 @@ class LoopaProductionRepository(
         mTypeString: String,
         nowIso: String,
     ) {
-        val existingWatched = watchedEpisodeDao.getAllWatchedEpisodesSync().filter {
-            it.mediaId == numericId && it.mediaType == mTypeString
-        }
+        val existingWatched = watchedEpisodeDao.getWatchedEpisodesForMediaSync(numericId, mTypeString)
         if (existingWatched.isEmpty()) {
             val priorWatched = item.seasons.flatMap { season ->
                 season.episodes.filter { it.watched }.map { ep ->

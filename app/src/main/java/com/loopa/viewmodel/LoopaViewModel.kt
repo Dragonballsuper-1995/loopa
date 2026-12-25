@@ -37,9 +37,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import androidx.compose.runtime.Immutable
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+@Immutable
 data class LoopaUiState(
     val catalog: List<MediaItem> = emptyList(),
     val discoverFilter: MediaType? = null,
@@ -123,8 +125,19 @@ sealed interface LoopaUiEvent {
 class LoopaViewModel(application: Application) : AndroidViewModel(application) {
 
     private val previewRepo = LocalPreviewLoopaRepository()
-    private val productionRepo by lazy { LoopaProductionRepository(application.applicationContext) }
+    private var productionRepoInstance: LoopaProductionRepository? = null
+    private val productionRepo: LoopaProductionRepository by lazy {
+        LoopaProductionRepository(application.applicationContext).also {
+            productionRepoInstance = it
+        }
+    }
     private val _repositoryMode = MutableStateFlow(RepositoryMode.PRODUCTION)
+
+    override fun onCleared() {
+        productionRepoInstance?.close()
+        productionRepoInstance = null
+        super.onCleared()
+    }
 
     private fun catalogGateway(): MediaCatalogGateway =
         if (_repositoryMode.value == RepositoryMode.PRODUCTION) productionRepo else previewRepo
@@ -245,7 +258,7 @@ class LoopaViewModel(application: Application) : AndroidViewModel(application) {
         themeStore.preferencesFlow,
         accountBundle,
     ) { catalog, sync, prefs, account ->
-        CoreDataBundle(catalog, sync, prefs, account)
+        CoreDataBundle(catalog, sync, prefs, account, computeUserStats(catalog))
     }
 
     val uiState: StateFlow<LoopaUiState> = combine(
@@ -272,7 +285,7 @@ class LoopaViewModel(application: Application) : AndroidViewModel(application) {
             syncState = core.sync,
             themePreferences = core.prefs,
             repositoryMode = currentMode,
-            stats = computeUserStats(core.catalog),
+            stats = core.stats,
             customCollections = core.account.collections,
             liveSearchResults = liveAndRecs.liveResults,
             isSearchingFast = liveAndRecs.isSearchingFast,
@@ -918,6 +931,7 @@ class LoopaViewModel(application: Application) : AndroidViewModel(application) {
         val sync: SyncQueueState,
         val prefs: ThemePreferences,
         val account: AccountBundle,
+        val stats: UserStats,
     )
 
     companion object {

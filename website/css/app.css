@@ -197,8 +197,8 @@ p, .text-pretty {
   padding: 6px;
   border-radius: 999px;
   background-color: var(--nav-glass-bg);
-  backdrop-filter: blur(16px) saturate(190%);
-  -webkit-backdrop-filter: blur(16px) saturate(190%);
+  backdrop-filter: blur(10px) saturate(140%);
+  -webkit-backdrop-filter: blur(10px) saturate(140%);
   border: 1px solid var(--nav-glass-border);
   box-shadow: var(--nav-glass-shadow);
   transition: transform 220ms var(--spring-quick);
@@ -409,8 +409,8 @@ p, .text-pretty {
   align-items: center;
   border-radius: 999px;
   background-color: var(--nav-glass-bg);
-  backdrop-filter: blur(16px) saturate(190%);
-  -webkit-backdrop-filter: blur(16px) saturate(190%);
+  backdrop-filter: blur(10px) saturate(140%);
+  -webkit-backdrop-filter: blur(10px) saturate(140%);
   border: 1px solid var(--nav-glass-border);
   box-shadow: var(--nav-glass-shadow);
 }
@@ -461,8 +461,8 @@ p, .text-pretty {
   padding: 5px;
   border-radius: 999px;
   background-color: var(--nav-glass-bg);
-  backdrop-filter: blur(18px) saturate(190%);
-  -webkit-backdrop-filter: blur(18px) saturate(190%);
+  backdrop-filter: blur(12px) saturate(140%);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
   border: 1px solid var(--nav-glass-border);
   box-shadow: var(--nav-glass-shadow);
 }
@@ -658,6 +658,33 @@ p, .text-pretty {
   background: transparent;
   color: var(--on-surface);
   border: 1.5px solid var(--outline);
+}
+
+.pill-toggle-btn[data-action="refresh-recs"]:not(.primary) {
+  background: var(--surface-container-high);
+  color: var(--on-surface);
+  border: none;
+  transition:
+    transform 200ms var(--spring-bouncy),
+    background-color 180ms ease,
+    color 180ms ease;
+}
+
+.pill-toggle-btn[data-action="refresh-recs"]:not(.primary) .material-symbols-rounded {
+  transition: transform 280ms var(--spring-bouncy);
+}
+
+.pill-toggle-btn[data-action="refresh-recs"]:not(.primary):hover {
+  background: var(--surface-container-highest);
+  transform: scale(1.03);
+}
+
+.pill-toggle-btn[data-action="refresh-recs"]:not(.primary):hover .material-symbols-rounded {
+  transform: rotate(30deg);
+}
+
+.pill-toggle-btn[data-action="refresh-recs"]:not(.primary):active {
+  transform: scale(0.95);
 }
 
 .auth-actions-row .pill-toggle-btn {
@@ -2869,7 +2896,7 @@ p, .text-pretty {
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  will-change: transform, opacity;
+  cursor: pointer;
 }
 
 .loopa-splash-lockup {
@@ -2877,7 +2904,6 @@ p, .text-pretty {
   display: flex;
   align-items: center;
   justify-content: center;
-  will-change: transform, opacity;
 }
 
 .loopa-splash-badge {
@@ -2886,7 +2912,6 @@ p, .text-pretty {
   height: clamp(74px, 11vw, 88px);
   flex-shrink: 0;
   z-index: 3;
-  will-change: transform, opacity;
 }
 
 .loopa-splash-badge svg {
@@ -2939,7 +2964,6 @@ p, .text-pretty {
 .font-letter {
   display: inline-block;
   opacity: 0;
-  will-change: transform, opacity;
   transform-origin: center bottom;
 }
 
@@ -2956,7 +2980,6 @@ p, .text-pretty {
   height: 12px;
   opacity: 0;
   pointer-events: none;
-  will-change: transform, opacity;
 }
 
 /* ==========================================================================

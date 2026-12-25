@@ -11,6 +11,12 @@ interface WatchedEpisodeDao {
     @Query("SELECT * FROM watched_episodes WHERE mediaId = :mediaId AND mediaType = :mediaType")
     fun getWatchedEpisodesForMedia(mediaId: Int, mediaType: String): Flow<List<WatchedEpisodeEntity>>
 
+    @Query("SELECT * FROM watched_episodes WHERE mediaId = :mediaId AND mediaType = :mediaType ORDER BY seasonNumber ASC, episodeNumber ASC")
+    suspend fun getWatchedEpisodesForMediaSync(mediaId: Int, mediaType: String): List<WatchedEpisodeEntity>
+
+    @Query("SELECT * FROM watched_episodes WHERE mediaId = :mediaId AND mediaType = :mediaType AND seasonNumber = :seasonNumber AND episodeNumber = :episodeNumber LIMIT 1")
+    suspend fun getWatchedEpisodeSync(mediaId: Int, mediaType: String, seasonNumber: Int, episodeNumber: Int): WatchedEpisodeEntity?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertWatchedEpisode(episode: WatchedEpisodeEntity)
 

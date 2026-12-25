@@ -1,5 +1,6 @@
 package com.loopa.model
 
+import androidx.compose.runtime.Immutable
 import kotlinx.serialization.Serializable
 
 enum class MediaType {
@@ -48,6 +49,7 @@ enum class RepositoryMode {
     PREVIEW,
 }
 
+@Immutable
 data class ThemePreferences(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val palette: ExpressivePalette = ExpressivePalette.ELECTRIC_LAVENDER,
@@ -55,6 +57,7 @@ data class ThemePreferences(
     val duotonePosters: Boolean = false,
 )
 
+@Immutable
 @Serializable
 data class CustomCollection(
     val id: String,
@@ -65,6 +68,7 @@ data class CustomCollection(
     val updatedAtMillis: Long = System.currentTimeMillis(),
 )
 
+@Immutable
 data class Episode(
     val id: String,
     val seasonNumber: Int,
@@ -76,6 +80,7 @@ data class Episode(
     val watchedAtMillis: Long? = null,
 )
 
+@Immutable
 data class Season(
     val seasonNumber: Int,
     val episodes: List<Episode>,
@@ -84,12 +89,14 @@ data class Season(
     val progress: Float get() = if (episodes.isEmpty()) 0f else watchedCount.toFloat() / episodes.size
 }
 
+@Immutable
 data class CastMember(
     val name: String,
     val character: String = "",
     val profileUrl: String? = null,
 )
 
+@Immutable
 data class MediaItem(
     val id: String,
     val title: String,
@@ -144,12 +151,14 @@ data class MediaItem(
         }
 }
 
+@Immutable
 data class AiSearchMatch(
     val media: MediaItem,
     val matchPercent: Int,
     val reasoning: String,
 )
 
+@Immutable
 data class SyncQueueState(
     val isOfflineSimulated: Boolean = false,
     val pendingOperationsCount: Int = 0,
@@ -157,6 +166,7 @@ data class SyncQueueState(
     val lastSyncedAtMillis: Long = System.currentTimeMillis(),
 )
 
+@Immutable
 data class UserStats(
     val totalHoursLogged: Int = 0,
     val activeTitles: Int = 0,

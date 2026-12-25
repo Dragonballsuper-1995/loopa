@@ -81,36 +81,41 @@ const IDBStore = {
      */
     async _migrateFromLocalStorage() {
         if (!this._db) return;
+        const MIGRATION_FLAG = 'loopa_idb_migrated_v1';
+        try {
+            if (localStorage.getItem(MIGRATION_FLAG) === '1') return;
+        } catch {}
 
-        // 1. Migrate Watchlists
+        // 1. Migrate Watchlists in bulk
+        const wlBatch = [];
+        const epBatch = [];
         for (let i = 0; i < localStorage.length; i++) {
             const k = localStorage.key(i);
-            if (k && k.startsWith('loopa_wl_')) {
+            if (!k) continue;
+            if (k.startsWith('loopa_wl_')) {
                 const userId = k.replace('loopa_wl_', '');
                 try {
                     const items = JSON.parse(localStorage.getItem(k) || '[]');
                     if (Array.isArray(items) && items.length > 0) {
                         for (const item of items) {
                             const key = `${userId}_${item.id}_${item.media_type}`;
-                            await this.put('watchlist', { ...item, user_id: userId, _key: key });
+                            wlBatch.push({ ...item, user_id: userId, _key: key });
                         }
                     }
                 } catch (e) {
                     console.warn(`[IDBStore] Failed migrating watchlist key ${k}:`, e);
                 }
-            }
-        }
-
-        // 2. Migrate Episodes
-        for (let i = 0; i < localStorage.length; i++) {
-            const k = localStorage.key(i);
-            if (k && k.startsWith('loopa_episodes_')) {
+            } else if (k.startsWith('loopa_episodes_')) {
                 try {
                     const episodes = JSON.parse(localStorage.getItem(k) || '[]');
                     if (Array.isArray(episodes) && episodes.length > 0) {
                         for (const ep of episodes) {
-                            const key = `${ep.user_id}_${ep.media_id}_${ep.media_type}_${ep.season_number}_${ep.episode_number}`;
-                            await this.put('watched_episodes', { ...ep, _key: key });
+                            const rawId = ep.media_id;
+                            const idStr = String(rawId ?? '').trim();
+                            const isSafeInt = /^-?\d+$/.test(idStr) && Number.isSafeInteger(Number(idStr));
+                            const normalizedMediaId = isSafeInt ? Number(idStr) : rawId;
+                            const key = `${ep.user_id}_${normalizedMediaId}_${ep.media_type}_${ep.season_number}_${ep.episode_number}`;
+                            epBatch.push({ ...ep, media_id: normalizedMediaId, _key: key });
                         }
                     }
                 } catch (e) {
@@ -118,6 +123,12 @@ const IDBStore = {
                 }
             }
         }
+
+        if (wlBatch.length > 0) await this.putBulk('watchlist', wlBatch);
+        if (epBatch.length > 0) await this.putBulk('watched_episodes', epBatch);
+        try {
+            localStorage.setItem(MIGRATION_FLAG, '1');
+        } catch {}
     },
 
     // ── Generic IDB Operations with LocalStorage Fallback ─────────────────────
@@ -237,7 +248,29 @@ const IDBStore = {
 
     // ── Specialized Watchlist & Episode Query Helpers ─────────────────────────
 
+    async getAllByIndex(storeName, indexName, query) {
+        await this.init();
+        if (!this._db) {
+            return null;
+        }
+
+        return new Promise((resolve) => {
+            try {
+                const tx = this._db.transaction(storeName, 'readonly');
+                const store = tx.objectStore(storeName);
+                const index = store.index(indexName);
+                const req = index.getAll(query);
+                req.onsuccess = () => resolve(req.result || []);
+                req.onerror = () => resolve(null);
+            } catch {
+                resolve(null);
+            }
+        });
+    },
+
     async getWatchlistForUser(userId) {
+        const indexed = await this.getAllByIndex('watchlist', 'user_id', userId);
+        if (indexed !== null) return indexed;
         const all = await this.getAll('watchlist');
         return all.filter(item => item.user_id === userId);
     },
@@ -253,12 +286,71 @@ const IDBStore = {
     },
 
     async getEpisodesForMedia(userId, mediaId, mediaType) {
+        if (mediaId == null) return [];
+        if (typeof mediaId === 'number' && !Number.isFinite(mediaId)) return [];
+        if (typeof mediaId !== 'string' && typeof mediaId !== 'number') return [];
+        const rawStr = String(mediaId);
+        const trimmedStr = rawStr.trim();
+        const isNumeric = /^-?\d+$/.test(trimmedStr) && Number.isSafeInteger(Number(trimmedStr));
+        const numericId = isNumeric ? Number(trimmedStr) : NaN;
+        const candidateIds = isNumeric
+            ? [...new Set([numericId, rawStr, trimmedStr, String(numericId)])]
+            : [mediaId];
+
+        const rowTimestamp = (row) => {
+            const ts = Date.parse(row.updated_at || row.watched_at || '');
+            return Number.isFinite(ts) ? ts : -1;
+        };
+
+        const dedupeEpisodes = (rows) => {
+            const byKey = new Map();
+            for (const e of rows) {
+                if (!e) continue;
+                const eStr = String(e.media_id ?? '').trim();
+                const eIsSafeInt = /^-?\d+$/.test(eStr) && Number.isSafeInteger(Number(eStr));
+                const normMediaId = eIsSafeInt ? Number(eStr) : eStr;
+                const key = `${e.user_id}_${normMediaId}_${e.media_type}_${e.season_number}_${e.episode_number}`;
+                const existing = byKey.get(key);
+                if (!existing) {
+                    byKey.set(key, e);
+                    continue;
+                }
+                const existingTs = rowTimestamp(existing);
+                const candidateTs = rowTimestamp(e);
+                if (candidateTs > existingTs) {
+                    byKey.set(key, e);
+                } else if (candidateTs === existingTs && typeof e.media_id === 'number' && typeof existing.media_id !== 'number') {
+                    byKey.set(key, e);
+                }
+            }
+            return [...byKey.values()];
+        };
+
+        let allQueriesSucceeded = true;
+        const combined = [];
+        for (const candidateId of candidateIds) {
+            const indexed = await this.getAllByIndex('watched_episodes', 'user_media', [userId, candidateId, mediaType]);
+            if (indexed === null) {
+                allQueriesSucceeded = false;
+                break;
+            } else if (indexed.length > 0) {
+                combined.push(...indexed);
+            }
+        }
+        if (allQueriesSucceeded) {
+            return dedupeEpisodes(combined);
+        }
+
         const all = await this.getAll('watched_episodes');
-        return all.filter(e =>
-            e.user_id === userId &&
-            parseInt(e.media_id, 10) === parseInt(mediaId, 10) &&
-            e.media_type === mediaType
-        );
+        const matched = all.filter(e => {
+            if (!e || e.user_id !== userId || e.media_type !== mediaType) return false;
+            if (isNumeric) {
+                const eStr = String(e.media_id ?? '').trim();
+                return /^-?\d+$/.test(eStr) && Number.isSafeInteger(Number(eStr)) && Number(eStr) === numericId;
+            }
+            return String(e.media_id) === rawStr;
+        });
+        return dedupeEpisodes(matched);
     }
 };
 

@@ -3,6 +3,8 @@ package com.loopa.ui.components
 import android.graphics.PathMeasure
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
@@ -13,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
@@ -38,6 +41,8 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -54,8 +59,10 @@ import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-private const val TOTAL_SPLASH_MS = 3320f
-private const val EXIT_START_MS = 2900f
+private const val STORY_SPLASH_MS = 3320f
+private const val TOTAL_SPLASH_MS = 1280f
+private const val EXIT_START_MS = 1050f
+private const val TIME_SCALE = STORY_SPLASH_MS / TOTAL_SPLASH_MS
 
 private fun clamp01(v: Float): Float = v.coerceIn(0f, 1f)
 private fun seg(t: Float, start: Float, end: Float): Float = clamp01((t - start) / (end - start))
@@ -105,19 +112,24 @@ fun LoopaSplashOverlay(
 ) {
     val isDark = LoopaThemeTokens.isDark
     var elapsedMs by remember { mutableFloatStateOf(0f) }
+    var dismissed by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(dismissed) {
+        if (dismissed) return@LaunchedEffect
         val startFrame = withFrameMillis { it }
-        while (true) {
+        while (!dismissed) {
             val now = withFrameMillis { it }
             val dt = (now - startFrame).toFloat()
             if (dt >= TOTAL_SPLASH_MS) {
+                dismissed = true
                 onFinished()
                 break
             }
             elapsedMs = dt
         }
     }
+
+    val storyMs = elapsedMs * TIME_SCALE
 
     val density = LocalDensity.current
     val textMeasurer = rememberTextMeasurer()
@@ -183,30 +195,30 @@ fun LoopaSplashOverlay(
         )
     }
 
-    // Badge Ribbon Draw (0..1180ms)
-    val pBadge = easeOutBack(seg(elapsedMs, 0f, 420f), 1.45f)
-    val badgeRot = -5.5f * (1f - easeOutQuart(seg(elapsedMs, 0f, 400f)))
-    val badgeAlpha = clamp01(seg(elapsedMs, 0f, 170f))
+    // Badge Ribbon Draw (0..1180ms story time)
+    val pBadge = easeOutBack(seg(storyMs, 0f, 420f), 1.45f)
+    val badgeRot = -5.5f * (1f - easeOutQuart(seg(storyMs, 0f, 400f)))
+    val badgeAlpha = clamp01(seg(storyMs, 0f, 170f))
     val badgeScale = 0.70f + 0.30f * pBadge
 
-    val pOuter = easeInOutCubic(seg(elapsedMs, 110f, 740f))
-    val pInner = easeInOutCubic(seg(elapsedMs, 330f, 820f))
+    val pOuter = easeInOutCubic(seg(storyMs, 110f, 740f))
+    val pInner = easeInOutCubic(seg(storyMs, 330f, 820f))
 
-    val pPlay = easeOutBack(seg(elapsedMs, 650f, 970f), 2.2f)
-    val playAlpha = clamp01(seg(elapsedMs, 650f, 760f))
+    val pPlay = easeOutBack(seg(storyMs, 650f, 970f), 2.2f)
+    val playAlpha = clamp01(seg(storyMs, 650f, 760f))
     val playScale = 0.16f + 0.84f * pPlay
 
-    val sheenProgress = if (elapsedMs in 740f..1180f) {
-        easeInOutCubic(seg(elapsedMs, 740f, 1180f))
+    val sheenProgress = if (storyMs in 740f..1180f) {
+        easeInOutCubic(seg(storyMs, 740f, 1180f))
     } else {
         -1f
     }
 
-    val pRecoil = sin(seg(elapsedMs, 670f, 910f) * PI).toFloat() * 0.03f
+    val pRecoil = sin(seg(storyMs, 670f, 910f) * PI).toFloat() * 0.03f
     val badgeWrapScale = 1f + pRecoil
 
-    // Lockup centering glide (780..1340ms)
-    val pGlide = easeOutQuint(seg(elapsedMs, 780f, 1340f))
+    // Lockup centering glide (780..1340ms story time)
+    val pGlide = easeOutQuint(seg(storyMs, 780f, 1340f))
     val glideShiftPx = -(badgeGapPx + metrics.totalWidthPx) / 2f
 
     // Runaway Loop letter poses
@@ -216,9 +228,9 @@ fun LoopaSplashOverlay(
         val footEndXPx = c[0] - c[2] + sdpPx(8f)
         val pBounceXPx = c[3] - c[2] - sdpPx(8f)
 
-        val pL = easeOutBack(seg(elapsedMs, 780f, 1020f), 1.45f)
+        val pL = easeOutBack(seg(storyMs, 780f, 1020f), 1.45f)
         val poseL = LetterPose(
-            alpha = clamp01(seg(elapsedMs, 780f, 890f)),
+            alpha = clamp01(seg(storyMs, 780f, 890f)),
             txPx = 0f,
             tyPx = sdpPx(10f) * (1f - pL),
             rot = 0f,
@@ -226,20 +238,20 @@ fun LoopaSplashOverlay(
             sy = 1f,
         )
 
-        val peekAmt = easeOutCubic(seg(elapsedMs, 1080f, 1300f)) *
-            (1f - easeOutCubic(seg(elapsedMs, 1780f, 1980f)))
+        val peekAmt = easeOutCubic(seg(storyMs, 1080f, 1300f)) *
+            (1f - easeOutCubic(seg(storyMs, 1780f, 1980f)))
 
         var o1Rot = 10f * peekAmt
         var o1Tx = sdpPx(2.0f) * peekAmt
-        if (elapsedMs in 2460f..2740f) {
-            val nudge = sin(seg(elapsedMs, 2460f, 2700f) * PI).toFloat()
+        if (storyMs in 2460f..2740f) {
+            val nudge = sin(seg(storyMs, 2460f, 2700f) * PI).toFloat()
             o1Rot += 6f * nudge
             o1Tx += sdpPx(2.2f) * nudge
         }
-        val poseO1 = if (elapsedMs >= 835f) {
-            val pO1 = easeOutBack(seg(elapsedMs, 835f, 1075f), 1.45f)
+        val poseO1 = if (storyMs >= 835f) {
+            val pO1 = easeOutBack(seg(storyMs, 835f, 1075f), 1.45f)
             LetterPose(
-                alpha = clamp01(seg(elapsedMs, 835f, 945f)),
+                alpha = clamp01(seg(storyMs, 835f, 945f)),
                 txPx = o1Tx,
                 tyPx = sdpPx(10f) * (1f - pO1),
                 rot = o1Rot,
@@ -250,12 +262,12 @@ fun LoopaSplashOverlay(
             LetterPose(0f, 0f, 0f, 0f, 1f, 1f)
         }
 
-        val poseO2 = if (elapsedMs >= 1180f) {
+        val poseO2 = if (storyMs >= 1180f) {
             when {
-                elapsedMs < 1520f -> {
-                    val p = easeInOutCubic(seg(elapsedMs, 1180f, 1520f))
+                storyMs < 1520f -> {
+                    val p = easeInOutCubic(seg(storyMs, 1180f, 1520f))
                     LetterPose(
-                        alpha = clamp01(seg(elapsedMs, 1180f, 1260f)),
+                        alpha = clamp01(seg(storyMs, 1180f, 1260f)),
                         txPx = lerp(startRollXPx, footEndXPx, p),
                         tyPx = sdpPx(-3.2f),
                         rot = lerp(-360f, 0f, p),
@@ -263,8 +275,8 @@ fun LoopaSplashOverlay(
                         sy = 0.93f,
                     )
                 }
-                elapsedMs < 1820f -> {
-                    val p = seg(elapsedMs, 1520f, 1820f)
+                storyMs < 1820f -> {
+                    val p = seg(storyMs, 1520f, 1820f)
                     val st = sin(p * PI).toFloat() * 0.22f
                     LetterPose(
                         alpha = 1f,
@@ -275,9 +287,9 @@ fun LoopaSplashOverlay(
                         sy = 1f + st,
                     )
                 }
-                elapsedMs < 2120f -> {
-                    val p = seg(elapsedMs, 1820f, 2120f)
-                    val sq = jelly(elapsedMs - 1820f, 240f, 0.28f, 12f)
+                storyMs < 2120f -> {
+                    val p = seg(storyMs, 1820f, 2120f)
+                    val sq = jelly(storyMs - 1820f, 240f, 0.28f, 12f)
                     val sx = max(0.7f, 1f - sq)
                     LetterPose(
                         alpha = 1f,
@@ -288,8 +300,8 @@ fun LoopaSplashOverlay(
                         sy = 1f / sx,
                     )
                 }
-                elapsedMs < 2300f -> {
-                    val pSquat = seg(elapsedMs, 2210f, 2300f)
+                storyMs < 2300f -> {
+                    val pSquat = seg(storyMs, 2210f, 2300f)
                     LetterPose(
                         alpha = 1f,
                         txPx = 0f,
@@ -300,8 +312,8 @@ fun LoopaSplashOverlay(
                     )
                 }
                 else -> {
-                    val pHop = seg(elapsedMs, 2300f, 2540f)
-                    val lsq = jelly(elapsedMs - 2510f, 320f, 0.26f, 14f)
+                    val pHop = seg(storyMs, 2300f, 2540f)
+                    val lsq = jelly(storyMs - 2510f, 320f, 0.26f, 14f)
                     val sx = max(0.75f, 1f + lsq)
                     LetterPose(
                         alpha = 1f,
@@ -321,17 +333,17 @@ fun LoopaSplashOverlay(
         var pTx = sdpPx(-1.6f) * peekAmt
         var pSx = 1f
         var pSy = 1f
-        if (elapsedMs >= 1800f) {
-            val hit = jelly(elapsedMs - 1800f, 480f, 1f, 13f)
+        if (storyMs >= 1800f) {
+            val hit = jelly(storyMs - 1800f, 480f, 1f, 13f)
             pRot += hit * 11f
             pTx += max(0f, hit * sdpPx(3.5f))
             pSx = 1f - hit * 0.14f
             pSy = 1f + hit * 0.12f
         }
-        val poseP = if (elapsedMs >= 890f) {
-            val pP = easeOutBack(seg(elapsedMs, 890f, 1130f), 1.45f)
+        val poseP = if (storyMs >= 890f) {
+            val pP = easeOutBack(seg(storyMs, 890f, 1130f), 1.45f)
             LetterPose(
-                alpha = clamp01(seg(elapsedMs, 890f, 1000f)),
+                alpha = clamp01(seg(storyMs, 890f, 1000f)),
                 txPx = pTx,
                 tyPx = sdpPx(10f) * (1f - pP),
                 rot = pRot,
@@ -342,9 +354,9 @@ fun LoopaSplashOverlay(
             LetterPose(0f, 0f, 0f, 0f, 1f, 1f)
         }
 
-        val pA = easeOutBack(seg(elapsedMs, 945f, 1185f), 1.45f)
+        val pA = easeOutBack(seg(storyMs, 945f, 1185f), 1.45f)
         val poseA = LetterPose(
-            alpha = clamp01(seg(elapsedMs, 945f, 1055f)),
+            alpha = clamp01(seg(storyMs, 945f, 1055f)),
             txPx = 0f,
             tyPx = sdpPx(10f) * (1f - pA),
             rot = 0f,
@@ -355,7 +367,7 @@ fun LoopaSplashOverlay(
         listOf(poseL, poseO1, poseO2, poseP, poseA)
     }
 
-    // Exit handoff (2900..3320ms)
+    // Exit handoff (1050..1280ms wall time)
     val exitProgress = if (elapsedMs > EXIT_START_MS) {
         easeOutCubic(seg(elapsedMs, EXIT_START_MS, TOTAL_SPLASH_MS))
     } else {
@@ -364,11 +376,23 @@ fun LoopaSplashOverlay(
 
     val overlayAlpha = 1f - exitProgress
     val overlayScale = 1f + 0.065f * exitProgress
+    val skipInteraction = remember { MutableInteractionSource() }
 
     Box(
         modifier = modifier
             .fillMaxSize()
             .testTag("loopa_splash_overlay")
+            .semantics { contentDescription = "Skip intro animation" }
+            .clickable(
+                interactionSource = skipInteraction,
+                indication = null,
+                onClick = {
+                    if (!dismissed) {
+                        dismissed = true
+                        onFinished()
+                    }
+                },
+            )
             .graphicsLayer {
                 alpha = overlayAlpha
                 scaleX = overlayScale
@@ -430,7 +454,7 @@ fun LoopaSplashOverlay(
                     }
                 }
 
-                val sparkProgress = seg(elapsedMs, 2480f, 2820f)
+                val sparkProgress = seg(storyMs, 2480f, 2820f)
                 if (sparkProgress > 0f && sparkProgress < 1f) {
                     val s = sin(sparkProgress * PI).toFloat()
                     val sparkX = (metrics.centers[1] + metrics.centers[2]) * 0.5f
@@ -489,6 +513,20 @@ private fun RibbonDrawSplashBadge(
         Color(0xFF3A006E).copy(alpha = 0.22f)
     }
 
+    // Hoist reusable geometry & PathMeasure instances out of the per-frame draw loop (LOOPA-012)
+    val clipSquircle = remember { Path() }
+    val outerFull = remember { Path() }
+    val innerFull = remember { Path() }
+    val segOuterAndroid = remember { android.graphics.Path() }
+    val segInnerAndroid = remember { android.graphics.Path() }
+    val pmOuter = remember { PathMeasure() }
+    val pmInner = remember { PathMeasure() }
+    val posScratch = remember { FloatArray(2) }
+    val triPath = remember { Path() }
+    val cachedGeomSize = remember { FloatArray(1) { -1f } }
+    val cachedLengths = remember { FloatArray(2) } // [outerLen, innerLen]
+    val cachedSheen = remember(innerLoopColor) { arrayOfNulls<Brush>(1) }
+
     Canvas(
         modifier = Modifier
             .size(size)
@@ -501,6 +539,45 @@ private fun RibbonDrawSplashBadge(
     ) {
         val badgeSize = minOf(this.size.width, this.size.height)
         val cornerPx = badgeSize * (12.5f / 40f)
+        val s = badgeSize / 70f
+        fun p(v: Float): Float = (v - 19f) * s
+
+        if (cachedGeomSize[0] != badgeSize) {
+            cachedGeomSize[0] = badgeSize
+            val u = badgeSize / 40f
+            cachedSheen[0] = Brush.linearGradient(
+                colorStops = arrayOf(
+                    0.0f to Color.White.copy(alpha = 0f),
+                    0.48f to innerLoopColor.copy(alpha = 0.30f),
+                    1.0f to Color.White.copy(alpha = 0f),
+                ),
+                start = Offset.Zero,
+                end = Offset(22f * u, 62f * u),
+            )
+            clipSquircle.reset()
+            clipSquircle.addRoundRect(
+                RoundRect(
+                    rect = Rect(0f, 0f, badgeSize, badgeSize),
+                    cornerRadius = CornerRadius(cornerPx, cornerPx),
+                ),
+            )
+            outerFull.reset()
+            outerFull.moveTo(p(36f), p(41f))
+            outerFull.cubicTo(p(24f), p(41f), p(24f), p(67f), p(36f), p(67f))
+            outerFull.cubicTo(p(45f), p(67f), p(51f), p(58f), p(54f), p(54f))
+            outerFull.cubicTo(p(57f), p(50f), p(63f), p(41f), p(72f), p(41f))
+            outerFull.cubicTo(p(84f), p(41f), p(84f), p(67f), p(72f), p(67f))
+            pmOuter.setPath(outerFull.asAndroidPath(), false)
+            cachedLengths[0] = pmOuter.length
+
+            innerFull.reset()
+            innerFull.moveTo(p(36f), p(41f))
+            innerFull.cubicTo(p(45f), p(41f), p(51f), p(50f), p(54f), p(54f))
+            innerFull.cubicTo(p(57f), p(58f), p(63f), p(67f), p(72f), p(67f))
+            pmInner.setPath(innerFull.asAndroidPath(), false)
+            cachedLengths[1] = pmInner.length
+        }
+
         drawRoundRect(
             color = badgeBgColor,
             topLeft = Offset.Zero,
@@ -515,32 +592,20 @@ private fun RibbonDrawSplashBadge(
             val sheenY = -10f * u
             val sheenW = 22f * u
             val sheenH = 62f * u
-            val clipSquircle = Path().apply {
-                addRoundRect(
-                    RoundRect(
-                        rect = Rect(0f, 0f, badgeSize, badgeSize),
-                        cornerRadius = CornerRadius(cornerPx, cornerPx),
-                    ),
-                )
-            }
-            val sheenBrush = Brush.linearGradient(
-                colorStops = arrayOf(
-                    0.0f to Color.White.copy(alpha = 0f),
-                    0.48f to innerLoopColor.copy(alpha = 0.30f * sheenAlpha),
-                    1.0f to Color.White.copy(alpha = 0f),
-                ),
-                start = Offset(sheenX, sheenY),
-                end = Offset(sheenX + sheenW, sheenY + sheenH),
-            )
-            clipPath(clipSquircle) {
-                withTransform({
-                    rotate(degrees = 24f, pivot = Offset(badgeSize * 0.5f, badgeSize * 0.5f))
-                }) {
-                    drawRect(
-                        brush = sheenBrush,
-                        topLeft = Offset(sheenX, sheenY),
-                        size = Size(sheenW, sheenH),
-                    )
+            val sheenBrush = cachedSheen[0]
+            if (sheenBrush != null) {
+                clipPath(clipSquircle) {
+                    withTransform({
+                        rotate(degrees = 24f, pivot = Offset(badgeSize * 0.5f, badgeSize * 0.5f))
+                        translate(left = sheenX, top = sheenY)
+                    }) {
+                        drawRect(
+                            brush = sheenBrush,
+                            topLeft = Offset.Zero,
+                            size = Size(sheenW, sheenH),
+                            alpha = sheenAlpha,
+                        )
+                    }
                 }
             }
         }
@@ -553,60 +618,40 @@ private fun RibbonDrawSplashBadge(
             style = Stroke(width = 1.dp.toPx()),
         )
 
-        val s = badgeSize / 70f
-        fun p(v: Float): Float = (v - 19f) * s
-
-        val outerFull = Path().apply {
-            moveTo(p(36f), p(41f))
-            cubicTo(p(24f), p(41f), p(24f), p(67f), p(36f), p(67f))
-            cubicTo(p(45f), p(67f), p(51f), p(58f), p(54f), p(54f))
-            cubicTo(p(57f), p(50f), p(63f), p(41f), p(72f), p(41f))
-            cubicTo(p(84f), p(41f), p(84f), p(67f), p(72f), p(67f))
-        }
-        val innerFull = Path().apply {
-            moveTo(p(36f), p(41f))
-            cubicTo(p(45f), p(41f), p(51f), p(50f), p(54f), p(54f))
-            cubicTo(p(57f), p(58f), p(63f), p(67f), p(72f), p(67f))
-        }
-
         if (pOuter > 0.004f) {
-            val pmOuter = PathMeasure(outerFull.asAndroidPath(), false)
-            val segOuter = android.graphics.Path()
-            val lenO = pmOuter.length * pOuter
-            pmOuter.getSegment(0f, lenO, segOuter, true)
+            segOuterAndroid.reset()
+            val lenO = cachedLengths[0] * pOuter
+            pmOuter.getSegment(0f, lenO, segOuterAndroid, true)
             drawPath(
-                path = segOuter.asComposePath(),
+                path = segOuterAndroid.asComposePath(),
                 color = outerLoopColor,
                 style = Stroke(width = 9.5f * s, cap = StrokeCap.Round),
             )
             if (pOuter in 0.01f..0.99f) {
-                val pos = FloatArray(2)
-                pmOuter.getPosTan(lenO, pos, null)
+                pmOuter.getPosTan(lenO, posScratch, null)
                 drawCircle(
                     color = outerLoopColor.copy(alpha = sin(pOuter * PI).toFloat() * 0.45f),
                     radius = 8.5f * s,
-                    center = Offset(pos[0], pos[1]),
+                    center = Offset(posScratch[0], posScratch[1]),
                 )
             }
         }
 
         if (pInner > 0.004f) {
-            val pmInner = PathMeasure(innerFull.asAndroidPath(), false)
-            val segInner = android.graphics.Path()
-            val lenI = pmInner.length * pInner
-            pmInner.getSegment(0f, lenI, segInner, true)
+            segInnerAndroid.reset()
+            val lenI = cachedLengths[1] * pInner
+            pmInner.getSegment(0f, lenI, segInnerAndroid, true)
             drawPath(
-                path = segInner.asComposePath(),
+                path = segInnerAndroid.asComposePath(),
                 color = innerLoopColor,
                 style = Stroke(width = 9.5f * s, cap = StrokeCap.Round),
             )
             if (pInner in 0.01f..0.99f) {
-                val pos = FloatArray(2)
-                pmInner.getPosTan(lenI, pos, null)
+                pmInner.getPosTan(lenI, posScratch, null)
                 drawCircle(
                     color = innerLoopColor.copy(alpha = sin(pInner * PI).toFloat() * 0.45f),
                     radius = 8.5f * s,
-                    center = Offset(pos[0], pos[1]),
+                    center = Offset(posScratch[0], posScratch[1]),
                 )
             }
         }
@@ -617,12 +662,11 @@ private fun RibbonDrawSplashBadge(
             fun psx(v: Float): Float = cx + (p(v) - cx) * playScale
             fun psy(v: Float): Float = cy + (p(v) - cy) * playScale
 
-            val triPath = Path().apply {
-                moveTo(psx(51.07f), psy(50.55f))
-                lineTo(psx(57.97f), psy(54f))
-                lineTo(psx(51.07f), psy(57.45f))
-                close()
-            }
+            triPath.reset()
+            triPath.moveTo(psx(51.07f), psy(50.55f))
+            triPath.lineTo(psx(57.97f), psy(54f))
+            triPath.lineTo(psx(51.07f), psy(57.45f))
+            triPath.close()
             drawPath(path = triPath, color = badgeBgColor.copy(alpha = playAlpha), style = Fill)
             drawPath(
                 path = triPath,

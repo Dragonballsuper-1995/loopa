@@ -90,6 +90,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -507,6 +508,12 @@ fun MediaDetailScreen(
                     modifier = Modifier.padding(18.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
+                    var isDraggingSlider by remember(media.id) { mutableStateOf(false) }
+                    val displayedRating = if (isDraggingSlider) {
+                        sliderDraft.roundToInt().coerceIn(1, 10)
+                    } else {
+                        media.userRating
+                    }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -523,13 +530,14 @@ fun MediaDetailScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Text(
-                                text = media.userRating?.let { "★ $it / 10" } ?: stringResource(R.string.detail_unrated),
+                                text = displayedRating?.let { "★ $it / 10" } ?: stringResource(R.string.detail_unrated),
                                 style = LoopaExpressiveText.MonoMetaValue,
                                 color = MaterialTheme.colorScheme.primary,
                             )
                             if (media.userRating != null) {
                                 Surface(
                                     onClick = {
+                                        isDraggingSlider = false
                                         sliderDraft = 5f
                                         onRatingSelected(null)
                                     },
@@ -555,17 +563,26 @@ fun MediaDetailScreen(
                     }
 
                     val ratingCd = stringResource(R.string.detail_your_rating)
-                    val ratingState = media.userRating?.let {
+                    val ratingState = displayedRating?.let {
                         stringResource(R.string.cd_rating_state, it)
                     } ?: stringResource(R.string.cd_rating_unrated)
+                    val commitRating: (Int) -> Unit = { rating ->
+                        isDraggingSlider = false
+                        val snapped = rating.coerceIn(1, 10)
+                        sliderDraft = snapped.toFloat()
+                        if (media.userRating != snapped) {
+                            onRatingSelected(snapped)
+                        }
+                    }
                     Slider(
                         value = sliderDraft,
                         onValueChange = { raw ->
+                            isDraggingSlider = true
                             val snapped = raw.roundToInt().coerceIn(1, 10)
                             sliderDraft = snapped.toFloat()
-                            if (media.userRating != snapped) {
-                                onRatingSelected(snapped)
-                            }
+                        },
+                        onValueChangeFinished = {
+                            commitRating(sliderDraft.roundToInt())
                         },
                         valueRange = 1f..10f,
                         steps = 8,
@@ -579,6 +596,15 @@ fun MediaDetailScreen(
                             .semantics {
                                 contentDescription = ratingCd
                                 stateDescription = ratingState
+                                setProgress { targetValue ->
+                                    if (!targetValue.isFinite()) return@setProgress false
+                                    val snapped = targetValue.roundToInt().coerceIn(1, 10)
+                                    val changed = media.userRating != snapped || sliderDraft.roundToInt() != snapped
+                                    if (changed) {
+                                        commitRating(snapped)
+                                    }
+                                    changed
+                                }
                             }
                             .testTag("detail_rating_slider"),
                     )
@@ -634,12 +660,16 @@ fun MediaDetailScreen(
                         style = LoopaExpressiveText.EditorialSynopsis,
                         color = expressive.onOrchidSheet,
                     )
-                    val tags = (media.genres + media.vibeTags).filter { it.isNotBlank() }.distinct().take(6)
+                    val tags = (media.genres + media.vibeTags).filter { it.isNotBlank() }.distinctBy { it.lowercase() }.take(6)
                     if (tags.isNotEmpty()) {
                         LazyRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            itemsIndexed(tags, key = { idx, tag -> "tag_${idx}_$tag" }) { idx, tag ->
+                            itemsIndexed(
+                                items = tags,
+                                key = { _, tag -> "tag_$tag" },
+                                contentType = { _, _ -> "detail_tag" },
+                            ) { idx, tag ->
                                 val bg = when (idx % 3) {
                                     0 -> expressive.deckHeroBg
                                     1 -> expressive.deckMidBg
@@ -1053,7 +1083,12 @@ fun MediaDetailScreen(
                         contentPadding = PaddingValues(horizontal = 20.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        itemsIndexed(media.cast, key = { idx, c -> "cast_${idx}_${c.name}" }) { _, member ->
+                        val uniqueCast = media.cast.distinctBy { "${it.name}|${it.character}" }
+                        itemsIndexed(
+                            items = uniqueCast,
+                            key = { _, c -> "cast_${c.name}_${c.character}" },
+                            contentType = { _, _ -> "detail_cast" },
+                        ) { _, member ->
                             DetailCastCard(member = member)
                         }
                     }
