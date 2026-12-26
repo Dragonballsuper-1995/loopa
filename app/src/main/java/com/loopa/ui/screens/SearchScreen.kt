@@ -28,17 +28,21 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -212,6 +216,7 @@ fun SearchScreen(
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
+            .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
             .background(MaterialTheme.colorScheme.surface)
             .testTag("search_lazy_column"),
         contentPadding = PaddingValues(
@@ -668,7 +673,9 @@ fun SearchScreen(
                             contentType = { _, _ -> "rec_poster_pair" },
                         ) { _, pair ->
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .animateItem()
+                                    .fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
                                 pair.forEach { rec ->
@@ -861,7 +868,9 @@ fun SearchScreen(
                     contentType = { _, _ -> "search_poster_pair" },
                 ) { _, pair ->
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .animateItem()
+                            .fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         pair.forEach { item ->
@@ -1145,40 +1154,49 @@ private fun PersonalizedRecPosterCard(
                     )
                 }
 
-                if (!inLibrary) {
-                    Surface(
-                        onClick = onAddToLibrary,
-                        shape = CircleShape,
-                        color = expressive.activePillBg,
-                        contentColor = expressive.onActivePill,
-                        modifier = Modifier
-                            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                            .testTag("rec_add_${item.id}"),
-                    ) {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier.padding(horizontal = 10.dp),
+                AnimatedContent(
+                    targetState = inLibrary,
+                    transitionSpec = {
+                        (fadeIn(tween(180)) + scaleIn(initialScale = 0.72f, animationSpec = spring(dampingRatio = 0.56f, stiffness = 460f)))
+                            .togetherWith(fadeOut(tween(120)))
+                    },
+                    label = "rec_add_saved_morph_${item.id}",
+                ) { saved ->
+                    if (!saved) {
+                        Surface(
+                            onClick = onAddToLibrary,
+                            shape = CircleShape,
+                            color = expressive.activePillBg,
+                            contentColor = expressive.onActivePill,
+                            modifier = Modifier
+                                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                .testTag("rec_add_${item.id}"),
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Add,
-                                contentDescription = stringResource(R.string.search_add_to_library),
-                                modifier = Modifier.size(18.dp),
-                            )
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.padding(horizontal = 10.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Add,
+                                    contentDescription = stringResource(R.string.search_add_to_library),
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
                         }
-                    }
-                } else {
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
-                    ) {
-                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 10.dp)) {
-                            Icon(
-                                imageVector = Icons.Default.Check,
-                                contentDescription = stringResource(R.string.search_in_library),
-                                modifier = Modifier.size(18.dp),
-                            )
+                    } else {
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 10.dp)) {
+                                Icon(
+                                    imageVector = Icons.Default.Check,
+                                    contentDescription = stringResource(R.string.search_in_library),
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
                         }
                     }
                 }
@@ -1207,6 +1225,7 @@ private fun FastSearchPosterCard(
         shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = modifier
+            .loopaSharedBounds("media_${item.id}")
             .onGloballyPositioned { cardBoundsRef.value = it.boundsInRoot() }
             .expressivePressBounce(cardInteraction, pressedScale = 0.945f)
             .themeCascadeWave()

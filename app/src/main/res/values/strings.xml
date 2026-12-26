@@ -251,6 +251,8 @@
     <string name="detail_notes_title">Personal Notes</string>
     <string name="detail_notes_placeholder">Jot down favorite scenes, timestamps, or thoughts…</string>
     <string name="detail_save_notes">Save Note</string>
+    <string name="detail_note_saved">Note saved</string>
+    <string name="detail_saved_short">Saved</string>
     <string name="detail_episodes_title">Episodes</string>
     <string name="detail_progress_summary">%1$d / %2$d watched</string>
     <string name="detail_season_label">Season %1$d</string>

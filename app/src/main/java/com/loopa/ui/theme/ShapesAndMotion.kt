@@ -233,14 +233,21 @@ object LoopaMotion {
 
     /**
      * Matches website `morph-collapse` collection closing animation shrinking cleanly back into
-     * the originating collection card's bounds.
+     * the originating collection card's bounds. Keeps the exiting surface solid while shrinking
+     * so underlying Discover text does not briefly ghost behind collapsing cards (LOOPA-069).
      */
     fun collectionExitTransition(origin: TransformOrigin): ExitTransition =
         scaleOut(
             targetScale = 0.86f,
             transformOrigin = origin,
-            animationSpec = tween(durationMillis = 210, easing = WebsiteCollapseEasing),
-        ) + fadeOut(animationSpec = tween(durationMillis = 190, easing = WebsiteCollapseEasing))
+            animationSpec = tween(durationMillis = 190, easing = WebsiteCollapseEasing),
+        ) + fadeOut(
+            animationSpec = tween(
+                durationMillis = 65,
+                delayMillis = 120,
+                easing = WebsiteCollapseEasing,
+            ),
+        )
 
     /** Bouncy spring entrance for secondary detail destinations (matching `detailModalIn`). */
     fun secondaryEnterTransition(): EnterTransition =
@@ -334,5 +341,18 @@ fun Modifier.loopaStaggeredEntrance(
 val LocalSharedTransitionScope = staticCompositionLocalOf<SharedTransitionScope?> { null }
 val LocalAnimatedVisibilityScope = staticCompositionLocalOf<AnimatedVisibilityScope?> { null }
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
-fun Modifier.loopaSharedBounds(key: String): Modifier = this
+fun Modifier.loopaSharedBounds(key: String): Modifier {
+    val sharedScope = LocalSharedTransitionScope.current
+    val animatedScope = LocalAnimatedVisibilityScope.current
+    if (sharedScope == null || animatedScope == null) return this
+    return with(sharedScope) {
+        this@loopaSharedBounds.sharedBounds(
+            sharedContentState = rememberSharedContentState(key = key),
+            animatedVisibilityScope = animatedScope,
+            boundsTransform = { _, _ -> LoopaMotion.morphBoundsSpring() },
+            clipInOverlayDuringTransition = OverlayClip(RoundedCornerShape(24.dp)),
+        )
+    }
+}

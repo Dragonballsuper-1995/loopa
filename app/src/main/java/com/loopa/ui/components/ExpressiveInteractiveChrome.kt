@@ -20,13 +20,18 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -79,6 +84,7 @@ fun ExpandableCoralPillFabOverlay(
     actions: List<FabMenuAction>,
     modifier: Modifier = Modifier,
     controlsBottomPadding: Dp = 0.dp,
+    controlsEndPadding: Dp = 0.dp,
 ) {
     val expressive = LoopaThemeTokens.expressive
     val rotation by animateFloatAsState(
@@ -116,8 +122,9 @@ fun ExpandableCoralPillFabOverlay(
         Column(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
+                .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
                 .navigationBarsPadding()
-                .padding(end = 18.dp, bottom = 18.dp + controlsBottomPadding),
+                .padding(end = 18.dp + controlsEndPadding, bottom = 18.dp + controlsBottomPadding),
             horizontalAlignment = Alignment.End,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -130,7 +137,10 @@ fun ExpandableCoralPillFabOverlay(
                     initialScale = 0.85f,
                     animationSpec = LoopaMotion.spatialBouncy(),
                 ),
-                exit = fadeOut(tween(130)) + slideOutVertically(tween(150)) { it / 3 } + scaleOut(targetScale = 0.85f),
+                exit = fadeOut(tween(120)) + slideOutVertically(tween(140)) { it / 3 } + scaleOut(
+                    targetScale = 0.85f,
+                    animationSpec = tween(130),
+                ),
             ) {
                 Column(
                     modifier = Modifier.semantics { isTraversalGroup = true },

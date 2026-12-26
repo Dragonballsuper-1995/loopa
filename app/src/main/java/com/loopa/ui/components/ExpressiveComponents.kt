@@ -172,6 +172,7 @@ fun WavyLinearProgressBar(
         label = "wavy_phase",
     )
 
+    val wavePath = remember { Path() }
     Canvas(
         modifier = modifier
             .fillMaxWidth()
@@ -194,15 +195,15 @@ fun WavyLinearProgressBar(
         if (thumbX > 4f) {
             val amplitude = amplitudeDp.toPx()
             val wavelength = wavelengthDp.toPx()
-            val path = Path()
+            wavePath.reset()
             var x = 0f
             while (x <= thumbX) {
                 val y = midY + sin((x / wavelength) * 2f * PI.toFloat() - phase) * amplitude
-                if (x == 0f) path.moveTo(x, y) else path.lineTo(x, y)
+                if (x == 0f) wavePath.moveTo(x, y) else wavePath.lineTo(x, y)
                 x += 2.5f
             }
             drawPath(
-                path = path,
+                path = wavePath,
                 color = activeColor,
                 style = Stroke(width = strokePx, cap = StrokeCap.Round, join = StrokeJoin.Round),
             )
@@ -243,6 +244,7 @@ fun WavyAccentDivider(
         label = "wavy_divider_phase",
     )
 
+    val dividerPath = remember { Path() }
     Canvas(
         modifier = modifier
             .fillMaxWidth()
@@ -251,15 +253,15 @@ fun WavyAccentDivider(
         val midY = size.height / 2f
         val ampPx = amplitudeDp.toPx()
         val wavePx = wavelengthDp.toPx()
-        val path = Path()
+        dividerPath.reset()
         var x = 0f
         while (x <= size.width) {
             val y = midY + sin((x / wavePx) * 2f * PI.toFloat() - phase) * ampPx
-            if (x == 0f) path.moveTo(x, y) else path.lineTo(x, y)
+            if (x == 0f) dividerPath.moveTo(x, y) else dividerPath.lineTo(x, y)
             x += 3f
         }
         drawPath(
-            path = path,
+            path = dividerPath,
             color = color,
             style = Stroke(width = strokeWidthDp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
         )
@@ -445,24 +447,28 @@ fun ExpressiveMorphingPolygonLoader(
         label = "morph_rotation",
     )
 
-    Canvas(modifier = modifier.size(size)) {
+    val polyPath = remember { Path() }
+    Canvas(
+        modifier = modifier
+            .size(size)
+            .graphicsLayer { rotationZ = rotation },
+    ) {
         val cx = this.size.width / 2f
         val cy = this.size.height / 2f
         val baseR = minOf(cx, cy) * 0.78f
         val lobes = 8
         val depth = 0.10f + (0.20f * morph)
-        val rotRad = (rotation * PI / 180.0).toFloat()
-        val path = Path()
-        val samples = 120
+        polyPath.reset()
+        val samples = 72
         for (i in 0..samples) {
             val t = (i.toFloat() / samples) * (2f * PI.toFloat())
             val r = baseR * (1f + depth * cos(lobes * t))
-            val x = cx + r * cos(t + rotRad)
-            val y = cy + r * sin(t + rotRad)
-            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+            val x = cx + r * cos(t)
+            val y = cy + r * sin(t)
+            if (i == 0) polyPath.moveTo(x, y) else polyPath.lineTo(x, y)
         }
-        path.close()
-        drawPath(path = path, color = color)
+        polyPath.close()
+        drawPath(path = polyPath, color = color)
     }
 }
 

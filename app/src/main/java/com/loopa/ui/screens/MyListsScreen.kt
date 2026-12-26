@@ -1,8 +1,16 @@
 package com.loopa.ui.screens
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -18,17 +26,21 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -62,6 +74,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -94,6 +107,7 @@ import com.loopa.ui.components.mediaTypePluralLabel
 import com.loopa.ui.components.mediaTypeSingularLabel
 import com.loopa.ui.components.themeCascadeWave
 import com.loopa.ui.theme.LoopaExpressiveText
+import com.loopa.ui.theme.LoopaMotion
 import com.loopa.ui.theme.LoopaThemeTokens
 import com.loopa.ui.theme.expressivePressBounce
 import com.loopa.ui.theme.loopaSharedBounds
@@ -201,22 +215,17 @@ fun MyListsScreen(
         else -> stringResource(R.string.lists_header_title)
     }
 
-    val containerSharedModifier = if (selectedCollectionId != null) {
-        Modifier.loopaSharedBounds("collection_$selectedCollectionId")
-    } else {
-        Modifier
-    }
-
     BoxWithConstraints(
         modifier = modifier
-            .then(containerSharedModifier)
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.surface),
     ) {
         val columnCount = if (maxWidth >= 600.dp) 3 else 2
 
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)),
             contentPadding = PaddingValues(
                 start = 20.dp,
                 end = 20.dp,
@@ -558,10 +567,17 @@ fun MyListsScreen(
                                     style = MaterialTheme.typography.labelLarge,
                                     maxLines = 1,
                                 )
+                                val chevronRotation by animateFloatAsState(
+                                    targetValue = if (sortDropdownExpanded) 180f else 0f,
+                                    animationSpec = LoopaMotion.spatialQuick(),
+                                    label = "lists_sort_chevron",
+                                )
                                 Icon(
                                     imageVector = Icons.Default.ExpandMore,
                                     contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
+                                    modifier = Modifier
+                                        .size(18.dp)
+                                        .graphicsLayer { rotationZ = chevronRotation },
                                 )
                             }
                         }
@@ -628,6 +644,7 @@ fun MyListsScreen(
                 ) { idx, rowItems ->
                     Row(
                         modifier = Modifier
+                            .animateItem()
                             .fillMaxWidth()
                             .loopaStaggeredEntrance(
                                 index = idx + 2,
@@ -671,6 +688,7 @@ fun MyListsScreen(
                         color = MaterialTheme.colorScheme.surfaceContainer,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                         modifier = Modifier
+                            .animateItem()
                             .fillMaxWidth()
                             .onGloballyPositioned { rowBoundsRef.value = it.boundsInRoot() }
                             .loopaStaggeredEntrance(
@@ -730,22 +748,31 @@ fun MyListsScreen(
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
-                                Text(
-                                    text = buildString {
-                                        append(mediaTypeSingularLabel(item.mediaType))
-                                        if (isWatched) {
-                                            append(" · ")
-                                            append(stringResource(R.string.lists_badge_watched))
-                                        }
-                                        if (item.totalEpisodes > 0) {
-                                            append(" · Ep ${item.watchedEpisodes}/${item.totalEpisodes}")
-                                        }
+                                AnimatedContent(
+                                    targetState = item.watchedEpisodes,
+                                    transitionSpec = {
+                                        (slideInVertically(tween(180, easing = LoopaMotion.WebsiteSnappyEasing)) { it / 2 } + fadeIn(tween(160)))
+                                            .togetherWith(slideOutVertically(tween(140, easing = LoopaMotion.WebsiteCollapseEasing)) { -it / 2 } + fadeOut(tween(120)))
                                     },
-                                    style = LoopaExpressiveText.MonoMetaLabel.copy(fontFeatureSettings = "tnum"),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
+                                    label = "list_row_ep_roll_${item.id}",
+                                ) { watchedEp ->
+                                    Text(
+                                        text = buildString {
+                                            append(mediaTypeSingularLabel(item.mediaType))
+                                            if (isWatched) {
+                                                append(" · ")
+                                                append(stringResource(R.string.lists_badge_watched))
+                                            }
+                                            if (item.totalEpisodes > 0) {
+                                                append(" · Ep $watchedEp/${item.totalEpisodes}")
+                                            }
+                                        },
+                                        style = LoopaExpressiveText.MonoMetaLabel.copy(fontFeatureSettings = "tnum"),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
                                 if (item.mediaType != MediaType.MOVIE && item.totalEpisodes > 0) {
                                     WavyLinearProgressBar(
                                         progress = item.progressFraction,
@@ -915,11 +942,28 @@ private fun CollectionPosterGridCard(
                     )
                 }
 
-                Text(
-                    text = if (item.totalEpisodes > 0) "Ep ${item.watchedEpisodes}/${item.totalEpisodes}" else "${item.releaseYear}",
-                    style = LoopaExpressiveText.MonoMetaLabel.copy(fontFeatureSettings = "tnum"),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                if (item.totalEpisodes > 0) {
+                    AnimatedContent(
+                        targetState = item.watchedEpisodes,
+                        transitionSpec = {
+                            (slideInVertically(tween(180, easing = LoopaMotion.WebsiteSnappyEasing)) { it / 2 } + fadeIn(tween(160)))
+                                .togetherWith(slideOutVertically(tween(140, easing = LoopaMotion.WebsiteCollapseEasing)) { -it / 2 } + fadeOut(tween(120)))
+                        },
+                        label = "grid_card_ep_roll_${item.id}",
+                    ) { watchedEp ->
+                        Text(
+                            text = "Ep $watchedEp/${item.totalEpisodes}",
+                            style = LoopaExpressiveText.MonoMetaLabel.copy(fontFeatureSettings = "tnum"),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                } else {
+                    Text(
+                        text = "${item.releaseYear}",
+                        style = LoopaExpressiveText.MonoMetaLabel.copy(fontFeatureSettings = "tnum"),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
     }

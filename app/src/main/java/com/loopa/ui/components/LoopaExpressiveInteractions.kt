@@ -81,6 +81,7 @@ import com.loopa.ui.theme.LoopaMotion
 import com.loopa.ui.theme.LoopaThemeTokens
 import com.loopa.ui.theme.SyneDisplayFamily
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -98,6 +99,7 @@ class ThemeCascadeController(
         private set
     var toggleOrigin by mutableStateOf(Offset.Zero)
         private set
+    private var cascadeJob: Job? = null
 
     fun trigger(
         origin: Offset = toggleOrigin,
@@ -107,7 +109,8 @@ class ThemeCascadeController(
             toggleOrigin = origin
         }
         cascadeTick += 1
-        scope.launch {
+        cascadeJob?.cancel()
+        cascadeJob = scope.launch {
             delay(160L)
             onApplyTheme()
         }
@@ -266,10 +269,21 @@ fun BentoMediaMenuOverlay(
     val scheme = MaterialTheme.colorScheme
     val density = LocalDensity.current
     val openAnim = remember { Animatable(0f) }
+    var isClosing by remember(item.id) { mutableStateOf(false) }
 
-    LaunchedEffect(item.id) {
-        openAnim.snapTo(0f)
-        openAnim.animateTo(1f, spring(dampingRatio = 0.56f, stiffness = 440f))
+    val triggerDismiss: () -> Unit = {
+        if (!isClosing) {
+            isClosing = true
+        }
+    }
+
+    LaunchedEffect(item.id, isClosing) {
+        if (isClosing) {
+            openAnim.animateTo(0f, tween(durationMillis = 140, easing = LoopaMotion.WebsiteCollapseEasing))
+            onDismiss()
+        } else {
+            openAnim.animateTo(1f, spring(dampingRatio = 0.56f, stiffness = 440f))
+        }
     }
 
     val isWatched = item.watchStatus == WatchStatus.COMPLETED
@@ -347,10 +361,10 @@ fun BentoMediaMenuOverlay(
     }
     val slidePx = with(density) { 16.dp.toPx() } * (1f - openAnim.value) * (if (placeRight) -1f else 1f)
 
-    BackHandler(enabled = true, onBack = onDismiss)
+    BackHandler(enabled = true, onBack = triggerDismiss)
 
     Dialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = triggerDismiss,
         properties = DialogProperties(
             usePlatformDefaultWidth = false,
             decorFitsSystemWindows = false,
@@ -365,7 +379,7 @@ fun BentoMediaMenuOverlay(
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
-                    onClick = onDismiss,
+                    onClick = triggerDismiss,
                 ),
         ) {
             Surface(
@@ -431,7 +445,7 @@ fun BentoMediaMenuOverlay(
                             Surface(
                                 onClick = {
                                     onQuickRate(item, r)
-                                    onDismiss()
+                                    triggerDismiss()
                                 },
                                 shape = CircleShape,
                                 color = if (isActiveRate) expressive.activePillBg else scheme.surfaceContainer,
@@ -462,7 +476,7 @@ fun BentoMediaMenuOverlay(
                             Surface(
                                 onClick = {
                                     act.onClick()
-                                    onDismiss()
+                                    triggerDismiss()
                                 },
                                 shape = MaterialTheme.shapes.small,
                                 color = when {

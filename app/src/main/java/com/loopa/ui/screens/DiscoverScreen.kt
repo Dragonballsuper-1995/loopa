@@ -26,19 +26,23 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
@@ -169,6 +173,7 @@ fun DiscoverScreen(
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
+            .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
             .onGloballyPositioned { coords ->
                 rootSize = Size(coords.size.width.toFloat(), coords.size.height.toFloat())
             }
@@ -347,6 +352,7 @@ fun DiscoverScreen(
             ) { rowIdx, pair ->
                 Row(
                     modifier = Modifier
+                        .animateItem()
                         .fillMaxWidth()
                         .padding(horizontal = 20.dp)
                         .loopaStaggeredEntrance(index = rowIdx, triggerKey = "discover_cols", baseDelayMs = 42L, offsetYDp = 16f),
@@ -473,7 +479,6 @@ private fun VisualCollectionCard(
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         contentColor = MaterialTheme.colorScheme.onSurface,
         modifier = modifier
-            .loopaSharedBounds("collection_${model.id}")
             .onGloballyPositioned { coords ->
                 cardCenterRef.value = coords.boundsInRoot().center
             }

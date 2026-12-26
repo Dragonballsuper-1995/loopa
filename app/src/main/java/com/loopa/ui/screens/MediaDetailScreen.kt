@@ -3,8 +3,19 @@ package com.loopa.ui.screens
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -15,18 +26,22 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -85,8 +100,10 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.core.view.WindowCompat
@@ -101,6 +118,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
@@ -116,10 +134,12 @@ import com.loopa.ui.components.PillInPillToggle
 import com.loopa.ui.components.WavyLinearProgressBar
 import com.loopa.ui.components.mediaTypeSingularLabel
 import com.loopa.ui.theme.LoopaExpressiveText
+import com.loopa.ui.theme.LoopaMotion
 import com.loopa.ui.theme.LoopaThemeTokens
 import com.loopa.ui.theme.expressivePressBounce
 import com.loopa.ui.theme.loopaSharedBounds
 import com.loopa.ui.theme.segmentedItemShape
+import kotlinx.coroutines.delay
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
@@ -144,6 +164,7 @@ fun MediaDetailScreen(
     isInLibrary: Boolean = true,
     onRemoveFromLibrary: () -> Unit = {},
     onCreateAndAddCollection: (name: String) -> Unit = {},
+    topHeaderOffset: Dp = 0.dp,
 ) {
     val expressive = LoopaThemeTokens.expressive
 
@@ -162,9 +183,20 @@ fun MediaDetailScreen(
     var selectedSeasonIndex by remember(media.id) { mutableIntStateOf(0) }
     var showAllEpisodes by remember(media.id, selectedSeasonIndex) { mutableStateOf(false) }
     var notesDraft by remember(media.id, media.personalNotes) { mutableStateOf(media.personalNotes) }
+    var notesSavedFlash by remember(media.id) { mutableStateOf(false) }
+    LaunchedEffect(notesSavedFlash) {
+        if (notesSavedFlash) {
+            delay(1500L)
+            notesSavedFlash = false
+        }
+    }
     var sliderDraft by remember(media.id, media.userRating) {
         mutableFloatStateOf((media.userRating ?: 5).toFloat())
     }
+    var lastHapticRating by remember(media.id) {
+        mutableIntStateOf(media.userRating ?: 5)
+    }
+    val haptic = LocalHapticFeedback.current
     var showDatePicker by remember { mutableStateOf(false) }
     var showRemoveConfirmDialog by remember { mutableStateOf(false) }
     var showCollectionPickerDialog by remember { mutableStateOf(false) }
@@ -231,6 +263,7 @@ fun MediaDetailScreen(
             state = lazyListState,
             modifier = Modifier
                 .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
                 .navigationBarsPadding()
                 .testTag("detail_lazy_column"),
             contentPadding = PaddingValues(bottom = 40.dp),
@@ -282,7 +315,12 @@ fun MediaDetailScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .statusBarsPadding()
-                        .padding(horizontal = 20.dp, vertical = 14.dp),
+                        .padding(
+                            start = 20.dp,
+                            end = 20.dp,
+                            top = 14.dp + topHeaderOffset,
+                            bottom = 14.dp,
+                        ),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     // Top Nav + Sync Action (no Share or Duotone toggle)
@@ -429,40 +467,41 @@ fun MediaDetailScreen(
                                 .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                                 .testTag("detail_add_collection_btn"),
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                if (includedCollectionsCount == 0) {
+                            AnimatedContent(
+                                targetState = includedCollectionsCount,
+                                transitionSpec = {
+                                    (fadeIn(tween(180)) + scaleIn(initialScale = 0.90f, animationSpec = LoopaMotion.spatialQuick()))
+                                        .togetherWith(fadeOut(tween(120)) + scaleOut(targetScale = 0.92f))
+                                },
+                                label = "detail_add_collection_morph",
+                            ) { count ->
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
                                     Icon(
-                                        imageVector = Icons.Default.Add,
+                                        imageVector = if (count == 0) Icons.Default.Add else Icons.Default.Check,
                                         contentDescription = null,
                                         modifier = Modifier.size(15.dp),
                                     )
-                                } else {
-                                    Icon(
-                                        imageVector = Icons.Default.Check,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(15.dp),
+                                    Text(
+                                        text = if (count > 0) {
+                                            stringResource(
+                                                R.string.detail_add_to_list_count,
+                                                count,
+                                                stringResource(
+                                                    if (count == 1) R.string.detail_list_singular
+                                                    else R.string.detail_list_plural,
+                                                ),
+                                            )
+                                        } else {
+                                            stringResource(R.string.bento_add_to_list)
+                                        },
+                                        style = MaterialTheme.typography.labelMedium,
+                                        maxLines = 1,
                                     )
                                 }
-                                Text(
-                                    text = if (includedCollectionsCount > 0) {
-                                        stringResource(
-                                            R.string.detail_add_to_list_count,
-                                            includedCollectionsCount,
-                                            stringResource(
-                                                if (includedCollectionsCount == 1) R.string.detail_list_singular
-                                                else R.string.detail_list_plural,
-                                            ),
-                                        )
-                                    } else {
-                                        stringResource(R.string.bento_add_to_list)
-                                    },
-                                    style = MaterialTheme.typography.labelMedium,
-                                    maxLines = 1,
-                                )
                             }
                         }
                     }
@@ -565,11 +604,20 @@ fun MediaDetailScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Text(
-                                text = displayedRating?.let { "★ $it / 10" } ?: stringResource(R.string.detail_unrated),
-                                style = LoopaExpressiveText.MonoMetaValue,
-                                color = MaterialTheme.colorScheme.primary,
-                            )
+                            AnimatedContent(
+                                targetState = displayedRating,
+                                transitionSpec = {
+                                    (fadeIn(tween(120)) + scaleIn(initialScale = 0.86f, animationSpec = LoopaMotion.spatialQuick()))
+                                        .togetherWith(fadeOut(tween(90)) + scaleOut(targetScale = 0.92f))
+                                },
+                                label = "detail_rating_value_pop",
+                            ) { ratingVal ->
+                                Text(
+                                    text = ratingVal?.let { "★ $it / 10" } ?: stringResource(R.string.detail_unrated),
+                                    style = LoopaExpressiveText.MonoMetaValue,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
                             if (media.userRating != null) {
                                 Surface(
                                     onClick = {
@@ -616,6 +664,10 @@ fun MediaDetailScreen(
                         onValueChange = { raw ->
                             isDraggingSlider = true
                             val snapped = raw.roundToInt().coerceIn(1, 10)
+                            if (snapped != lastHapticRating) {
+                                lastHapticRating = snapped
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
                             sliderDraft = snapped.toFloat()
                         },
                         onValueChangeFinished = {
@@ -796,15 +848,24 @@ fun MediaDetailScreen(
                                     color = MaterialTheme.colorScheme.onSurface,
                                     modifier = Modifier.semantics { heading() },
                                 )
-                                Text(
-                                    text = stringResource(
-                                        R.string.detail_progress_summary,
-                                        media.watchedEpisodes,
-                                        media.totalEpisodes,
-                                    ),
-                                    style = LoopaExpressiveText.MonoMetaLabel.copy(fontFeatureSettings = "tnum"),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
+                                AnimatedContent(
+                                    targetState = media.watchedEpisodes,
+                                    transitionSpec = {
+                                        (slideInVertically(tween(180, easing = LoopaMotion.WebsiteSnappyEasing)) { it / 2 } + fadeIn(tween(160)))
+                                            .togetherWith(slideOutVertically(tween(140, easing = LoopaMotion.WebsiteCollapseEasing)) { -it / 2 } + fadeOut(tween(120)))
+                                    },
+                                    label = "detail_ep_progress_roll",
+                                ) { watchedEp ->
+                                    Text(
+                                        text = stringResource(
+                                            R.string.detail_progress_summary,
+                                            watchedEp,
+                                            media.totalEpisodes,
+                                        ),
+                                        style = LoopaExpressiveText.MonoMetaLabel.copy(fontFeatureSettings = "tnum"),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
                             }
 
                             if (activeSeason.episodes.isNotEmpty()) {
@@ -905,6 +966,7 @@ fun MediaDetailScreen(
                             color = if (ep.watched) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
                             else MaterialTheme.colorScheme.surfaceContainerHigh,
                             modifier = Modifier
+                                .animateItem()
                                 .fillMaxWidth()
                                 .padding(start = 20.dp, end = 20.dp, top = topSpacing)
                                 .defaultMinSize(minHeight = 56.dp)
@@ -1093,14 +1155,40 @@ fun MediaDetailScreen(
                     )
 
                     Button(
-                        onClick = { onSaveNotes(notesDraft) },
+                        onClick = {
+                            onSaveNotes(notesDraft)
+                            notesSavedFlash = true
+                        },
                         shape = CircleShape,
                         modifier = Modifier
                             .align(Alignment.End)
                             .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                             .testTag("detail_save_notes_button"),
                     ) {
-                        Text(stringResource(R.string.detail_save_notes))
+                        AnimatedContent(
+                            targetState = notesSavedFlash,
+                            transitionSpec = {
+                                (fadeIn(tween(160)) + scaleIn(initialScale = 0.88f, animationSpec = LoopaMotion.spatialQuick()))
+                                    .togetherWith(fadeOut(tween(120)) + scaleOut(targetScale = 0.90f))
+                            },
+                            label = "detail_save_notes_morph",
+                        ) { saved ->
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                if (saved) {
+                                    Icon(
+                                        imageVector = Icons.Default.Check,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                    Text(stringResource(R.string.detail_saved_short))
+                                } else {
+                                    Text(stringResource(R.string.detail_save_notes))
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -1192,7 +1280,11 @@ fun MediaDetailScreen(
                         )
                     }
 
-                    if (showNewCollectionInline) {
+                    AnimatedVisibility(
+                        visible = showNewCollectionInline,
+                        enter = fadeIn(tween(180)) + expandVertically(LoopaMotion.spatialQuick()),
+                        exit = fadeOut(tween(120)) + shrinkVertically(tween(140)),
+                    ) {
                         Column(
                             modifier = Modifier.fillMaxWidth(),
                             verticalArrangement = Arrangement.spacedBy(8.dp),

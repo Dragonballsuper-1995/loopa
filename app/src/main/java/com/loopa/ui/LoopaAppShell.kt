@@ -1,6 +1,8 @@
 package com.loopa.ui
 
 import android.net.Uri
+import androidx.activity.BackEventCompat
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
@@ -11,6 +13,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -24,20 +27,24 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -98,6 +105,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextOverflow
 import com.loopa.ui.theme.PlusJakartaSansFamily
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -148,6 +156,7 @@ import dev.chrisbanes.haze.blur.HazeColorEffect
 import dev.chrisbanes.haze.blur.hazeBlur
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -260,8 +269,9 @@ fun LoopaAppShell(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.surface),
     ) {
-        val isExpanded = maxWidth >= 840.dp
-        val isMedium = maxWidth >= 600.dp && maxWidth < 840.dp
+        val rootMaxWidth = maxWidth
+        val isExpanded = rootMaxWidth >= 840.dp
+        val isMedium = rootMaxWidth >= 600.dp && rootMaxWidth < 840.dp
         val useRail = isMedium || isExpanded
         val showCoralFab = currentRoute == ROUTE_DISCOVER
 
@@ -342,6 +352,8 @@ fun LoopaAppShell(
                                 },
                                 onQuickLogClick = { fabExpanded = true },
                                 sharedTransitionScope = this,
+                                bentoMenuOpen = bentoMenuController.activeItem != null,
+                                fabExpanded = fabExpanded,
                                 startDestination = initialRoute,
                             )
                         }
@@ -367,6 +379,7 @@ fun LoopaAppShell(
                                     viewModel = viewModel,
                                     showBackButton = false,
                                     onBack = {},
+                                    topHeaderOffset = 72.dp,
                                 )
                             } else {
                                 Box(
@@ -419,6 +432,7 @@ fun LoopaAppShell(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .fillMaxWidth()
+                        .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
                         .statusBarsPadding()
                         .padding(horizontal = 16.dp, vertical = 10.dp),
                 )
@@ -433,6 +447,7 @@ fun LoopaAppShell(
                     onNavigate = ::navigatePrimary,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
+                        .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
                         .navigationBarsPadding()
                         .padding(bottom = 14.dp)
                         .tabIslandBounce(bounceTick = tabBounceTick, delayMs = 32L, compressOffsetDp = 4f)
@@ -446,6 +461,7 @@ fun LoopaAppShell(
                     onExpandedChange = { fabExpanded = it },
                     actions = fabActions,
                     controlsBottomPadding = if (!useRail && !isDetailRoute) 82.dp else 0.dp,
+                    controlsEndPadding = if (isExpanded && !isDetailRoute) rootMaxWidth * (1f / 2.05f) else 0.dp,
                     modifier = Modifier.fillMaxSize(),
                 )
             }
@@ -455,6 +471,7 @@ fun LoopaAppShell(
                 hostState = snackbarHostState,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
+                    .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
                     .navigationBarsPadding()
                     .padding(
                         bottom = if (!useRail && !isDetailRoute) 92.dp else 16.dp,
@@ -601,6 +618,8 @@ private fun LoopaNavHost(
     onClearScopeFilter: () -> Unit,
     onQuickLogClick: () -> Unit,
     sharedTransitionScope: SharedTransitionScope,
+    bentoMenuOpen: Boolean = false,
+    fabExpanded: Boolean = false,
     startDestination: String = ROUTE_DISCOVER,
 ) {
     val context = LocalContext.current
@@ -661,37 +680,42 @@ private fun LoopaNavHost(
             route = ROUTE_MY_LISTS,
             enterTransition = { LoopaMotion.collectionEnterTransition(collectionMorphOrigin) },
             exitTransition = { LoopaMotion.collectionExitTransition(collectionMorphOrigin) },
-            popEnterTransition = { LoopaMotion.primaryEnterTransition() },
+            popEnterTransition = { fadeIn(tween(durationMillis = 140)) },
             popExitTransition = { LoopaMotion.collectionExitTransition(collectionMorphOrigin) },
         ) {
             CompositionLocalProvider(
                 LocalSharedTransitionScope provides sharedTransitionScope,
                 LocalAnimatedVisibilityScope provides this,
             ) {
-                MyListsScreen(
-                    uiState = uiState,
-                    selectedCollectionId = selectedCollectionId,
-                    selectedTypeFilter = selectedTypeFilter,
-                    selectedFavoritesOnly = selectedFavoritesOnly,
-                    showBackButton = navController.previousBackStackEntry != null,
+                LoopaPredictiveBackContainer(
+                    enabled = navController.previousBackStackEntry != null && !bentoMenuOpen && !fabExpanded,
                     onBack = { navController.popBackStack() },
-                    onClearScopeFilter = onClearScopeFilter,
-                    onDeleteCollection = { colId ->
-                        viewModel.deleteCollection(colId)
-                        onClearScopeFilter()
-                        navController.popBackStack()
-                    },
-                    onStatusFilterSelected = viewModel::setListStatusFilter,
-                    onSetGridView = viewModel::setListsGridView,
-                    onMediaClick = onOpenDetail,
-                    onIncrementEpisode = { media ->
-                        viewModel.incrementEpisode(media.id) { epNum, title ->
-                            context.getString(R.string.detail_episode_logged, epNum, title)
-                        }
-                    },
-                    onQuickLogClick = onQuickLogClick,
-                    contentPadding = innerPadding,
-                )
+                ) {
+                    MyListsScreen(
+                        uiState = uiState,
+                        selectedCollectionId = selectedCollectionId,
+                        selectedTypeFilter = selectedTypeFilter,
+                        selectedFavoritesOnly = selectedFavoritesOnly,
+                        showBackButton = navController.previousBackStackEntry != null,
+                        onBack = { navController.popBackStack() },
+                        onClearScopeFilter = onClearScopeFilter,
+                        onDeleteCollection = { colId ->
+                            viewModel.deleteCollection(colId)
+                            onClearScopeFilter()
+                            navController.popBackStack()
+                        },
+                        onStatusFilterSelected = viewModel::setListStatusFilter,
+                        onSetGridView = viewModel::setListsGridView,
+                        onMediaClick = onOpenDetail,
+                        onIncrementEpisode = { media ->
+                            viewModel.incrementEpisode(media.id) { epNum, title ->
+                                context.getString(R.string.detail_episode_logged, epNum, title)
+                            }
+                        },
+                        onQuickLogClick = onQuickLogClick,
+                        contentPadding = innerPadding,
+                    )
+                }
             }
         }
 
@@ -743,15 +767,65 @@ private fun LoopaNavHost(
                 LocalSharedTransitionScope provides sharedTransitionScope,
                 LocalAnimatedVisibilityScope provides this,
             ) {
-                DetailPaneHost(
-                    mediaId = mediaId,
-                    uiState = uiState,
-                    viewModel = viewModel,
-                    showBackButton = true,
+                LoopaPredictiveBackContainer(
+                    enabled = navController.previousBackStackEntry != null && !bentoMenuOpen && !fabExpanded,
                     onBack = { navController.popBackStack() },
-                )
+                ) {
+                    DetailPaneHost(
+                        mediaId = mediaId,
+                        uiState = uiState,
+                        viewModel = viewModel,
+                        showBackButton = true,
+                        onBack = { navController.popBackStack() },
+                    )
+                }
             }
         }
+    }
+}
+
+/**
+ * Smooth Android 14+ predictive-back scale-down & rounded-card preview container.
+ * Disabled while Bento context menu or coral FAB is open so their BackHandlers keep priority.
+ */
+@Composable
+private fun LoopaPredictiveBackContainer(
+    enabled: Boolean,
+    onBack: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    val progress = remember { Animatable(0f) }
+    var swipeEdge by remember { mutableIntStateOf(BackEventCompat.EDGE_LEFT) }
+
+    PredictiveBackHandler(enabled = enabled) { backEvents ->
+        try {
+            backEvents.collect { event ->
+                swipeEdge = event.swipeEdge
+                progress.snapTo(event.progress.coerceIn(0f, 1f))
+            }
+            onBack()
+        } catch (_: CancellationException) {
+            progress.animateTo(0f, LoopaMotion.spatialQuick())
+        }
+    }
+
+    val p = progress.value
+    val direction = if (swipeEdge == BackEventCompat.EDGE_LEFT) 1f else -1f
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .graphicsLayer {
+                if (p > 0.001f) {
+                    val scale = 1f - 0.085f * p
+                    scaleX = scale
+                    scaleY = scale
+                    translationX = 18.dp.toPx() * p * direction
+                    shape = RoundedCornerShape((28f * p).dp)
+                    clip = true
+                }
+            },
+    ) {
+        content()
     }
 }
 
@@ -763,6 +837,7 @@ private fun DetailPaneHost(
     viewModel: LoopaViewModel,
     showBackButton: Boolean,
     onBack: () -> Unit,
+    topHeaderOffset: Dp = 0.dp,
     sharedTransitionScope: SharedTransitionScope? = null,
     animatedVisibilityScope: AnimatedVisibilityScope? = null,
 ) {
@@ -846,7 +921,7 @@ private fun DetailPaneHost(
         },
         onUpdateWatchedDate = viewModel::updateWatchedDate,
         onSaveNotes = { notes ->
-            viewModel.updateNotes(media.id, notes, context.getString(R.string.detail_save_notes))
+            viewModel.updateNotes(media.id, notes, context.getString(R.string.detail_note_saved))
         },
         onSyncPing = {
             viewModel.flushSyncQueue { synced ->
@@ -863,6 +938,7 @@ private fun DetailPaneHost(
                 onBack()
             }
         },
+        topHeaderOffset = topHeaderOffset,
     )
 }
 

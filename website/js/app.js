@@ -1,13 +1,13 @@
-import { loadLocale, t, toggleDirection, setDirection, getDirection } from './i18n.js?v=30';
-import { exportToJson, exportToCsv, parseImportPayload, downloadFile } from './portability.js?v=30';
-import { LoopaBackendAdapter, DefaultLoopaBackendAdapter, DEFAULT_CUSTOM_COLLECTIONS } from './backend-adapter.js?v=30';
+import { loadLocale, t, toggleDirection, setDirection, getDirection } from './i18n.js?v=31';
+import { exportToJson, exportToCsv, parseImportPayload, downloadFile } from './portability.js?v=31';
+import { LoopaBackendAdapter, DefaultLoopaBackendAdapter, DEFAULT_CUSTOM_COLLECTIONS } from './backend-adapter.js?v=31';
 import {
   COLLECTION_ICON_IDS,
   DEFAULT_COLLECTION_ICON,
   normalizeCollectionIcon,
   getCollectionIconLabel,
   renderCollectionIconSvg,
-} from './collection-icons.js?v=30';
+} from './collection-icons.js?v=31';
 
 const root = typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : {});
 const storage = (() => {
@@ -195,12 +195,241 @@ export const state = {
 };
 
 let _toastTimer = null;
+let _toastHideTimer = null;
 let _searchDebounce = null;
 let _searchAbort = null;
 let _searchSeq = 0;
 let _quickAddDebounce = null;
 let _quickAddAbort = null;
 let _quickAddSeq = 0;
+let _isApplyingPopstate = false;
+let _navToken = 0;
+const _closeTimers = new Map();
+let _lastEpAnim = null;
+let _saveNoteMorphTimer = null;
+let _saveNoteMorphedId = null;
+let _lastRatingPop = null;
+
+function cancelCloseTimer(key) {
+  const timer = _closeTimers.get(key);
+  if (timer) {
+    clearTimeout(timer);
+    _closeTimers.delete(key);
+  }
+}
+
+function scheduleClose(key, ms, fn) {
+  cancelCloseTimer(key);
+  const token = _navToken;
+  const timer = setTimeout(() => {
+    _closeTimers.delete(key);
+    if (token !== _navToken && key !== 'bento' && key !== 'dropdown') return;
+    fn();
+  }, ms);
+  _closeTimers.set(key, timer);
+}
+
+function buildHistorySnapshot(overrides = null) {
+  let overlay = null;
+  if (state.confirmDeleteColId) overlay = 'confirmDeleteCol';
+  else if (state.collectionPickerItem) overlay = 'collectionPicker';
+  else if (state.quickAddType) overlay = 'quickAdd';
+  else if (state.activeStat !== null) overlay = 'stat';
+  else if (typeof document !== 'undefined' && document.getElementById('loopaBentoOverlay')?.dataset.closing !== '1' && document.getElementById('loopaBentoOverlay')) overlay = 'bento';
+  const snap = {
+    tab: state.tab || 'home',
+    activeCollectionId: state.activeCollectionId || null,
+    detailId: state.detailItem?.id || null,
+    overlay,
+  };
+  return overrides ? { ...snap, ...overrides } : snap;
+}
+
+function buildHistoryHash(snap) {
+  if (snap.detailId) return `#detail/${encodeURIComponent(snap.detailId)}`;
+  if (snap.activeCollectionId) return `#collection/${encodeURIComponent(snap.activeCollectionId)}`;
+  if (snap.tab === 'search') return '#search';
+  if (snap.tab === 'settings') return '#settings';
+  return '#home';
+}
+
+function syncHistoryState(mode = 'push', overrides = null) {
+  if (_isApplyingPopstate || typeof window === 'undefined' || !window.history) return;
+  const snap = buildHistorySnapshot(overrides);
+  const hash = buildHistoryHash(snap);
+  try {
+    if (mode === 'replace') {
+      window.history.replaceState(snap, '', hash);
+    } else {
+      window.history.pushState(snap, '', hash);
+    }
+  } catch {}
+}
+
+function runWithViewTransition(updateFn) {
+  if (typeof document !== 'undefined' && typeof document.startViewTransition === 'function') {
+    try {
+      document.startViewTransition(() => {
+        updateFn();
+      });
+      return;
+    } catch {}
+  }
+  updateFn();
+}
+
+function releaseInertIfNoOpenModal() {
+  if (typeof document === 'undefined') return;
+  const stillOpen = document.querySelector(
+    '.detail-drawer:not(.closing), .quick-add-scrim:not(.closing), #loopaBentoOverlay:not([data-closing="1"])'
+  );
+  if (!stillOpen) {
+    setAppShellInert(false);
+  }
+}
+
+function closeDetailAnimated({ updateHistory = true } = {}) {
+  if (!state.detailItem) return;
+  const scrim = document.querySelector('.detail-scrim');
+  const drawer = document.querySelector('.detail-drawer');
+  if (drawer) {
+    drawer.classList.remove('animate-in');
+    drawer.classList.add('closing');
+    scrim?.classList.remove('animate-in');
+    scrim?.classList.add('closing');
+    releaseInertIfNoOpenModal();
+    scheduleClose('detail', 165, () => {
+      state.detailItem = null;
+      if (updateHistory) syncHistoryState('replace');
+      render();
+    });
+  } else {
+    state.detailItem = null;
+    if (updateHistory) syncHistoryState('replace');
+    render();
+  }
+}
+
+function closeCollectionAnimated({ updateHistory = true } = {}) {
+  state.openDropdownId = null;
+  if (!state.activeCollectionId) return;
+  const stage = document.getElementById('collectionDetailStage');
+  if (stage) {
+    stage.style.setProperty('--morph-x', state.morphOrigin.x);
+    stage.style.setProperty('--morph-y', state.morphOrigin.y);
+    stage.classList.remove('morph-emerge');
+    stage.classList.add('morph-collapse');
+    scheduleClose('collection', 180, () => {
+      state.activeCollectionId = null;
+      if (updateHistory) syncHistoryState('replace');
+      render();
+    });
+  } else {
+    state.activeCollectionId = null;
+    if (updateHistory) syncHistoryState('replace');
+    render();
+  }
+}
+
+function closeQuickAddAnimated({ updateHistory = true } = {}) {
+  if (!state.quickAddType) return;
+  const scrim = document.querySelector('[data-action="close-quick-add-scrim"]');
+  const finalizeHistory = () => {
+    if (!updateHistory || typeof window === 'undefined' || !window.history) return;
+    if (window.history.state?.overlay === 'quickAdd') {
+      try { window.history.back(); return; } catch {}
+    }
+    syncHistoryState('replace');
+  };
+  if (scrim) {
+    scrim.classList.add('closing');
+    releaseInertIfNoOpenModal();
+    scheduleClose('quickAdd', 155, () => {
+      state.quickAddType = null;
+      state.quickAddError = '';
+      render();
+      finalizeHistory();
+    });
+  } else {
+    state.quickAddType = null;
+    state.quickAddError = '';
+    render();
+    finalizeHistory();
+  }
+}
+
+function closeStatModalAnimated({ updateHistory = true } = {}) {
+  if (state.activeStat === null) return;
+  const scrim = document.querySelector('[data-action="close-stat-modal-scrim"]');
+  if (scrim) {
+    scrim.classList.add('closing');
+    releaseInertIfNoOpenModal();
+    scheduleClose('stat', 155, () => {
+      state.activeStat = null;
+      if (updateHistory) syncHistoryState('replace');
+      render();
+    });
+  } else {
+    state.activeStat = null;
+    if (updateHistory) syncHistoryState('replace');
+    render();
+  }
+}
+
+function closeCollectionPickerAnimated({ updateHistory = true } = {}) {
+  if (!state.collectionPickerItem) return;
+  const scrim = document.querySelector('[data-action="close-collection-picker-scrim"]');
+  if (scrim) {
+    scrim.classList.add('closing');
+    releaseInertIfNoOpenModal();
+    scheduleClose('collectionPicker', 155, () => {
+      state.collectionPickerItem = null;
+      state.collectionPickerMulti = false;
+      state.pickerNewColOpen = false;
+      if (updateHistory) syncHistoryState('replace');
+      render();
+    });
+  } else {
+    state.collectionPickerItem = null;
+    state.collectionPickerMulti = false;
+    state.pickerNewColOpen = false;
+    if (updateHistory) syncHistoryState('replace');
+    render();
+  }
+}
+
+function closeConfirmDeleteColAnimated({ updateHistory = true } = {}) {
+  if (!state.confirmDeleteColId) return;
+  const scrim = document.querySelector('[data-action="close-confirm-delete-col-scrim"]');
+  if (scrim) {
+    scrim.classList.add('closing');
+    releaseInertIfNoOpenModal();
+    scheduleClose('confirmDeleteCol', 155, () => {
+      state.confirmDeleteColId = null;
+      if (updateHistory) syncHistoryState('replace');
+      render();
+    });
+  } else {
+    state.confirmDeleteColId = null;
+    if (updateHistory) syncHistoryState('replace');
+    render();
+  }
+}
+
+function closeDropdownAnimated() {
+  if (!state.openDropdownId) return;
+  const menu = document.querySelector('.m3-dropdown-menu');
+  if (menu) {
+    menu.classList.add('closing');
+    scheduleClose('dropdown', 120, () => {
+      state.openDropdownId = null;
+      render();
+    });
+  } else {
+    state.openDropdownId = null;
+    render();
+  }
+}
 
 function normalizePaletteId(id) {
   if (id === 'acid_cardfolio') return 'acid_studio';
@@ -253,6 +482,8 @@ function applyTheme(syncRemote = false) {
 }
 
 let _cascadeRunning = false;
+let _cascadeTimers = [];
+let _cascadeAnims = [];
 
 function bounceFloatingIslands() {
   if (typeof document === 'undefined') return;
@@ -345,9 +576,13 @@ function runCascadeThemeSwitch(triggerEl, updateFn) {
     render();
     return;
   }
-  if (_cascadeRunning) return;
+  // Cancel any in-flight cascade so rapid swatch/theme taps are cleanly interruptible
+  _cascadeTimers.forEach((id) => clearTimeout(id));
+  _cascadeTimers = [];
+  _cascadeAnims.forEach((anim) => { try { anim?.cancel?.(); } catch {} });
+  _cascadeAnims = [];
   _cascadeRunning = true;
-  closeBentoContextMenu();
+  closeBentoContextMenu({ immediate: true });
 
   const bRect = triggerEl.getBoundingClientRect();
   const ox = bRect.left + bRect.width / 2;
@@ -363,7 +598,7 @@ function runCascadeThemeSwitch(triggerEl, updateFn) {
     const dist = Math.hypot((r.left + r.width / 2) - ox, (r.top + r.height / 2) - oy);
     const delay = Math.min(260, Math.round(dist * 0.28));
     if (delay > maxDelay) maxDelay = delay;
-    el.animate(
+    const anim = el.animate(
       [
         { transform: 'scale(1) translateY(0px)', opacity: 1 },
         { transform: 'scale(0.93) translateY(6px)', opacity: 0.72, offset: 0.42 },
@@ -372,10 +607,11 @@ function runCascadeThemeSwitch(triggerEl, updateFn) {
       ],
       { duration: 420, delay, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)' }
     );
+    _cascadeAnims.push(anim);
   });
   bounceFloatingIslands();
 
-  setTimeout(() => {
+  _cascadeTimers.push(setTimeout(() => {
     updateFn();
     bounceFloatingIslands();
     document.querySelectorAll('.mini-phone-card[data-action="set-palette"]').forEach((card) => {
@@ -388,12 +624,13 @@ function runCascadeThemeSwitch(triggerEl, updateFn) {
       chip.classList.toggle('active', isActive);
       chip.setAttribute('aria-pressed', isActive ? 'true' : 'false');
     });
-  }, 160);
+  }, 160));
 
-  setTimeout(() => {
+  _cascadeTimers.push(setTimeout(() => {
     _cascadeRunning = false;
+    _cascadeAnims = [];
     render();
-  }, maxDelay + 430);
+  }, maxDelay + 430));
 }
 
 let _bentoReturnFocusEl = null;
@@ -594,29 +831,39 @@ function syncModalFocusAndInert(prevFocusDesc, prevActiveEl = null) {
   return false;
 }
 
-function closeBentoContextMenu({ restoreFocus = true } = {}) {
+function closeBentoContextMenu({ restoreFocus = true, immediate = false, updateHistory = true } = {}) {
   const existing = document.getElementById('loopaBentoOverlay');
   if (!existing) return;
-  existing.remove();
-  const ret = _bentoReturnFocusEl;
-  _bentoReturnFocusEl = null;
-  if (!restoreFocus) {
-    // Action invoked from Bento may open another modal (e.g. View Details / Collection Picker);
-    // seed its return target so closing that modal returns focus to the card trigger.
-    const topIdx = _modalFocusStack.findIndex((e) => e.id === 'bento');
-    if (topIdx !== -1) _modalFocusStack.splice(topIdx, 1);
-    _pendingModalReturn = ret ? { returnEl: ret, returnKey: captureFocusDescriptor(ret) } : null;
-    if (!getTopmostDialogInfo()) setAppShellInert(false);
+  cancelCloseTimer('bento');
+  const finish = () => {
+    if (existing.isConnected) existing.remove();
+    if (updateHistory) syncHistoryState('replace');
+    const ret = _bentoReturnFocusEl;
+    _bentoReturnFocusEl = null;
+    if (!restoreFocus) {
+      const topIdx = _modalFocusStack.findIndex((e) => e.id === 'bento');
+      if (topIdx !== -1) _modalFocusStack.splice(topIdx, 1);
+      _pendingModalReturn = ret ? { returnEl: ret, returnKey: captureFocusDescriptor(ret) } : null;
+      if (!getTopmostDialogInfo()) setAppShellInert(false);
+      return;
+    }
+    syncModalFocusAndInert(null);
+    if (ret && ret.isConnected) {
+      try { ret.focus({ preventScroll: true }); } catch {}
+    }
+  };
+  if (immediate || existing.dataset.closing === '1') {
+    finish();
     return;
   }
-  syncModalFocusAndInert(null);
-  if (ret && ret.isConnected) {
-    try { ret.focus({ preventScroll: true }); } catch {}
-  }
+  existing.dataset.closing = '1';
+  existing.querySelector('.loopa-bento-backdrop')?.classList.add('closing');
+  existing.querySelector('.loopa-bento-menu')?.classList.add('closing');
+  scheduleClose('bento', 140, finish);
 }
 
 function openBentoContextMenu(cardEl, rawItem, triggerEl = null) {
-  closeBentoContextMenu({ restoreFocus: false });
+  closeBentoContextMenu({ restoreFocus: false, immediate: true, updateHistory: false });
   if (!cardEl || !rawItem) return;
   _bentoReturnFocusEl = triggerEl || document.activeElement || cardEl.querySelector('.card-open-btn, .row-open-btn') || cardEl;
 
@@ -649,7 +896,7 @@ function openBentoContextMenu(cardEl, rawItem, triggerEl = null) {
   const left = placeRight
     ? rect.right + gap
     : Math.max(12, rect.left - menuWidth - gap);
-  const top = Math.max(14, Math.min(window.innerHeight - 310, rect.top + 8));
+  const top = Math.max(82, Math.min(window.innerHeight - 310, rect.top + 8));
 
   const menu = document.createElement('div');
   menu.className = 'loopa-bento-menu';
@@ -782,24 +1029,43 @@ function openBentoContextMenu(cardEl, rawItem, triggerEl = null) {
   overlay.appendChild(backdrop);
   overlay.appendChild(menu);
   document.body.appendChild(overlay);
+  syncHistoryState('push', { overlay: 'bento' });
   syncModalFocusAndInert(null);
 }
 
 function showToast(msg) {
   state.toast = msg;
-  const existing = document.getElementById('loopaToast');
+  clearTimeout(_toastTimer);
+  clearTimeout(_toastHideTimer);
+  let existing = document.getElementById('loopaToast');
   if (existing) {
     existing.textContent = msg;
-    existing.style.display = msg ? 'block' : 'none';
+    existing.classList.remove('hiding');
+    if (msg) {
+      // Ensure transition triggers cleanly
+      void existing.offsetHeight;
+      existing.classList.add('visible');
+    } else {
+      existing.classList.remove('visible');
+    }
   } else {
     render();
+    existing = document.getElementById('loopaToast');
+    if (existing && msg) {
+      requestAnimationFrame(() => existing.classList.add('visible'));
+    }
   }
-  clearTimeout(_toastTimer);
-  _toastTimer = setTimeout(() => {
-    state.toast = '';
-    const el = document.getElementById('loopaToast');
-    if (el) el.style.display = 'none';
-  }, 2400);
+  if (msg) {
+    _toastTimer = setTimeout(() => {
+      state.toast = '';
+      const el = document.getElementById('loopaToast');
+      if (el) {
+        el.classList.remove('visible');
+        el.classList.add('hiding');
+        _toastHideTimer = setTimeout(() => el.classList.remove('hiding'), 190);
+      }
+    }, 2400);
+  }
 }
 
 function totalEps(item) {
@@ -960,6 +1226,10 @@ function incrementEp(id) {
     }];
   }
 
+  const prevWatchedCount = watchedEps(item);
+  const totBefore = totalEps(item);
+  const prevFrac = totBefore > 0 ? Math.min(1, prevWatchedCount / totBefore) : 0;
+
   let loggedSeason = 1;
   let loggedEp = null;
   for (const s of item.seasons) {
@@ -972,8 +1242,13 @@ function incrementEp(id) {
     }
   }
 
+  const nextWatchedCount = watchedEps(item);
+  const totAfter = totalEps(item);
+  const nextFrac = totAfter > 0 ? Math.min(1, nextWatchedCount / totAfter) : 0;
+  _lastEpAnim = { id: item.id, prevFrac, nextFrac, ts: Date.now() };
+
   if (loggedEp !== null) {
-    if (totalEps(item) > 0 && watchedEps(item) >= totalEps(item)) {
+    if (totAfter > 0 && nextWatchedCount >= totAfter) {
       item.watchStatus = 'completed';
       if (!item.diaryDate) item.diaryDate = todayIsoDate();
     } else if (item.watchStatus === 'plan_to_watch' || item.watchStatus === 'none') {
@@ -995,6 +1270,29 @@ function incrementEp(id) {
     state.detailItem = item;
   }
   render();
+
+  // Animate compositor scaleX progress fill + digit roll + button bump after DOM update
+  if (typeof document !== 'undefined') {
+    const animInfo = _lastEpAnim;
+    if (animInfo && animInfo.id === item.id) {
+      document.querySelectorAll(`.ep-progress-fill[data-progress-id="${cssEscapeVal(item.id)}"]`).forEach((bar) => {
+        if (typeof bar.animate === 'function') {
+          bar.animate(
+            [
+              { transform: `scaleX(${animInfo.prevFrac.toFixed(4)})` },
+              { transform: `scaleX(${animInfo.nextFrac.toFixed(4)})` },
+            ],
+            { duration: 360, easing: 'cubic-bezier(0.22, 1.24, 0.36, 1)' }
+          );
+        }
+      });
+      document.querySelectorAll(`.tap-advance-btn[data-id="${cssEscapeVal(item.id)}"], .pill-toggle-btn[data-action="inc-ep"][data-id="${cssEscapeVal(item.id)}"]`).forEach((btn) => {
+        btn.classList.remove('ep-bump');
+        void btn.offsetWidth;
+        btn.classList.add('ep-bump');
+      });
+    }
+  }
 }
 
 function toggleEpisodeWatched(itemId, seasonNum, epNum) {
@@ -1182,6 +1480,9 @@ async function openDetailSheet(rawItem) {
   state.detailCast = [];
   state.detailHydrating = Boolean(item.numericId && item.provider !== 'ai' && item.provider !== 'custom');
   state.detailPickerOpen = false;
+  cancelCloseTimer('detail');
+  _navToken += 1;
+  syncHistoryState('push');
   render();
   state.detailAnimateOpen = false;
 
@@ -1280,14 +1581,14 @@ async function loadSeasonForDetail(item, seasonNumber) {
 }
 
 const BUILTIN_CURATED_PICKS = [
-  { id: 'curated_dune2', provider: 'tmdb', numericId: 693134, mediaType: 'movie', title: 'Dune: Part Two', releaseYear: 2024, communityScore: 8.3, poster: './assets/fallback-odyssey.webp?v=30', aiReasoning: 'Grand desert sci-fi epic with sweeping cinematography.' },
-  { id: 'curated_severance', provider: 'tmdb', numericId: 95396, mediaType: 'tv', title: 'Severance', releaseYear: 2022, communityScore: 8.7, poster: './assets/fallback-thriller.webp?v=30', aiReasoning: 'Mind-bending workplace mystery thriller.' },
-  { id: 'curated_frieren', provider: 'anilist', numericId: 154587, mediaType: 'anime', title: 'Frieren: Beyond Journey\'s End', releaseYear: 2023, communityScore: 9.1, poster: './assets/fallback-anime.webp?v=30', aiReasoning: 'Cozy bittersweet fantasy journey.' },
-  { id: 'curated_bladerunner', provider: 'tmdb', numericId: 335984, mediaType: 'movie', title: 'Blade Runner 2049', releaseYear: 2017, communityScore: 8.0, poster: './assets/fallback-synthwave.webp?v=30', aiReasoning: 'Dystopian neon city with synthwave rain.' },
-  { id: 'curated_aot', provider: 'anilist', numericId: 16498, mediaType: 'anime', title: 'Attack on Titan', releaseYear: 2013, communityScore: 8.9, poster: './assets/fallback-anime.webp?v=30', aiReasoning: 'High-stakes dark fantasy action epic.' },
-  { id: 'curated_dark', provider: 'tmdb', numericId: 70523, mediaType: 'tv', title: 'Dark', releaseYear: 2017, communityScore: 8.7, poster: './assets/fallback-thriller.webp?v=30', aiReasoning: 'Atmospheric time-looping mystery series.' },
-  { id: 'curated_spirited', provider: 'anilist', numericId: 199, mediaType: 'anime', title: 'Spirited Away', releaseYear: 2001, communityScore: 8.6, poster: './assets/fallback-anime.webp?v=30', aiReasoning: 'Dreamlike animated masterpiece.' },
-  { id: 'curated_interstellar', provider: 'tmdb', numericId: 157336, mediaType: 'movie', title: 'Interstellar', releaseYear: 2014, communityScore: 8.4, poster: './assets/fallback-odyssey.webp?v=30', aiReasoning: 'Emotional deep-space odyssey.' },
+  { id: 'curated_dune2', provider: 'tmdb', numericId: 693134, mediaType: 'movie', title: 'Dune: Part Two', releaseYear: 2024, communityScore: 8.3, poster: './assets/fallback-odyssey.webp?v=31', aiReasoning: 'Grand desert sci-fi epic with sweeping cinematography.' },
+  { id: 'curated_severance', provider: 'tmdb', numericId: 95396, mediaType: 'tv', title: 'Severance', releaseYear: 2022, communityScore: 8.7, poster: './assets/fallback-thriller.webp?v=31', aiReasoning: 'Mind-bending workplace mystery thriller.' },
+  { id: 'curated_frieren', provider: 'anilist', numericId: 154587, mediaType: 'anime', title: 'Frieren: Beyond Journey\'s End', releaseYear: 2023, communityScore: 9.1, poster: './assets/fallback-anime.webp?v=31', aiReasoning: 'Cozy bittersweet fantasy journey.' },
+  { id: 'curated_bladerunner', provider: 'tmdb', numericId: 335984, mediaType: 'movie', title: 'Blade Runner 2049', releaseYear: 2017, communityScore: 8.0, poster: './assets/fallback-synthwave.webp?v=31', aiReasoning: 'Dystopian neon city with synthwave rain.' },
+  { id: 'curated_aot', provider: 'anilist', numericId: 16498, mediaType: 'anime', title: 'Attack on Titan', releaseYear: 2013, communityScore: 8.9, poster: './assets/fallback-anime.webp?v=31', aiReasoning: 'High-stakes dark fantasy action epic.' },
+  { id: 'curated_dark', provider: 'tmdb', numericId: 70523, mediaType: 'tv', title: 'Dark', releaseYear: 2017, communityScore: 8.7, poster: './assets/fallback-thriller.webp?v=31', aiReasoning: 'Atmospheric time-looping mystery series.' },
+  { id: 'curated_spirited', provider: 'anilist', numericId: 199, mediaType: 'anime', title: 'Spirited Away', releaseYear: 2001, communityScore: 8.6, poster: './assets/fallback-anime.webp?v=31', aiReasoning: 'Dreamlike animated masterpiece.' },
+  { id: 'curated_interstellar', provider: 'tmdb', numericId: 157336, mediaType: 'movie', title: 'Interstellar', releaseYear: 2014, communityScore: 8.4, poster: './assets/fallback-odyssey.webp?v=31', aiReasoning: 'Emotional deep-space odyssey.' },
 ];
 
 function getLocalFallbackRecommendations() {
@@ -1488,11 +1789,11 @@ function renderMediaGridCard(rawItem, options = {}) {
       <div class="card-meta-sub tabular">
         <span>${esc(item.releaseYear || '—')}</span>
         ${isWatched
-          ? '<span class="watched-pill">Watched</span>'
-          : (item.userRating ? `<span>★ ${item.userRating}/10</span>` : '')}
+          ? '<span class="watched-pill watched-pop">Watched</span>'
+          : (item.userRating ? `<span>★ ${item.userRating}/10</span>` : (item.mediaType !== 'movie' && totalEps(item) > 0 && inLib ? `<span class="digit-roll ${(_lastEpAnim && _lastEpAnim.id === item.id && (Date.now() - _lastEpAnim.ts < 800)) ? 'rolling' : ''}">Ep ${watchedEps(item)}/${totalEps(item)}</span>` : ''))}
       </div>
       ${item.mediaType !== 'movie' && totalEps(item) > 0 && inLib ? `
-        <div class="ep-progress-track" aria-hidden="true"><div class="ep-progress-fill" style="width:${Math.round(frac * 100)}%"></div></div>
+        <div class="ep-progress-track" aria-hidden="true"><div class="ep-progress-fill" data-progress-id="${esc(item.id)}" style="--ep-progress:${Math.max(0, Math.min(1, frac)).toFixed(4)}"></div></div>
       ` : ''}
       ${showAiReason && (item.aiReason || item.aiReasoning) ? `
         <p class="ai-reason-blurb text-pretty">${esc(item.aiReason || item.aiReasoning)}</p>
@@ -1720,7 +2021,7 @@ function renderCollectionDetail(collection) {
                     </div>
                     <div class="tabular" style="font-family:var(--font-mono); font-size:11.5px; color:var(--on-surface-variant);">
                       ${esc(item.mediaType.toUpperCase())} · ${esc(item.releaseYear)}${item.communityScore ? ` · ★ ${Number(item.communityScore).toFixed(1)}` : ''}
-                      ${item.mediaType !== 'movie' && prog.total > 0 ? ` · S${String(prog.seasonNumber).padStart(2, '0')} E${String(prog.watched).padStart(2, '0')}/${String(prog.total).padStart(2, '0')}` : ''}
+                      ${item.mediaType !== 'movie' && prog.total > 0 ? ` · S${String(prog.seasonNumber).padStart(2, '0')} <span class="digit-roll ${(_lastEpAnim && _lastEpAnim.id === item.id && (Date.now() - _lastEpAnim.ts < 800)) ? 'rolling' : ''}">E${String(prog.watched).padStart(2, '0')}/${String(prog.total).padStart(2, '0')}</span>` : ''}
                     </div>
                   </div>
                 </button>
@@ -1994,7 +2295,7 @@ function renderHome() {
             </button>
           </div>
         ` : `
-          <div class="collections-grid">
+          <div class="collections-grid ${state.primaryAnimate ? 'stagger-in' : ''}">
             ${allCollections.map((col) => {
               const acc = COLLECTION_ACCENTS[col.accentIndex % COLLECTION_ACCENTS.length];
               const deckLayers = [2, 1, 0];
@@ -2372,7 +2673,7 @@ function renderDetailSheet() {
           <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
             <span class="detail-label">Your Rating (1–10)</span>
             <div style="display:flex; align-items:center; gap:8px;">
-              <span id="detailRatingValueLabel" class="tabular" style="font-family:var(--font-mono); font-weight:700; font-size:13px; color:var(--accent-ink);">
+              <span id="detailRatingValueLabel" class="tabular ${(_lastRatingPop && _lastRatingPop.id === item.id && (Date.now() - _lastRatingPop.ts < 600)) ? 'rating-pop' : ''}" style="font-family:var(--font-mono); font-weight:700; font-size:13px; color:var(--accent-ink);">
                 ${item.userRating ? `★ ${item.userRating} / 10` : 'Unrated'}
               </span>
               ${item.userRating ? `
@@ -2435,7 +2736,7 @@ function renderDetailSheet() {
           <textarea id="detailNotesInput" class="m3-input" rows="3" style="min-height:86px; resize:vertical;" placeholder="Jot down favorite scenes, timestamps, or thoughts...">${esc(item.personalNotes || '')}</textarea>
           <div style="display:flex; justify-content:flex-end; align-items:center; gap:10px;">
             <button type="button" class="pill-toggle-btn primary" data-action="save-notes-diary" data-id="${esc(item.id)}">
-              Save Note
+              ${_saveNoteMorphedId === item.id ? '✓ Saved' : 'Save Note'}
             </button>
           </div>
         </div>
@@ -2686,6 +2987,7 @@ function renderSettings() {
 // ============================================================================
 
 function openQuickAddModal(mediaType) {
+  cancelCloseTimer('quickAdd');
   state.fabOpen = false;
   state.quickAddType = mediaType;
   state.quickAddTitle = '';
@@ -2699,6 +3001,7 @@ function openQuickAddModal(mediaType) {
   state.quickAddDbMatches = [];
   state.quickAddDbSelected = null;
   state.quickAddError = '';
+  syncHistoryState('push');
   render();
   setTimeout(() => document.getElementById('quickAddTitleInput')?.focus(), 20);
 }
@@ -2875,6 +3178,11 @@ function submitQuickAdd() {
   state.quickAddError = '';
   showToast(`Added "${savedItem.title}"`);
   render();
+  if (typeof window !== 'undefined' && window.history?.state?.overlay === 'quickAdd') {
+    try { window.history.back(); } catch {}
+  } else {
+    syncHistoryState('replace');
+  }
 }
 
 function renderQuickAddFab() {
@@ -3182,7 +3490,7 @@ function render() {
     ${state.detailItem ? renderDetailSheet() : ''}
     ${state.collectionPickerItem ? renderCollectionPickerModal() : ''}
     ${state.confirmDeleteColId ? renderConfirmDeleteColModal() : ''}
-    <div id="loopaToast" class="toast" style="display:${state.toast ? 'block' : 'none'};" role="status" aria-live="polite">${esc(state.toast)}</div>
+    <div id="loopaToast" class="toast ${state.toast ? 'visible' : ''}" role="status" aria-live="polite">${esc(state.toast)}</div>
   `;
 
   const hasShell = Boolean(
@@ -3355,10 +3663,16 @@ function bindActionEvents(scope = document) {
     el.onclick = () => {
       const next = el.dataset.nav;
       const shouldBounce = state.tab !== next || Boolean(state.activeCollectionId);
+      cancelCloseTimer('collection');
+      cancelCloseTimer('detail');
+      _navToken += 1;
       state.primaryAnimate = shouldBounce;
       state.tab = next;
       if (next === 'home') state.activeCollectionId = null;
-      render();
+      syncHistoryState('push');
+      runWithViewTransition(() => {
+        render();
+      });
       if (shouldBounce) bounceFloatingIslands();
       if (next === 'search') {
         fetchPersonalizedRecommendations(false);
@@ -3466,14 +3780,10 @@ function bindActionEvents(scope = document) {
       } else if (act === 'open-quick-add') {
         openQuickAddModal(el.dataset.type || 'movie');
       } else if (act === 'close-quick-add') {
-        state.quickAddType = null;
-        state.quickAddError = '';
-        render();
+        closeQuickAddAnimated();
       } else if (act === 'close-quick-add-scrim') {
         if (e.target === el) {
-          state.quickAddType = null;
-          state.quickAddError = '';
-          render();
+          closeQuickAddAnimated();
         }
       } else if (act === 'quick-add-type') {
         const nextType = el.dataset.val;
@@ -3533,16 +3843,20 @@ function bindActionEvents(scope = document) {
       } else if (act === 'toggle-m3-dropdown') {
         const ddId = el.dataset.dropdown;
         const opening = state.openDropdownId !== ddId;
-        state.openDropdownId = opening ? ddId : null;
-        render();
         if (opening) {
+          cancelCloseTimer('dropdown');
+          state.openDropdownId = ddId;
+          render();
           const menu = document.querySelector(`.m3-dropdown[data-dropdown-id="${cssEscapeVal(ddId)}"] .m3-dropdown-menu`);
           const targetOpt = menu?.querySelector('.m3-dropdown-item.active') || menu?.querySelector('.m3-dropdown-item');
           targetOpt?.focus();
+        } else {
+          closeDropdownAnimated();
         }
       } else if (act === 'pick-m3-dropdown') {
         const ddId = el.dataset.dropdown;
         const val = el.dataset.val ?? '';
+        cancelCloseTimer('dropdown');
         state.openDropdownId = null;
         if (ddId === 'colSort') {
           state.collectionSort = val;
@@ -3552,34 +3866,26 @@ function bindActionEvents(scope = document) {
         render();
         document.querySelector(`.m3-dropdown[data-dropdown-id="${cssEscapeVal(ddId)}"] .m3-dropdown-trigger`)?.focus();
       } else if (act === 'open-collection') {
+        cancelCloseTimer('collection');
+        _navToken += 1;
         captureMorphOrigin(el);
         state.collectionAnimateOpen = true;
         state.activeCollectionId = el.dataset.colId;
         state.collectionFormatFilter = 'all';
         state.collectionWatchedFilter = 'all';
         state.openDropdownId = null;
+        syncHistoryState('push');
         render();
       } else if (act === 'close-collection') {
-        state.openDropdownId = null;
-        const stage = document.getElementById('collectionDetailStage');
-        if (stage) {
-          stage.style.setProperty('--morph-x', state.morphOrigin.x);
-          stage.style.setProperty('--morph-y', state.morphOrigin.y);
-          stage.classList.remove('morph-emerge');
-          stage.classList.add('morph-collapse');
-          setTimeout(() => {
-            state.activeCollectionId = null;
-            render();
-          }, 190);
-        } else {
-          state.activeCollectionId = null;
-          render();
-        }
+        closeCollectionAnimated();
       } else if (act === 'go-account') {
         const shouldBounce = state.tab !== 'settings' || Boolean(state.activeCollectionId);
+        cancelCloseTimer('collection');
+        _navToken += 1;
         state.primaryAnimate = shouldBounce;
         state.tab = 'settings';
         state.activeCollectionId = null;
+        syncHistoryState('push');
         render();
         if (shouldBounce) bounceFloatingIslands();
         window.scrollTo?.({ top: 0, behavior: 'smooth' });
@@ -3601,15 +3907,15 @@ function bindActionEvents(scope = document) {
       } else if (act === 'request-delete-col') {
         const colId = el.dataset.colId;
         if (!colId || DEFAULT_COLLECTION_IDS.has(colId)) return;
+        cancelCloseTimer('confirmDeleteCol');
         state.confirmDeleteColId = colId;
+        syncHistoryState('push');
         render();
       } else if (act === 'close-confirm-delete-col') {
-        state.confirmDeleteColId = null;
-        render();
+        closeConfirmDeleteColAnimated();
       } else if (act === 'close-confirm-delete-col-scrim') {
         if (e.target === el) {
-          state.confirmDeleteColId = null;
-          render();
+          closeConfirmDeleteColAnimated();
         }
       } else if (act === 'confirm-delete-col' || act === 'delete-col') {
         const colId = el.dataset.colId || state.confirmDeleteColId;
@@ -3662,15 +3968,19 @@ function bindActionEvents(scope = document) {
         render();
       } else if (act === 'stat-tile') {
         const idx = Number(el.dataset.idx);
-        state.activeStat = state.activeStat === idx ? null : idx;
-        render();
+        if (state.activeStat === idx) {
+          closeStatModalAnimated();
+        } else {
+          cancelCloseTimer('stat');
+          state.activeStat = idx;
+          syncHistoryState('push');
+          render();
+        }
       } else if (act === 'close-stat-modal') {
-        state.activeStat = null;
-        render();
+        closeStatModalAnimated();
       } else if (act === 'close-stat-modal-scrim') {
         if (e.target === el) {
-          state.activeStat = null;
-          render();
+          closeStatModalAnimated();
         }
       } else if (act === 'open-stat-item') {
         const item = findCatalogMatch(el.dataset.id);
@@ -3774,10 +4084,12 @@ function bindActionEvents(scope = document) {
         }
       } else if (act === 'open-detail-collection-picker') {
         if (state.detailItem) {
+          cancelCloseTimer('collectionPicker');
           state.collectionPickerItem = state.detailItem;
           state.collectionPickerMulti = true;
           state.pickerNewColOpen = false;
           state.pickerNewColName = '';
+          syncHistoryState('push');
           render();
         }
       } else if (act === 'toggle-picker-new-col') {
@@ -3806,20 +4118,13 @@ function bindActionEvents(scope = document) {
           render();
         }
       } else if (act === 'close-collection-picker') {
-        state.collectionPickerItem = null;
-        state.collectionPickerMulti = false;
-        state.pickerNewColOpen = false;
-        render();
+        closeCollectionPickerAnimated();
       } else if (act === 'close-collection-picker-scrim') {
         if (e.target === el) {
-          state.collectionPickerItem = null;
-          state.collectionPickerMulti = false;
-          state.pickerNewColOpen = false;
-          render();
+          closeCollectionPickerAnimated();
         }
       } else if (act === 'close-detail') {
-        state.detailItem = null;
-        render();
+        closeDetailAnimated();
       } else if (act === 'set-watched') {
         setItemWatched(state.detailItem, el.dataset.val === 'yes');
         render();
@@ -3890,6 +4195,13 @@ function bindActionEvents(scope = document) {
         item.updatedAt = Date.now();
         state.detailItem = item;
         adapter.saveCatalog(state.catalog, item);
+        _saveNoteMorphedId = item.id;
+        clearTimeout(_saveNoteMorphTimer);
+        _saveNoteMorphTimer = setTimeout(() => {
+          _saveNoteMorphedId = null;
+          const btn = document.querySelector(`[data-action="save-notes-diary"][data-id="${cssEscapeVal(item.id)}"]`);
+          if (btn) btn.textContent = 'Save Note';
+        }, 1400);
         showToast('Saved personal note');
         render();
       } else if (act === 'select-season') {
@@ -4074,7 +4386,15 @@ function bindAllEvents() {
       const pct = Math.round(((val - 1) / 9) * 100);
       e.target.style.setProperty('--slider-pct', `${pct}%`);
       const lbl = document.getElementById('detailRatingValueLabel');
-      if (lbl) lbl.textContent = `★ ${val} / 10`;
+      if (lbl) {
+        const nextText = `★ ${val} / 10`;
+        if (lbl.textContent !== nextText) {
+          lbl.textContent = nextText;
+          lbl.classList.remove('rating-pop');
+          void lbl.offsetWidth;
+          lbl.classList.add('rating-pop');
+        }
+      }
     };
     detailRatingSlider.onchange = (e) => {
       if (!state.detailItem) return;
@@ -4083,6 +4403,7 @@ function bindAllEvents() {
       item.userRating = val;
       item.updatedAt = Date.now();
       state.detailItem = item;
+      _lastRatingPop = { id: item.id, ts: Date.now() };
       adapter.saveCatalog(state.catalog, item);
       showToast(`Rated ${val}/10`);
       render();
@@ -4620,25 +4941,20 @@ export async function boot() {
         }
       }
 
-      // 3. Escape closes topmost overlay and restores focus
+      // 3. Escape closes topmost overlay with clean exit animation and restores focus
       if (e.key === 'Escape') {
         if (document.getElementById('loopaBentoOverlay')) {
           closeBentoContextMenu();
         } else if (state.confirmDeleteColId) {
-          state.confirmDeleteColId = null;
-          render();
+          closeConfirmDeleteColAnimated();
         } else if (state.collectionPickerItem) {
-          state.collectionPickerItem = null;
-          render();
+          closeCollectionPickerAnimated();
         } else if (state.detailItem) {
-          state.detailItem = null;
-          render();
+          closeDetailAnimated();
         } else if (state.quickAddType) {
-          state.quickAddType = null;
-          render();
+          closeQuickAddAnimated();
         } else if (state.activeStat !== null) {
-          state.activeStat = null;
-          render();
+          closeStatModalAnimated();
         } else if (state.fabOpen) {
           state.fabOpen = false;
           render();
@@ -4648,6 +4964,88 @@ export async function boot() {
   }
 
   if (typeof window !== 'undefined') {
+    // Initialize history entry and listen for browser Back/Forward (LOOPA-023)
+    const rawHash = (window.location.hash || '').replace(/^#/, '');
+    if (rawHash === 'search') state.tab = 'search';
+    else if (rawHash === 'settings') state.tab = 'settings';
+    else if (rawHash.startsWith('collection/')) {
+      state.tab = 'home';
+      state.activeCollectionId = decodeURIComponent(rawHash.slice('collection/'.length)) || null;
+    }
+    syncHistoryState('replace');
+
+    window.addEventListener('popstate', (ev) => {
+      _isApplyingPopstate = true;
+      try {
+        const snap = ev.state && typeof ev.state === 'object' ? ev.state : null;
+        const hash = (window.location.hash || '').replace(/^#/, '');
+        const targetTab = snap?.tab || (hash === 'search' ? 'search' : hash === 'settings' ? 'settings' : 'home');
+        const targetCol = snap?.activeCollectionId !== undefined
+          ? snap.activeCollectionId
+          : (hash.startsWith('collection/') ? decodeURIComponent(hash.slice('collection/'.length)) : null);
+        const targetDetailId = snap?.detailId !== undefined
+          ? snap.detailId
+          : (hash.startsWith('detail/') ? decodeURIComponent(hash.slice('detail/'.length)) : null);
+        const targetOverlay = snap?.overlay || null;
+
+        // Close Bento menu with smooth exit animation without popping underlying route
+        if (document.getElementById('loopaBentoOverlay') && targetOverlay !== 'bento') {
+          closeBentoContextMenu({ updateHistory: false });
+        }
+
+        // Close stacked modals that are no longer active
+        if (state.confirmDeleteColId && targetOverlay !== 'confirmDeleteCol') {
+          closeConfirmDeleteColAnimated({ updateHistory: false });
+        }
+        if (state.collectionPickerItem && targetOverlay !== 'collectionPicker') {
+          closeCollectionPickerAnimated({ updateHistory: false });
+        }
+        if (state.quickAddType && targetOverlay !== 'quickAdd') {
+          closeQuickAddAnimated({ updateHistory: false });
+        }
+        if (state.activeStat !== null && targetOverlay !== 'stat') {
+          closeStatModalAnimated({ updateHistory: false });
+        }
+
+        // Detail drawer back/forward
+        if (state.detailItem && !targetDetailId) {
+          closeDetailAnimated({ updateHistory: false });
+        } else if (targetDetailId && state.detailItem?.id !== targetDetailId) {
+          const match = findCatalogMatch(targetDetailId);
+          if (match) {
+            state.detailItem = match;
+            state.detailAnimateOpen = true;
+            render();
+            state.detailAnimateOpen = false;
+          }
+        }
+
+        // Collection detail back/forward
+        if (state.activeCollectionId && !targetCol && !targetDetailId) {
+          closeCollectionAnimated({ updateHistory: false });
+        } else if (targetCol && state.activeCollectionId !== targetCol) {
+          state.activeCollectionId = targetCol;
+          state.collectionAnimateOpen = true;
+        }
+
+        // Primary tab back/forward
+        if (state.tab !== targetTab) {
+          state.tab = targetTab;
+          state.primaryAnimate = true;
+          render();
+          bounceFloatingIslands();
+          if (targetTab === 'search') {
+            fetchPersonalizedRecommendations(false);
+            fetchTrendingIfNeeded();
+          }
+        } else if (!state.detailItem && !state.activeCollectionId && !targetOverlay) {
+          render();
+        }
+      } finally {
+        _isApplyingPopstate = false;
+      }
+    });
+
     window.addEventListener('online', () => {
       if (state.user) {
         hydrateFromSupabase().then(() => render()).catch(() => {});
