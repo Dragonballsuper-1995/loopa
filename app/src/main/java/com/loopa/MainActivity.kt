@@ -1,5 +1,6 @@
 package com.loopa
 
+import android.content.res.Configuration
 import android.graphics.Color as AndroidColor
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -16,6 +17,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.loopa.ui.LoopaAppShell
@@ -26,27 +29,31 @@ import com.loopa.viewmodel.LoopaViewModel
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        val systemDark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+            Configuration.UI_MODE_NIGHT_YES
+        val initialBarStyle = if (systemDark) {
+            SystemBarStyle.dark(AndroidColor.TRANSPARENT)
+        } else {
+            SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
+        }
+        enableEdgeToEdge(
+            statusBarStyle = initialBarStyle,
+            navigationBarStyle = initialBarStyle,
+        )
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
         setContent {
             val loopaViewModel: LoopaViewModel = viewModel()
             val uiState by loopaViewModel.uiState.collectAsStateWithLifecycle()
             var showSplash by rememberSaveable { mutableStateOf(true) }
+            val view = LocalView.current
             LoopaTheme(preferences = uiState.themePreferences) {
                 val isDarkTheme = LoopaThemeTokens.isDark
-                LaunchedEffect(isDarkTheme) {
-                    val barStyle = if (isDarkTheme) {
-                        SystemBarStyle.dark(AndroidColor.TRANSPARENT)
-                    } else {
-                        SystemBarStyle.light(
-                            AndroidColor.TRANSPARENT,
-                            AndroidColor.TRANSPARENT,
-                        )
+                if (!view.isInEditMode) {
+                    LaunchedEffect(view, isDarkTheme) {
+                        val controller = WindowCompat.getInsetsController(window, view)
+                        controller.isAppearanceLightStatusBars = !isDarkTheme
+                        controller.isAppearanceLightNavigationBars = !isDarkTheme
                     }
-                    enableEdgeToEdge(
-                        statusBarStyle = barStyle,
-                        navigationBarStyle = barStyle,
-                    )
                 }
                 Box(
                     modifier = Modifier

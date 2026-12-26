@@ -70,27 +70,13 @@ data class LoopaUiState(
     val authError: String? = null,
     val externalPreviewMedia: MediaItem? = null,
 ) {
-    val isAuthenticated: Boolean
-        get() = !authEmail.isNullOrBlank()
-
     val spotlightItem: MediaItem?
         get() = filteredDiscoverCatalog.firstOrNull() ?: catalog.firstOrNull()
-
-    val continueWatching: List<MediaItem>
-        get() = catalog.filter { it.watchStatus == WatchStatus.WATCHING }
 
     val filteredDiscoverCatalog: List<MediaItem>
         get() = catalog.filter { discoverFilter == null || it.mediaType == discoverFilter }
 
-    val aiRecommendations: List<MediaItem>
-        get() = filteredDiscoverCatalog.sortedByDescending { it.aiMatchPercent }.take(5)
-
-    val filteredWatchlist: List<MediaItem>
-        get() = catalog.filter { it.watchStatus == listStatusFilter }
-
     val watchingCount: Int get() = catalog.count { it.watchStatus == WatchStatus.WATCHING }
-    val planToWatchCount: Int get() = catalog.count { it.watchStatus == WatchStatus.PLAN_TO_WATCH }
-    val completedCount: Int get() = catalog.count { it.watchStatus == WatchStatus.COMPLETED }
 
     val fastSearchResults: List<MediaItem>
         get() {
@@ -124,7 +110,7 @@ sealed interface LoopaUiEvent {
 
 class LoopaViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val previewRepo = LocalPreviewLoopaRepository()
+    private val previewRepo: LocalPreviewLoopaRepository by lazy { LocalPreviewLoopaRepository() }
     private var productionRepoInstance: LoopaProductionRepository? = null
     private val productionRepo: LoopaProductionRepository by lazy {
         LoopaProductionRepository(application.applicationContext).also {
@@ -300,7 +286,7 @@ class LoopaViewModel(application: Application) : AndroidViewModel(application) {
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = LoopaUiState(suggestedVibes = previewRepo.suggestedVibePrompts()),
+        initialValue = LoopaUiState(),
     )
 
     fun setRepositoryMode(mode: RepositoryMode) {

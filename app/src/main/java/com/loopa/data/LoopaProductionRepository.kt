@@ -107,9 +107,23 @@ class LoopaProductionRepository(
     WatchlistSyncRepository,
     AiDiscoveryGateway {
 
+    /**
+     * Runs a repository side effect with structured [Log.w] reporting while preserving
+     * coroutine cancellation semantics (LOOPA-079).
+     */
+    private inline fun <T> runCatchingLogged(operation: String, block: () -> T): Result<T> =
+        try {
+            Result.success(block())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "$operation failed: ${e.message}")
+            Result.failure(e)
+        }
+
     /** Cancels background coroutines and Realtime observers when owning ViewModel clears. */
     fun close() {
-        runCatching { scope.cancel() }
+        runCatchingLogged("close repository scope") { scope.cancel() }
     }
 
     private val mediaItemDao: MediaItemDao = database.mediaItemDao()
@@ -147,19 +161,19 @@ class LoopaProductionRepository(
         // 1. Initialize Room DB (Guest starts with empty catalog unless user added items) & observe Room changes
         scope.launch {
             val initialUser = if (enableBackgroundSync && NetworkModule.isSupabaseConfigured) {
-                runCatching { NetworkModule.supabase.auth.awaitInitialization() }
-                runCatching { NetworkModule.supabase.auth.currentUserOrNull() }.getOrNull()
+                runCatchingLogged("await Supabase auth init") { NetworkModule.supabase.auth.awaitInitialization() }
+                runCatchingLogged("read initial Supabase user") { NetworkModule.supabase.auth.currentUserOrNull() }.getOrNull()
             } else null
 
             if (initialUser == null) {
                 if (enableBackgroundSync && NetworkModule.isSupabaseConfigured) {
-                    _customCollections.value = runCatching { themeStore.getCustomCollectionsSync() }
+                    _customCollections.value = runCatchingLogged("load starter collections") { themeStore.getCustomCollectionsSync() }
                         .getOrDefault(ThemePreferencesStore.defaultStarterCollections())
                 }
             } else {
                 _authEmail.value = initialUser.email
                 lastSyncedUserId = initialUser.id
-                _customCollections.value = runCatching { themeStore.getCustomCollectionsSync() }
+                _customCollections.value = runCatchingLogged("load collections for signed-in user") { themeStore.getCustomCollectionsSync() }
                     .getOrDefault(emptyList())
             }
 
@@ -188,18 +202,18 @@ class LoopaProductionRepository(
             }
 
             if (initialUser != null && enableBackgroundSync && NetworkModule.isSupabaseConfigured) {
-                runCatching { syncWithRemote() }
-                runCatching { applyRemoteUserMetadata(initialUser) }
+                runCatchingLogged("initial syncWithRemote") { syncWithRemote() }
+                runCatchingLogged("initial applyRemoteUserMetadata") { applyRemoteUserMetadata(initialUser) }
                 startRealtimeObservation()
             }
         }
 
         // 2. Observe DataStore custom collections only when signed out (signed-in state comes from public.collections)
         scope.launch {
-            runCatching {
+            runCatchingLogged("observe DataStore customCollectionsFlow") {
                 themeStore.customCollectionsFlow.collect { cols ->
                     val signedInUser = if (enableBackgroundSync && NetworkModule.isSupabaseConfigured) {
-                        runCatching { NetworkModule.supabase.auth.currentUserOrNull() }.getOrNull()
+                        runCatchingLogged("check current auth user") { NetworkModule.supabase.auth.currentUserOrNull() }.getOrNull()
                     } else null
                     if (signedInUser == null) {
                         _customCollections.value = cols
@@ -214,7 +228,7 @@ class LoopaProductionRepository(
         // 4. Observe Supabase auth session and trigger remote sync + realtime (disabled automatically in Robolectric unit tests)
         if (enableBackgroundSync && NetworkModule.isSupabaseConfigured) {
             scope.launch {
-                runCatching {
+                runCatchingLogged("observe Supabase sessionStatus") {
                     NetworkModule.supabase.auth.sessionStatus.collect { status ->
                         when (status) {
                             is SessionStatus.Authenticated -> {
@@ -222,8 +236,8 @@ class LoopaProductionRepository(
                                 _authEmail.value = user?.email
                                 if (user != null && user.id != lastSyncedUserId) {
                                     lastSyncedUserId = user.id
-                                    runCatching { syncWithRemote() }
-                                    runCatching { applyRemoteUserMetadata(user) }
+                                    runCatchingLogged("auth syncWithRemote") { syncWithRemote() }
+                                    runCatchingLogged("auth applyRemoteUserMetadata") { applyRemoteUserMetadata(user) }
                                     startRealtimeObservation()
                                 }
                             }
@@ -233,7 +247,7 @@ class LoopaProductionRepository(
                                 _authEmail.value = null
                                 stopRealtimeObservation()
                                 if (wasSignedIn && !isExplicitSignOut) {
-                                    runCatching { resetToGuestState() }
+                                    runCatchingLogged("auth resetToGuestState") { resetToGuestState() }
                                 }
                             }
                             else -> Unit
@@ -245,8 +259,8 @@ class LoopaProductionRepository(
     }
 
     private suspend fun refreshCatalogFromRoom() {
-        val entities = runCatching { mediaItemDao.getAllMediaItemsSync() }.getOrDefault(emptyList())
-        val allWatched = runCatching { watchedEpisodeDao.getAllWatchedEpisodesSync() }.getOrDefault(emptyList())
+        val entities = runCatchingLogged("query Room media items") { mediaItemDao.getAllMediaItemsSync() }.getOrDefault(emptyList())
+        val allWatched = runCatchingLogged("query Room watched episodes") { watchedEpisodeDao.getAllWatchedEpisodesSync() }.getOrDefault(emptyList())
         val watchedMap = allWatched.groupBy { "${it.mediaId}_${it.mediaType}" }
         _catalog.value = entities.map { entity ->
             val key = "${entity.id}_${entity.mediaType}"
@@ -324,7 +338,7 @@ class LoopaProductionRepository(
         val provider = inferProvider(base)
         val typeString = base.mediaType.name.lowercase()
 
-        var hydrated = runCatching {
+        var hydrated = runCatchingLogged("hydrate media details $numericId") {
             loopaApi.getMediaDetails(id = numericId, type = typeString, provider = provider).toMediaItem(base)
         }.getOrDefault(base)
 
@@ -332,7 +346,7 @@ class LoopaProductionRepository(
         if (provider == "tmdb") {
             val apiKey = BuildConfig.TMDB_API_KEY
             if (hydrated.mediaType == MediaType.MOVIE) {
-                runCatching {
+                runCatchingLogged("enrich TMDB movie details $numericId") {
                     val movieDetail = tmdbApi.getMovieDetails(numericId, apiKey)
                     val director = movieDetail.credits?.crew
                         ?.firstOrNull { it.job.equals("Director", ignoreCase = true) }
@@ -357,7 +371,7 @@ class LoopaProductionRepository(
                     )
                 }
             } else {
-                val tvDetail = runCatching { tmdbApi.getTvDetails(numericId, apiKey) }.getOrNull()
+                val tvDetail = runCatchingLogged("enrich TMDB TV details $numericId") { tmdbApi.getTvDetails(numericId, apiKey) }.getOrNull()
                 val creatorName = tvDetail?.createdBy?.firstOrNull()?.name
                 val runtimeMin = tvDetail?.episodeRunTime?.firstOrNull()?.takeIf { it > 0 } ?: hydrated.runtimeMinutes
                 val genres = tvDetail?.genres?.map { it.name }?.takeIf { it.isNotEmpty() } ?: hydrated.genres
@@ -367,7 +381,7 @@ class LoopaProductionRepository(
                     1
                 ).coerceAtMost(12)
 
-                val watchedPairs = runCatching {
+                val watchedPairs = runCatchingLogged("read watched episodes for $numericId") {
                     watchedEpisodeDao.getWatchedEpisodesForMediaSync(numericId, typeString)
                 }.getOrDefault(emptyList())
                 val watchedSet = watchedPairs.map { it.seasonNumber to it.episodeNumber }.toSet()
@@ -379,7 +393,7 @@ class LoopaProductionRepository(
                 val fetchedSeasons = coroutineScope {
                     (1..seasonCount).map { sNum ->
                         async {
-                            runCatching {
+                            runCatchingLogged("fetch TMDB season $sNum for $numericId") {
                                 val sResp = tmdbApi.getTvSeasonDetails(numericId, sNum, apiKey)
                                 val eps = sResp.episodes.orEmpty().map { ep ->
                                     Episode(
@@ -424,7 +438,7 @@ class LoopaProductionRepository(
 
         if (existing != null) {
             _catalog.update { list -> list.map { if (it.id == hydrated.id) hydrated else it } }
-            runCatching {
+            runCatchingLogged("persist hydrated item ${hydrated.id}") {
                 val updatedEntity = hydrated.toEntity()
                 mediaItemDao.insertMediaItem(updatedEntity)
             }
@@ -506,8 +520,8 @@ class LoopaProductionRepository(
         dislikedTitles: List<String>,
     ): List<MediaItem> = withContext(Dispatchers.IO) {
         val trackedHistory = history.filter { it.watchStatus != WatchStatus.NONE }
-        val storedLikes = runCatching { themeStore.getLikedTitles() }.getOrDefault(emptySet())
-        val storedDislikes = runCatching { themeStore.getDislikedTitles() }.getOrDefault(emptySet())
+        val storedLikes = runCatchingLogged("read liked titles") { themeStore.getLikedTitles() }.getOrDefault(emptySet())
+        val storedDislikes = runCatchingLogged("read disliked titles") { themeStore.getDislikedTitles() }.getOrDefault(emptySet())
 
         val combinedLikes = (likedTitles + storedLikes + trackedHistory
             .filter { (it.userRating ?: 0) >= 8 }
@@ -568,7 +582,7 @@ class LoopaProductionRepository(
                         val searchMatch = if (validDirectPoster != null) {
                             null
                         } else {
-                            runCatching {
+                            runCatchingLogged("enrich recommendation poster for ${rec.title}") {
                                 val candidates = loopaApi.searchFast(rec.title)
                                 candidates.firstOrNull {
                                     it.mediaType.equals(expectedType.name, ignoreCase = true) && !it.posterUrl.isNullOrBlank()
@@ -579,7 +593,11 @@ class LoopaProductionRepository(
                         if (searchMatch != null) {
                             searchMatch.toMediaItem().copy(
                                 mediaType = expectedType,
-                                genres = listOfNotNull(rec.genre?.takeIf { it.isNotBlank() })
+                                genres = rec.genre.orEmpty()
+                                    .split(",")
+                                    .map { it.trim() }
+                                    .filter { it.isNotEmpty() }
+                                    .distinctBy { it.lowercase() }
                                     .ifEmpty { listOf(expectedType.name.lowercase().replaceFirstChar { c -> c.uppercase() }) },
                                 aiReasoning = rec.reasoning?.takeIf { it.isNotBlank() } ?: "Curated for your taste profile.",
                                 synopsis = rec.reasoning?.takeIf { it.isNotBlank() } ?: "Personalized Gemini pick.",
@@ -587,14 +605,18 @@ class LoopaProductionRepository(
                             )
                         } else {
                             val synthId = (rec.title.hashCode() and 0x7FFFFFFF).coerceAtLeast(1)
+                            val parsedGenres = rec.genre.orEmpty()
+                                .split(",")
+                                .map { it.trim() }
+                                .filter { it.isNotEmpty() }
+                                .distinctBy { it.lowercase() }
                             MediaItem(
                                 id = "${expectedType.name.lowercase()}_$synthId",
                                 title = rec.title,
                                 mediaType = expectedType,
                                 releaseYear = rec.releaseYear?.take(4)?.toIntOrNull() ?: 2024,
                                 creator = "Gemini AI",
-                                genres = listOfNotNull(rec.genre?.takeIf { it.isNotBlank() })
-                                    .ifEmpty { listOf(expectedType.name) },
+                                genres = parsedGenres.ifEmpty { listOf(expectedType.name) },
                                 synopsis = rec.reasoning?.takeIf { it.isNotBlank() } ?: "Personalized Gemini recommendation.",
                                 runtimeMinutes = if (expectedType == MediaType.MOVIE) 120 else if (expectedType == MediaType.ANIME) 24 else 45,
                                 communityScore = 0.0,
@@ -608,7 +630,7 @@ class LoopaProductionRepository(
                                 remoteBackdropUrl = null,
                                 aiMatchPercent = 95,
                                 aiReasoning = rec.reasoning.orEmpty(),
-                                vibeTags = listOfNotNull(rec.genre?.takeIf { it.isNotBlank() }),
+                                vibeTags = parsedGenres,
                                 accentTintIndex = synthId % 5,
                             )
                         }
@@ -686,7 +708,7 @@ class LoopaProductionRepository(
                 }
             }
             if (epsToMark.isNotEmpty()) {
-                runCatching { watchedEpisodeDao.insertWatchedEpisodes(epsToMark) }
+                runCatchingLogged("insert completed episodes for $mediaId") { watchedEpisodeDao.insertWatchedEpisodes(epsToMark) }
                 syncEpisodesUpsert(epsToMark)
             }
         }
@@ -1006,7 +1028,7 @@ class LoopaProductionRepository(
         mediaItemDao.insertMediaItem(entity)
         _catalog.update { current -> current.map { if (it.id == mediaId) updated else it } }
         syncMediaMutation(entity)
-        scope.launch { runCatching { syncCurrentPreferencesToSupabase() } }
+        scope.launch { runCatchingLogged("sync user preferences") { syncCurrentPreferencesToSupabase() } }
     }
 
     override suspend fun addCustomMedia(
@@ -1097,7 +1119,7 @@ class LoopaProductionRepository(
     ): MediaItem = withContext(Dispatchers.IO) {
         val now = System.currentTimeMillis()
         val hydrated = if (media.synopsis.startsWith("Tap to hydrate") || (media.mediaType != MediaType.MOVIE && media.seasons.isEmpty())) {
-            runCatching { fetchMediaDetails(media) }.getOrDefault(media)
+            runCatchingLogged("hydrate external media ${media.id}") { fetchMediaDetails(media) }.getOrDefault(media)
         } else {
             media
         }
@@ -1141,7 +1163,7 @@ class LoopaProductionRepository(
                 }
             }
             if (eps.isNotEmpty()) {
-                runCatching { watchedEpisodeDao.insertWatchedEpisodes(eps) }
+                runCatchingLogged("insert external completed episodes") { watchedEpisodeDao.insertWatchedEpisodes(eps) }
                 syncEpisodesUpsert(eps)
             }
         }
@@ -1236,11 +1258,11 @@ class LoopaProductionRepository(
             }
         }
         if (episodesToInsert.isNotEmpty()) {
-            runCatching { watchedEpisodeDao.insertWatchedEpisodes(episodesToInsert) }
+            runCatchingLogged("insert imported episodes") { watchedEpisodeDao.insertWatchedEpisodes(episodesToInsert) }
             syncEpisodesUpsert(episodesToInsert)
         }
 
-        val allWatched = runCatching { watchedEpisodeDao.getAllWatchedEpisodesSync() }.getOrDefault(emptyList())
+        val allWatched = runCatchingLogged("reload watched episodes after import") { watchedEpisodeDao.getAllWatchedEpisodesSync() }.getOrDefault(emptyList())
         val watchedMap = allWatched.groupBy { "${it.mediaId}_${it.mediaType}" }
         val mergedMediaItems = merged.map { entity ->
             val key = "${entity.id}_${entity.mediaType}"
@@ -1327,7 +1349,7 @@ class LoopaProductionRepository(
 
         try {
             val activeUser = if (NetworkModule.isSupabaseConfigured) {
-                runCatching { NetworkModule.supabase.auth.currentUserOrNull() }.getOrNull()
+                runCatchingLogged("read auth user during flush") { NetworkModule.supabase.auth.currentUserOrNull() }.getOrNull()
             } else null
 
             val ops = pendingOpDao.getAll()
@@ -1344,7 +1366,7 @@ class LoopaProductionRepository(
                                 decoded.copy(userId = activeUser.id)
                             } else decoded
 
-                            val remoteRow = runCatching {
+                            val remoteRow = runCatchingLogged("fetch remote media_item ${remote.id} for LWW") {
                                 NetworkModule.supabase.postgrest["media_items"].select {
                                     filter {
                                         eq("id", remote.id)
@@ -1374,7 +1396,7 @@ class LoopaProductionRepository(
                                     eq("media_type", decoded.mediaType)
                                 }
                             }
-                            runCatching {
+                            runCatchingLogged("delete remote watched_episodes for media ${decoded.id}") {
                                 NetworkModule.supabase.postgrest["watched_episodes"].delete {
                                     filter {
                                         eq("user_id", uid)
@@ -1417,7 +1439,7 @@ class LoopaProductionRepository(
                             val remote = if (decoded.userId == "guest_user" || decoded.userId.isBlank()) {
                                 decoded.copy(userId = activeUser.id)
                             } else decoded
-                            val remoteRow = runCatching {
+                            val remoteRow = runCatchingLogged("fetch remote collection ${remote.id} for LWW") {
                                 NetworkModule.supabase.postgrest["collections"].select {
                                     filter {
                                         eq("id", remote.id)
@@ -1457,7 +1479,7 @@ class LoopaProductionRepository(
                 }
             }
         } finally {
-            val remaining = runCatching { pendingOpDao.count() }.getOrDefault(0)
+            val remaining = runCatchingLogged("count remaining pending ops") { pendingOpDao.count() }.getOrDefault(0)
             _syncState.update {
                 it.copy(
                     isSyncing = false,
@@ -1499,8 +1521,8 @@ class LoopaProductionRepository(
             _authEmail.value = user?.email ?: cleanEmail
             if (user != null) {
                 lastSyncedUserId = user.id
-                runCatching { applyRemoteUserMetadata(user) }
-                runCatching { syncWithRemote() }
+                runCatchingLogged("applyRemoteUserMetadata on signIn") { applyRemoteUserMetadata(user) }
+                runCatchingLogged("syncWithRemote on signIn") { syncWithRemote() }
                 startRealtimeObservation()
             }
             _authEmail.value
@@ -1521,7 +1543,7 @@ class LoopaProductionRepository(
             if (user != null) {
                 lastSyncedUserId = user.id
                 _authEmail.value = user.email ?: cleanEmail
-                runCatching { syncWithRemote() }
+                runCatchingLogged("syncWithRemote on signUp") { syncWithRemote() }
                 startRealtimeObservation()
             }
             user?.email ?: cleanEmail
@@ -1533,11 +1555,11 @@ class LoopaProductionRepository(
         try {
             lastSyncedUserId = null
             stopRealtimeObservation()
-            runCatching {
-                if (NetworkModule.isSupabaseConfigured && enableBackgroundSync) {
-                    NetworkModule.supabase.auth.signOut()
+                runCatchingLogged("signOut Supabase auth") {
+                    if (NetworkModule.isSupabaseConfigured && enableBackgroundSync) {
+                        NetworkModule.supabase.auth.signOut()
+                    }
                 }
-            }
             _authEmail.value = null
             resetToGuestState()
         } finally {
@@ -1546,12 +1568,12 @@ class LoopaProductionRepository(
     }
 
     internal suspend fun resetToGuestState() = withContext(Dispatchers.IO) {
-        runCatching { pendingOpDao.clearAll() }
-        runCatching { watchedEpisodeDao.deleteAllWatchedEpisodes() }
-        runCatching { mediaItemDao.deleteAllMediaItems() }
+        runCatchingLogged("clear pending ops") { pendingOpDao.clearAll() }
+        runCatchingLogged("clear watched episodes") { watchedEpisodeDao.deleteAllWatchedEpisodes() }
+        runCatchingLogged("clear media items") { mediaItemDao.deleteAllMediaItems() }
         metadataStore.clearDiaryDates()
         refreshCatalogFromRoom()
-        runCatching { themeStore.resetCustomCollectionsToStarter() }
+        runCatchingLogged("reset custom collections") { themeStore.resetCustomCollectionsToStarter() }
         _customCollections.value = ThemePreferencesStore.defaultStarterCollections()
         _syncState.update { it.copy(pendingOperationsCount = 0) }
     }
@@ -1563,10 +1585,10 @@ class LoopaProductionRepository(
         runCatching {
             val flushed = flushPendingOperations()
             val user = if (NetworkModule.isSupabaseConfigured) {
-                runCatching { NetworkModule.supabase.auth.currentUserOrNull() }.getOrNull()
+                runCatchingLogged("read auth user during syncNow") { NetworkModule.supabase.auth.currentUserOrNull() }.getOrNull()
             } else null
             if (user != null) {
-                runCatching { syncCurrentPreferencesToSupabase() }
+                runCatchingLogged("syncCurrentPreferencesToSupabase during syncNow") { syncCurrentPreferencesToSupabase() }
                 syncWithRemote()
             }
             _syncState.update { it.copy(lastSyncedAtMillis = System.currentTimeMillis()) }
@@ -1576,7 +1598,7 @@ class LoopaProductionRepository(
 
     override suspend fun syncUserPreferences(preferences: ThemePreferences) {
         withContext(Dispatchers.IO) {
-            runCatching {
+            runCatchingLogged("syncUserPreferences") {
                 syncCurrentPreferencesToSupabase(prefsOverride = preferences)
             }
         }
@@ -1592,10 +1614,10 @@ class LoopaProductionRepository(
 
     private suspend fun setCollectionsUserClearedFlag(cleared: Boolean) {
         if (!enableBackgroundSync || _syncState.value.isOfflineSimulated || !NetworkModule.isSupabaseConfigured) return
-        val user = runCatching { NetworkModule.supabase.auth.currentUserOrNull() }.getOrNull() ?: return
+        val user = runCatchingLogged("read current Supabase user") { NetworkModule.supabase.auth.currentUserOrNull() }.getOrNull() ?: return
         val existingFlag = user.userMetadata?.get("collections_user_cleared")?.jsonPrimitive?.booleanOrNull == true
         if (existingFlag == cleared) return
-        runCatching {
+        runCatchingLogged("update collections_user_cleared metadata") {
             val existingMeta = user.userMetadata
             val mergedMeta = buildJsonObject {
                 existingMeta?.forEach { (k, v) -> put(k, v) }
@@ -1611,7 +1633,7 @@ class LoopaProductionRepository(
         prefsOverride: ThemePreferences? = null,
     ) {
         if (!enableBackgroundSync || _syncState.value.isOfflineSimulated || !NetworkModule.isSupabaseConfigured) return
-        val user = runCatching { NetworkModule.supabase.auth.currentUserOrNull() }.getOrNull() ?: return
+        val user = runCatchingLogged("read current Supabase user") { NetworkModule.supabase.auth.currentUserOrNull() }.getOrNull() ?: return
         val prefs = prefsOverride ?: themeStore.getPreferencesSync()
         val diaryDates = metadataStore.diaryDatesIsoMap()
         val existingMeta = user.userMetadata
@@ -1679,7 +1701,7 @@ class LoopaProductionRepository(
             return
         }
 
-        val user = runCatching { NetworkModule.supabase.auth.currentUserOrNull() }.getOrNull()
+        val user = runCatchingLogged("read current Supabase user") { NetworkModule.supabase.auth.currentUserOrNull() }.getOrNull()
         if (user == null) {
             return
         }
@@ -1703,7 +1725,7 @@ class LoopaProductionRepository(
             return
         }
         if (!enableBackgroundSync || !NetworkModule.isSupabaseConfigured) return
-        val user = runCatching { NetworkModule.supabase.auth.currentUserOrNull() }.getOrNull() ?: return
+        val user = runCatchingLogged("read current Supabase user") { NetworkModule.supabase.auth.currentUserOrNull() }.getOrNull() ?: return
         val remoteStub = entity.toRemote(user.id)
         try {
             NetworkModule.supabase.postgrest["media_items"].delete {
@@ -1727,7 +1749,7 @@ class LoopaProductionRepository(
             return
         }
         if (!enableBackgroundSync || !NetworkModule.isSupabaseConfigured) return
-        val user = runCatching { NetworkModule.supabase.auth.currentUserOrNull() }.getOrNull() ?: return
+        val user = runCatchingLogged("read current Supabase user") { NetworkModule.supabase.auth.currentUserOrNull() }.getOrNull() ?: return
         val remote = collection.toRemote(user.id)
         try {
             NetworkModule.supabase.postgrest["collections"].upsert(remote)
@@ -1746,7 +1768,7 @@ class LoopaProductionRepository(
             return
         }
         if (!enableBackgroundSync || !NetworkModule.isSupabaseConfigured) return
-        val user = runCatching { NetworkModule.supabase.auth.currentUserOrNull() }.getOrNull() ?: return
+        val user = runCatchingLogged("read current Supabase user") { NetworkModule.supabase.auth.currentUserOrNull() }.getOrNull() ?: return
         try {
             NetworkModule.supabase.postgrest["collections"].delete {
                 filter {
@@ -1771,7 +1793,7 @@ class LoopaProductionRepository(
             return
         }
         if (!enableBackgroundSync || !NetworkModule.isSupabaseConfigured) return
-        val user = runCatching { NetworkModule.supabase.auth.currentUserOrNull() }.getOrNull() ?: return
+        val user = runCatchingLogged("read current Supabase user") { NetworkModule.supabase.auth.currentUserOrNull() }.getOrNull() ?: return
         val remoteRows = episodes.map { it.toRemote(user.id) }
         try {
             NetworkModule.supabase.postgrest["watched_episodes"].upsert(remoteRows) {
@@ -1805,7 +1827,7 @@ class LoopaProductionRepository(
             return
         }
         if (!enableBackgroundSync || !NetworkModule.isSupabaseConfigured) return
-        val user = runCatching { NetworkModule.supabase.auth.currentUserOrNull() }.getOrNull() ?: return
+        val user = runCatchingLogged("read current Supabase user") { NetworkModule.supabase.auth.currentUserOrNull() }.getOrNull() ?: return
         try {
             NetworkModule.supabase.postgrest["watched_episodes"].delete {
                 filter {
@@ -1856,13 +1878,13 @@ class LoopaProductionRepository(
                 payload = payload
             )
         )
-        val count = runCatching { pendingOpDao.count() }.getOrDefault(0)
+        val count = runCatchingLogged("count pending ops after enqueue") { pendingOpDao.count() }.getOrDefault(0)
         _syncState.update { it.copy(pendingOperationsCount = count) }
     }
 
     private fun refreshPendingOpsCount() {
         scope.launch {
-            val count = runCatching { pendingOpDao.count() }.getOrDefault(0)
+            val count = runCatchingLogged("refresh pending ops count") { pendingOpDao.count() }.getOrDefault(0)
             _syncState.update { it.copy(pendingOperationsCount = count) }
         }
     }
@@ -1870,24 +1892,24 @@ class LoopaProductionRepository(
     private suspend fun syncWithRemote() = syncMutex.withLock {
         withContext(Dispatchers.IO) {
             if (!NetworkModule.isSupabaseConfigured || _syncState.value.isOfflineSimulated) return@withContext
-            val user = runCatching { NetworkModule.supabase.auth.currentUserOrNull() }.getOrNull() ?: return@withContext
+            val user = runCatchingLogged("read auth user for syncWithRemote") { NetworkModule.supabase.auth.currentUserOrNull() }.getOrNull() ?: return@withContext
 
             // Flush pending local edits before downloading authoritative remote snapshot
             flushPendingOperations()
 
-            val remoteItems = runCatching {
+            val remoteItems = runCatchingLogged("fetch remote media_items") {
                 NetworkModule.supabase.postgrest["media_items"].select {
                     filter { eq("user_id", user.id) }
                 }.decodeList<RemoteMediaItem>()
             }.getOrNull() ?: return@withContext
 
-            val remoteEpisodes = runCatching {
+            val remoteEpisodes = runCatchingLogged("fetch remote watched_episodes") {
                 NetworkModule.supabase.postgrest["watched_episodes"].select {
                     filter { eq("user_id", user.id) }
                 }.decodeList<RemoteWatchedEpisode>()
             }.getOrNull()
 
-            var remoteCollections = runCatching {
+            var remoteCollections = runCatchingLogged("fetch remote collections") {
                 NetworkModule.supabase.postgrest["collections"].select {
                     filter { eq("user_id", user.id) }
                 }.decodeList<RemoteCollection>()
@@ -1895,7 +1917,7 @@ class LoopaProductionRepository(
 
             if (remoteCollections != null && remoteCollections.isEmpty()) {
                 val userCleared = user.userMetadata?.get("collections_user_cleared")?.jsonPrimitive?.booleanOrNull == true
-                val hasPendingColDeletes = runCatching {
+                val hasPendingColDeletes = runCatchingLogged("check pending collection deletes") {
                     pendingOpDao.getAll().any { it.opType == "DELETE_COLLECTION" }
                 }.getOrDefault(false)
                 if (!userCleared && !hasPendingColDeletes) {
@@ -1903,7 +1925,7 @@ class LoopaProductionRepository(
                     val starterRemote = ThemePreferencesStore.defaultStarterCollections().map {
                         it.copy(updatedAtMillis = now).toRemote(user.id)
                     }
-                    runCatching {
+                    runCatchingLogged("seed remote starter collections") {
                         NetworkModule.supabase.postgrest["collections"].upsert(starterRemote)
                     }.onSuccess {
                         remoteCollections = starterRemote
@@ -1924,7 +1946,7 @@ class LoopaProductionRepository(
         remoteEpisodes: List<RemoteWatchedEpisode>?,
         remoteCollections: List<RemoteCollection>?,
     ) = withContext(Dispatchers.IO) {
-        val pendingOps = runCatching { pendingOpDao.getAll() }.getOrDefault(emptyList())
+        val pendingOps = runCatchingLogged("read pending ops for reconcile") { pendingOpDao.getAll() }.getOrDefault(emptyList())
         val pendingUpsertMediaKeys = mutableSetOf<String>()
         val pendingDeleteMediaKeys = mutableSetOf<String>()
         val pendingUpsertEpisodeKeys = mutableSetOf<String>()
@@ -1934,26 +1956,26 @@ class LoopaProductionRepository(
 
         pendingOps.forEach { op ->
             when (op.opType) {
-                "UPSERT_MEDIA" -> runCatching { jsonCodec.decodeFromString<RemoteMediaItem>(op.payload) }.getOrNull()?.let {
+                "UPSERT_MEDIA" -> runCatchingLogged("decode pending UPSERT_MEDIA ${op.localId}") { jsonCodec.decodeFromString<RemoteMediaItem>(op.payload) }.getOrNull()?.let {
                     pendingUpsertMediaKeys.add("${it.id}_${it.mediaType}")
                 }
-                "DELETE_MEDIA" -> runCatching { jsonCodec.decodeFromString<RemoteMediaItem>(op.payload) }.getOrNull()?.let {
+                "DELETE_MEDIA" -> runCatchingLogged("decode pending DELETE_MEDIA ${op.localId}") { jsonCodec.decodeFromString<RemoteMediaItem>(op.payload) }.getOrNull()?.let {
                     pendingDeleteMediaKeys.add("${it.id}_${it.mediaType}")
                 }
-                "UPSERT_EPISODE" -> runCatching { jsonCodec.decodeFromString<RemoteWatchedEpisode>(op.payload) }.getOrNull()?.let {
+                "UPSERT_EPISODE" -> runCatchingLogged("decode pending UPSERT_EPISODE ${op.localId}") { jsonCodec.decodeFromString<RemoteWatchedEpisode>(op.payload) }.getOrNull()?.let {
                     pendingUpsertEpisodeKeys.add("${it.mediaId}_${it.mediaType}_${it.seasonNumber}_${it.episodeNumber}")
                     pendingUpsertMediaKeys.add("${it.mediaId}_${it.mediaType}")
                 }
-                "DELETE_EPISODE" -> runCatching { jsonCodec.decodeFromString<RemoteWatchedEpisode>(op.payload) }.getOrNull()?.let {
+                "DELETE_EPISODE" -> runCatchingLogged("decode pending DELETE_EPISODE ${op.localId}") { jsonCodec.decodeFromString<RemoteWatchedEpisode>(op.payload) }.getOrNull()?.let {
                     pendingDeleteEpisodeKeys.add("${it.mediaId}_${it.mediaType}_${it.seasonNumber}_${it.episodeNumber}")
                     pendingUpsertMediaKeys.add("${it.mediaId}_${it.mediaType}")
                 }
-                "UPSERT_COLLECTION" -> runCatching { jsonCodec.decodeFromString<RemoteCollection>(op.payload) }.getOrNull()?.let {
+                "UPSERT_COLLECTION" -> runCatchingLogged("decode pending UPSERT_COLLECTION ${op.localId}") { jsonCodec.decodeFromString<RemoteCollection>(op.payload) }.getOrNull()?.let {
                     val ts = parseIsoToEpochMillis(op.enqueuedAt).takeIf { t -> t > 0L } ?: parseIsoToEpochMillis(it.updatedAt)
                     pendingUpsertCollections[it.id] = it.toCustomCollection() to ts
                     pendingDeleteCollectionIds.remove(it.id)
                 }
-                "DELETE_COLLECTION" -> runCatching { jsonCodec.decodeFromString<RemoteCollection>(op.payload) }.getOrNull()?.let {
+                "DELETE_COLLECTION" -> runCatchingLogged("decode pending DELETE_COLLECTION ${op.localId}") { jsonCodec.decodeFromString<RemoteCollection>(op.payload) }.getOrNull()?.let {
                     pendingDeleteCollectionIds.add(it.id)
                     pendingUpsertCollections.remove(it.id)
                 }
@@ -2014,7 +2036,7 @@ class LoopaProductionRepository(
                     )
                 }
             if (validEntities.isNotEmpty()) {
-                runCatching { watchedEpisodeDao.insertWatchedEpisodes(validEntities) }
+                runCatchingLogged("insert reconciled watched episodes") { watchedEpisodeDao.insertWatchedEpisodes(validEntities) }
             }
 
             val allPendingEpKeys = pendingUpsertEpisodeKeys + pendingDeleteEpisodeKeys
@@ -2057,7 +2079,7 @@ class LoopaProductionRepository(
     }
 
     private suspend fun reconcileWatchedEpisodesFromRemote(userId: String) {
-        val remoteEpisodes = runCatching {
+        val remoteEpisodes = runCatchingLogged("fetch remote watched_episodes for reconcile") {
             NetworkModule.supabase.postgrest["watched_episodes"].select {
                 filter { eq("user_id", userId) }
             }.decodeList<RemoteWatchedEpisode>()
@@ -2082,7 +2104,7 @@ class LoopaProductionRepository(
                 )
             }
         if (validEntities.isNotEmpty()) {
-            runCatching { watchedEpisodeDao.insertWatchedEpisodes(validEntities) }
+            runCatchingLogged("insert watched episodes from remote") { watchedEpisodeDao.insertWatchedEpisodes(validEntities) }
         }
         watchedEpisodeDao.getAllWatchedEpisodesSync().forEach { localEp ->
             val epKey = "${localEp.mediaId}_${localEp.mediaType}_${localEp.seasonNumber}_${localEp.episodeNumber}"
@@ -2098,7 +2120,7 @@ class LoopaProductionRepository(
     }
 
     private suspend fun syncCollectionsFromRemote(userId: String) {
-        val remoteCollections = runCatching {
+        val remoteCollections = runCatchingLogged("fetch remote collections for sync") {
             NetworkModule.supabase.postgrest["collections"].select {
                 filter { eq("user_id", userId) }
             }.decodeList<RemoteCollection>()
@@ -2122,7 +2144,7 @@ class LoopaProductionRepository(
         activeRealtimeChannel = null
         if (ch != null) {
             scope.launch {
-                runCatching { ch.unsubscribe() }
+                runCatchingLogged("unsubscribe realtime channel") { ch.unsubscribe() }
             }
         }
     }
@@ -2130,8 +2152,8 @@ class LoopaProductionRepository(
     private suspend fun observeRealtimeChanges() {
         try {
             if (!NetworkModule.isSupabaseConfigured) return
-            val user = runCatching { NetworkModule.supabase.auth.currentUserOrNull() }.getOrNull() ?: return
-            activeRealtimeChannel?.let { old -> runCatching { old.unsubscribe() } }
+            val user = runCatchingLogged("read realtime auth user") { NetworkModule.supabase.auth.currentUserOrNull() }.getOrNull() ?: return
+            activeRealtimeChannel?.let { old -> runCatchingLogged("unsubscribe previous realtime channel") { old.unsubscribe() } }
 
             val channel = NetworkModule.supabase.channel("loopa_realtime_${user.id.take(8)}")
             activeRealtimeChannel = channel
@@ -2149,7 +2171,7 @@ class LoopaProductionRepository(
                 filter("user_id", FilterOperator.EQ, user.id)
             }
 
-            runCatching { NetworkModule.supabase.realtime.connect() }
+            runCatchingLogged("connect Supabase realtime") { NetworkModule.supabase.realtime.connect() }
             coroutineScope {
                 launch { mediaFlow.collect { action -> handleMediaRealtimeAction(user.id, action) } }
                 launch { episodeFlow.collect { action -> handleEpisodeRealtimeAction(user.id, action) } }
@@ -2168,7 +2190,7 @@ class LoopaProductionRepository(
             is PostgresAction.Insert,
             is PostgresAction.Update -> {
                 val record = if (action is PostgresAction.Insert) action.record else (action as PostgresAction.Update).record
-                val remote = runCatching {
+                val remote = runCatchingLogged("decode realtime media_items record") {
                     jsonCodec.decodeFromJsonElement(RemoteMediaItem.serializer(), record)
                 }.getOrNull()
                 if (remote != null && remote.userId == userId) {
@@ -2182,7 +2204,7 @@ class LoopaProductionRepository(
                     watchedEpisodeDao.deleteAllForMedia(id, mediaType)
                     mediaItemDao.deleteMediaItem(id, mediaType)
                 } else {
-                    runCatching { syncWithRemote() }
+                    runCatchingLogged("syncWithRemote after realtime delete") { syncWithRemote() }
                 }
             }
             else -> Unit
@@ -2241,7 +2263,7 @@ class LoopaProductionRepository(
                 val record = if (action is PostgresAction.Insert) action.record else (action as PostgresAction.Update).record
                 val colId = record.stringField("id")
                 if (!colId.isNullOrBlank()) {
-                    val remote = runCatching {
+                    val remote = runCatchingLogged("fetch realtime collection $colId") {
                         NetworkModule.supabase.postgrest["collections"].select {
                             filter {
                                 eq("id", colId)
@@ -2281,7 +2303,7 @@ class LoopaProductionRepository(
 
     private suspend fun ensureParentMediaItemExistsInRoom(userId: String, mediaId: Int, mediaType: String) {
         if (mediaItemDao.getMediaItem(mediaId, mediaType) != null) return
-        val remoteParent = runCatching {
+        val remoteParent = runCatchingLogged("fetch parent media_item $mediaId") {
             NetworkModule.supabase.postgrest["media_items"].select {
                 filter {
                     eq("id", mediaId)

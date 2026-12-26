@@ -819,7 +819,7 @@ fun MyListsScreen(
                                         modifier = Modifier.size(16.dp),
                                     )
                                     Text(
-                                        text = item.userRating?.let { "$it/10" } ?: String.format(Locale.US, "%.1f", item.communityScore),
+                                        text = item.userRating?.let { "$it/10" } ?: String.format(Locale.getDefault(), "%.1f", item.communityScore),
                                         style = LoopaExpressiveText.MonoMetaValue,
                                         color = MaterialTheme.colorScheme.onSurface,
                                     )
@@ -936,7 +936,7 @@ private fun CollectionPosterGridCard(
                         modifier = Modifier.size(14.dp),
                     )
                     Text(
-                        text = item.userRating?.let { "$it/10" } ?: String.format(Locale.US, "%.1f", item.communityScore),
+                        text = item.userRating?.let { "$it/10" } ?: String.format(Locale.getDefault(), "%.1f", item.communityScore),
                         style = LoopaExpressiveText.MonoMetaValue,
                         color = MaterialTheme.colorScheme.onSurface,
                     )

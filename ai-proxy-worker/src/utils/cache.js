@@ -1,13 +1,25 @@
 const memoryCache = new Map();
 const MEMORY_TTL_MS = 10 * 60 * 1000; // 10 minutes in memory
+export const MAX_MEMORY_ENTRIES = 500;
+
+export function __clearMemoryCacheForTest() {
+  memoryCache.clear();
+}
+
+export function __getMemoryCacheKeysForTest() {
+  return Array.from(memoryCache.keys());
+}
 
 export async function getCachedResponse(request) {
   const cacheKey = request.url;
-  
-  // 1. Check in-memory Map (stored as plain text to avoid ReadableStream lock errors across requests)
+
+  // 1. Check in-memory LRU Map (stored as plain text to avoid ReadableStream lock errors across requests)
   const memEntry = memoryCache.get(cacheKey);
   if (memEntry) {
     if (Date.now() - memEntry.timestamp < MEMORY_TTL_MS) {
+      // Promote to most-recently-used position
+      memoryCache.delete(cacheKey);
+      memoryCache.set(cacheKey, memEntry);
       return new Response(memEntry.bodyText, {
         status: memEntry.status,
         headers: { 'Content-Type': memEntry.contentType }
@@ -37,7 +49,10 @@ export async function setCachedResponse(request, response, ctx, ttlSeconds = 864
   const bodyText = await response.clone().text();
   const contentType = response.headers.get('Content-Type') || 'application/json';
 
-  // 1. Save to in-memory Map as immutable string
+  // 1. Save to in-memory LRU Map as immutable string (re-insert to mark MRU)
+  if (memoryCache.has(cacheKey)) {
+    memoryCache.delete(cacheKey);
+  }
   memoryCache.set(cacheKey, {
     bodyText,
     status: response.status,
@@ -45,10 +60,10 @@ export async function setCachedResponse(request, response, ctx, ttlSeconds = 864
     timestamp: Date.now()
   });
 
-  // Prune memoryCache if too large
-  if (memoryCache.size > 500) {
-    const firstKey = memoryCache.keys().next().value;
-    memoryCache.delete(firstKey);
+  // Evict least-recently-used entries when over capacity
+  while (memoryCache.size > MAX_MEMORY_ENTRIES) {
+    const lruKey = memoryCache.keys().next().value;
+    memoryCache.delete(lruKey);
   }
 
   // 2. Save to Cloudflare Cache API (caches.default)

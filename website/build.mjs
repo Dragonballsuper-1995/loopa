@@ -100,7 +100,7 @@ async function run() {
 
   if (esbuild) {
     for (const file of jsFiles) {
-      const isModule = file.endsWith('app.js') || file.endsWith('splash.js') || file.endsWith('backend-adapter.js') || file.endsWith('i18n.js') || file.endsWith('portability.js') || file.endsWith('collection-icons.js');
+      const isModule = file.endsWith('app.js') || file.endsWith('splash.js') || file.endsWith('backend-adapter.js') || file.endsWith('i18n.js') || file.endsWith('portability.js') || file.endsWith('collection-icons.js') || file.endsWith('dom-utils.js') || file.endsWith('router.js') || file.endsWith('modals.js');
       const code = fs.readFileSync(file, 'utf8');
       const result = await esbuild.transform(code, {
         minify: true,

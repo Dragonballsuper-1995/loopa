@@ -3,6 +3,8 @@
     <color name="loopa_plum_stage">#FF260738</color>
     <color name="loopa_electric_lavender">#FFCA94FF</color>
     <color name="loopa_lavender_mist">#FFF5E9FF</color>
+    <color name="loopa_launch_bg_light">#FFF8EEFF</color>
+    <color name="loopa_launch_bg_dark">#FF0E0914</color>
     <color name="loopa_candy_coral">#FFFF7878</color>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>

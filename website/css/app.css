@@ -820,9 +820,9 @@ p, .text-pretty {
 }
 
 /* ==========================================================================
-   1. Home: Continue Watching / Up Next Horizontal Shelf (2:3 Posters)
+   1. Cast Horizontal Scrolling Rail
    ========================================================================== */
-.continue-rail {
+.cast-rail {
   display: flex;
   gap: 16px;
   overflow-x: auto;
@@ -833,7 +833,7 @@ p, .text-pretty {
   mask-image: linear-gradient(to right, black calc(100% - 28px), transparent);
 }
 
-[dir="rtl"] .continue-rail {
+[dir="rtl"] .cast-rail {
   -webkit-mask-image: linear-gradient(to left, black calc(100% - 28px), transparent);
   mask-image: linear-gradient(to left, black calc(100% - 28px), transparent);
 }
@@ -868,24 +868,6 @@ p, .text-pretty {
   font-weight: 700;
   color: var(--on-surface-variant);
   user-select: none;
-}
-
-.continue-card {
-  flex: 0 0 186px;
-  scroll-snap-align: start;
-  background: var(--surface-container);
-  border: 1px solid var(--outline-variant);
-  border-radius: 26px;
-  padding: 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  box-shadow: var(--shadow-card);
-  transition: transform 200ms var(--spring-bouncy);
-}
-
-.continue-card:hover {
-  transform: translateY(-4px);
 }
 
 .poster-2x3 {
@@ -1008,33 +990,6 @@ p, .text-pretty {
   font-variant-numeric: tabular-nums;
   direction: ltr;
   unicode-bidi: isolate;
-}
-
-.continue-meta {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  flex: 1;
-}
-
-.continue-title {
-  font-family: var(--font-body);
-  font-weight: 600;
-  font-size: 0.9063rem;
-  line-height: 1.25;
-  display: -webkit-box;
-  -webkit-line-clamp: 1;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  cursor: pointer;
-}
-
-.continue-sub {
-  font-family: var(--font-mono);
-  font-size: 0.6875rem;
-  font-weight: 700;
-  color: var(--on-surface-variant);
-  font-variant-numeric: tabular-nums;
 }
 
 .ep-progress-track {
@@ -2026,9 +1981,10 @@ p, .text-pretty {
   inset: 0;
   background: linear-gradient(
     180deg,
-    color-mix(in srgb, var(--surface) 28%, transparent) 0%,
-    color-mix(in srgb, var(--surface) 64%, transparent) 44%,
-    color-mix(in srgb, var(--surface) 94%, transparent) 78%,
+    color-mix(in srgb, var(--surface) 40%, transparent) 0%,
+    color-mix(in srgb, var(--surface) 74%, transparent) 38%,
+    color-mix(in srgb, var(--surface) 94%, transparent) 66%,
+    color-mix(in srgb, var(--surface) 98%, transparent) 84%,
     var(--surface) 100%
   );
 }
@@ -3336,4 +3292,138 @@ p, .text-pretty {
 .loopa-bento-tile.is-danger {
   background: var(--coral-fab);
   color: var(--on-coral-fab);
+}
+
+/* ==========================================================================
+   High-Contrast & Forced-Colors Accessibility (LOOPA-105)
+   ========================================================================== */
+@media (prefers-contrast: more) {
+  :root {
+    --outline: color-mix(in srgb, var(--on-surface) 82%, transparent);
+    --outline-variant: color-mix(in srgb, var(--on-surface) 58%, transparent);
+    --focus-ring: var(--on-surface);
+  }
+
+  .card,
+  .media-card,
+  .collection-card,
+  .poster-grid-card,
+  .detail-section-card,
+  .seg-row,
+  .settings-group,
+  .settings-group .seg-row,
+  .stat-tile,
+  .morph-stat-tile,
+  .island-group,
+  .mobile-island,
+  .mobile-bottom-pill,
+  .filter-chip,
+  .pill-toggle-btn,
+  .quick-add-modal,
+  .detail-drawer,
+  .loopa-bento-menu,
+  .m3-dropdown-menu,
+  .collection-picker-row,
+  .search-capsule,
+  .vivid-search-capsule,
+  .m3-input {
+    border-style: solid;
+    border-color: var(--on-surface);
+    border-width: 2px;
+  }
+
+  .m3-switch {
+    border: 2px solid var(--on-surface);
+  }
+
+  .filter-chip.active,
+  .pill-toggle-btn.primary,
+  .nav-pill-btn.active {
+    outline: 2px solid var(--on-surface);
+    outline-offset: -2px;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--focus-ring) !important;
+    outline-offset: 2px !important;
+  }
+}
+
+@media (forced-colors: active) {
+  :root {
+    --focus-ring: Highlight;
+  }
+
+  .floating-island,
+  .nav-pill-track,
+  .media-card,
+  .collection-card,
+  .detail-section-card,
+  .seg-row,
+  .settings-group,
+  .stat-tile,
+  .filter-chip,
+  .pill-toggle-btn,
+  .icon-btn-48,
+  .quick-fab-btn,
+  .quick-add-modal,
+  .detail-drawer,
+  .loopa-bento-menu,
+  .loopa-bento-tile,
+  .m3-dropdown-menu,
+  .collection-picker-row,
+  .search-capsule,
+  .m3-input,
+  .m3-switch {
+    border: 1.5px solid ButtonText;
+    background: Canvas;
+    color: CanvasText;
+    box-shadow: none;
+  }
+
+  .nav-pill-indicator,
+  .filter-chip.active,
+  .pill-in-pill button.active,
+  .pill-toggle-btn.primary,
+  .m3-switch.on,
+  .loopa-bento-tile.is-hero {
+    background: Highlight;
+    color: HighlightText;
+    border-color: Highlight;
+    forced-color-adjust: none;
+  }
+
+  .nav-pill-btn.active,
+  .nav-pill-btn[aria-current="page"] {
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+
+  .m3-switch-thumb {
+    background: ButtonText;
+    forced-color-adjust: none;
+  }
+
+  .m3-switch.on .m3-switch-thumb {
+    background: HighlightText;
+  }
+
+  .detail-hero-scrim {
+    background: Canvas;
+  }
+
+  .detail-backdrop {
+    opacity: 0;
+  }
+
+  .toast {
+    background: Canvas;
+    color: CanvasText;
+    border: 2px solid Highlight;
+  }
+
+  :focus-visible {
+    outline: 2.5px solid Highlight !important;
+    outline-offset: 2px !important;
+  }
 }

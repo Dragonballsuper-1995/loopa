@@ -9,6 +9,87 @@ function escapeCsv(value) {
   return /[",\n\r]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
 }
 
+/**
+ * Parse RFC 4180 CSV text into an array of row string arrays.
+ * Supports commas, escaped quotes (""), embedded LF/CRLF newlines inside quoted fields,
+ * and leading UTF-8 BOM stripping.
+ */
+export function parseCsvRfc4180(rawText) {
+  const text = String(rawText ?? '').replace(/^\uFEFF/, '');
+  const rows = [];
+  let row = [];
+  let field = '';
+  let inQuotes = false;
+  let i = 0;
+
+  while (i < text.length) {
+    const ch = text[i];
+
+    if (inQuotes) {
+      if (ch === '"') {
+        if (text[i + 1] === '"') {
+          field += '"';
+          i += 2;
+        } else {
+          inQuotes = false;
+          i += 1;
+        }
+      } else {
+        field += ch;
+        i += 1;
+      }
+      continue;
+    }
+
+    if (ch === '"' && field.length === 0) {
+      inQuotes = true;
+      i += 1;
+      continue;
+    }
+
+    if (ch === ',') {
+      row.push(field);
+      field = '';
+      i += 1;
+      continue;
+    }
+
+    if (ch === '\r') {
+      row.push(field);
+      rows.push(row);
+      row = [];
+      field = '';
+      i += text[i + 1] === '\n' ? 2 : 1;
+      continue;
+    }
+
+    if (ch === '\n') {
+      row.push(field);
+      rows.push(row);
+      row = [];
+      field = '';
+      i += 1;
+      continue;
+    }
+
+    field += ch;
+    i += 1;
+  }
+
+  if (inQuotes) {
+    return { rows: [], error: 'Malformed CSV: unclosed quoted field.' };
+  }
+
+  if (field.length > 0 || row.length > 0) {
+    row.push(field);
+    rows.push(row);
+  }
+
+  // Drop completely empty trailing/blank lines
+  const nonEmptyRows = rows.filter((cols) => cols.some((c) => c.trim().length > 0));
+  return { rows: nonEmptyRows, error: '' };
+}
+
 export function exportLoopaJson(items) {
   const tracked = items.filter((i) => i.watchStatus !== 'none');
   const payload = {
@@ -51,10 +132,15 @@ export function exportLoopaCsv(items) {
 }
 
 export function parseImportText(rawText) {
-  const trimmed = (rawText || '').trim();
-  if (!trimmed) return { items: [], format: 'Empty File' };
+  const trimmed = String(rawText ?? '').replace(/^\uFEFF/, '').trim();
+  if (!trimmed) {
+    return { items: [], format: 'Empty File', error: 'The selected file is empty.' };
+  }
 
-  if (trimmed.startsWith('<') && /<myanimelist/i.test(trimmed)) {
+  if (trimmed.startsWith('<')) {
+    if (!/<myanimelist/i.test(trimmed)) {
+      return { items: [], format: 'XML', error: 'Unsupported XML format. Expected a MyAnimeList export.' };
+    }
     const matches = [...trimmed.matchAll(/<anime>([\s\S]*?)<\/anime>/gi)];
     const items = matches.map((m, idx) => {
       const block = m[1];
@@ -62,37 +148,94 @@ export function parseImportText(rawText) {
       if (!title) return null;
       return makeImportedItem(`mal_${Date.now()}_${idx}`, title, 'anime', 2024, normalizeStatus(readXml(block, 'my_status')));
     }).filter(Boolean);
-    return { items, format: 'MyAnimeList XML' };
+    return { items, format: 'MyAnimeList XML', error: '' };
   }
 
   if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
-    const parsed = JSON.parse(trimmed);
-    const list = Array.isArray(parsed) ? parsed : (parsed.items || []);
-    const format = Array.isArray(parsed) ? 'Trakt.tv JSON' : 'Loopa JSON';
+    let parsed;
+    try {
+      parsed = JSON.parse(trimmed);
+    } catch {
+      return {
+        items: [],
+        format: 'JSON',
+        error: 'Invalid JSON file: could not parse JSON syntax.',
+      };
+    }
+
+    const isArray = Array.isArray(parsed);
+    const hasValidObjectItems = Boolean(parsed && typeof parsed === 'object' && Array.isArray(parsed.items));
+    if (!isArray && !hasValidObjectItems) {
+      return {
+        items: [],
+        format: 'JSON',
+        error: 'Invalid JSON schema: expected a Loopa export object with an "items" array or a Trakt array.',
+      };
+    }
+
+    const list = isArray ? parsed : parsed.items;
+    const format = isArray ? 'Trakt.tv JSON' : 'Loopa JSON';
     const items = list.map((row, idx) => {
+      if (!row || typeof row !== 'object') return null;
       const obj = row.movie || row.show || row;
-      if (!obj.title) return null;
-      const type = row.show ? 'tv' : normalizeType(obj.mediaType || row.type || 'movie');
-      return makeImportedItem(`json_${Date.now()}_${idx}`, obj.title, type, obj.releaseYear || obj.year || 2024, normalizeStatus(obj.watchStatus || 'completed'));
+      if (!obj || typeof obj !== 'object' || !String(obj.title || '').trim()) return null;
+      const type = row.show ? 'tv' : normalizeType(obj.mediaType || obj.media_type || row.type || 'movie');
+      const year = parseInt(obj.releaseYear || obj.year, 10) || 2024;
+      const status = normalizeStatus(obj.watchStatus || obj.status || 'completed');
+      const item = makeImportedItem(`json_${Date.now()}_${idx}`, String(obj.title).trim(), type, year, status);
+      if (obj.personalNotes) item.personalNotes = String(obj.personalNotes);
+      const parsedRating = Number(obj.userRating);
+      if (obj.userRating !== null && obj.userRating !== undefined && obj.userRating !== '' && Number.isFinite(parsedRating) && parsedRating >= 1 && parsedRating <= 10) {
+        item.userRating = Math.round(parsedRating * 10) / 10;
+      }
+      return item;
     }).filter(Boolean);
-    return { items, format };
+    return { items, format, error: '' };
   }
 
-  // CSV (Letterboxd / IMDb / Loopa)
-  const lines = trimmed.split(/\r?\n/).filter((l) => l.trim().length > 0);
-  if (lines.length < 2) return { items: [], format: 'CSV' };
-  const headers = lines[0].split(',').map((h) => h.replace(/^"|"$/g, '').trim().toLowerCase());
+  // RFC 4180 CSV (Letterboxd / IMDb / Loopa)
+  const { rows, error } = parseCsvRfc4180(trimmed);
+  if (error) {
+    return { items: [], format: 'CSV', error };
+  }
+  if (rows.length < 2) {
+    return { items: [], format: 'CSV', error: 'CSV file must contain a header row and at least one entry.' };
+  }
+
+  const headers = rows[0].map((h) => h.trim().toLowerCase());
   const titleIdx = Math.max(0, headers.findIndex((h) => h === 'title' || h === 'name'));
   const yearIdx = headers.findIndex((h) => h === 'release_year' || h === 'year');
+  const typeIdx = headers.findIndex((h) => h === 'media_type' || h === 'type' || h === 'title type');
+  const statusIdx = headers.findIndex((h) => h === 'status' || h === 'watch_status');
+  const ratingIdx = headers.findIndex((h) => h === 'user_rating' || h === 'rating' || h === 'your rating');
+  const notesIdx = headers.findIndex((h) => h === 'notes' || h === 'personal_notes');
+  const totalEpsIdx = headers.findIndex((h) => h === 'total_episodes');
+  const watchedEpsIdx = headers.findIndex((h) => h === 'watched_episodes');
+
   const format = headers.includes('letterboxd uri') ? 'Letterboxd CSV' : headers.includes('const') ? 'IMDb CSV' : 'Loopa CSV';
-  const items = lines.slice(1).map((line, idx) => {
-    const cols = line.split(',').map((c) => c.replace(/^"|"$/g, '').trim());
-    const title = cols[titleIdx];
+
+  const items = rows.slice(1).map((cols, idx) => {
+    const title = (cols[titleIdx] ?? '').trim();
     if (!title) return null;
-    const year = parseInt(cols[yearIdx], 10) || 2024;
-    return makeImportedItem(`csv_${Date.now()}_${idx}`, title, 'movie', year, 'completed');
+    const year = yearIdx >= 0 ? (parseInt(cols[yearIdx], 10) || 2024) : 2024;
+    const mediaType = typeIdx >= 0 ? normalizeType(cols[typeIdx]) : 'movie';
+    const watchStatus = statusIdx >= 0 && cols[statusIdx]?.trim() ? normalizeStatus(cols[statusIdx]) : 'completed';
+    const totalEps = totalEpsIdx >= 0 ? (parseInt(cols[totalEpsIdx], 10) || 0) : 0;
+    const watchedEps = watchedEpsIdx >= 0 ? (parseInt(cols[watchedEpsIdx], 10) || 0) : 0;
+    const item = makeImportedItem(`csv_${Date.now()}_${idx}`, title, mediaType, year, watchStatus, totalEps, watchedEps);
+    if (notesIdx >= 0 && cols[notesIdx]) {
+      item.personalNotes = cols[notesIdx];
+    }
+    if (ratingIdx >= 0 && cols[ratingIdx]?.trim()) {
+      const r = Number(cols[ratingIdx]);
+      if (Number.isFinite(r) && r >= 1 && r <= 10) {
+        item.userRating = Math.round(r * 10) / 10;
+      }
+    }
+    return item;
   }).filter(Boolean);
-  return { items, format };
+
+  return { items, format, error: '' };
 }
 
 function readXml(block, tag) {
@@ -117,7 +260,9 @@ function normalizeStatus(raw) {
   return 'plan_to_watch';
 }
 
-function makeImportedItem(id, title, mediaType, year, watchStatus) {
+function makeImportedItem(id, title, mediaType, year, watchStatus, totalEps = 0, watchedEps = 0) {
+  const epCount = mediaType === 'movie' ? 0 : (totalEps > 0 ? Math.min(totalEps, 200) : 6);
+  const doneCount = watchStatus === 'completed' ? epCount : Math.max(0, Math.min(watchedEps, epCount));
   return {
     id,
     title,
@@ -130,7 +275,16 @@ function makeImportedItem(id, title, mediaType, year, watchStatus) {
     communityScore: 8.5,
     userRating: null,
     watchStatus,
-    seasons: mediaType === 'movie' ? [] : [{ seasonNumber: 1, episodes: Array.from({ length: 6 }, (_, i) => ({ number: i + 1, title: `Episode ${i + 1}`, runtime: 24, synopsis: 'Imported episode.', watched: watchStatus === 'completed' })) }],
+    seasons: mediaType === 'movie' ? [] : [{
+      seasonNumber: 1,
+      episodes: Array.from({ length: epCount }, (_, i) => ({
+        number: i + 1,
+        title: `Episode ${i + 1}`,
+        runtime: 24,
+        synopsis: 'Imported episode.',
+        watched: i < doneCount,
+      })),
+    }],
     personalNotes: '',
     poster: '',
     backdrop: '',

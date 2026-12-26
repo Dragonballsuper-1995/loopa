@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
   alias(libs.plugins.android.application)
   alias(libs.plugins.kotlin.compose)
@@ -17,18 +19,44 @@ android {
     applicationId = "com.loopa"
     minSdk = 24
     targetSdk = 36
-    versionCode = 8
-    versionName = "3.2.0"
+    versionCode = 9
+    versionName = "3.4.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
 
+  val keystoreProps = Properties().apply {
+    val ksFile = rootProject.file("keystore.properties")
+    val localFile = rootProject.file("local.properties")
+    if (ksFile.isFile) {
+      ksFile.inputStream().use { load(it) }
+    } else if (localFile.isFile) {
+      localFile.inputStream().use { load(it) }
+    }
+  }
+  fun signingValue(key: String): String? =
+    (project.findProperty(key) as? String)?.takeIf { it.isNotBlank() }
+      ?: keystoreProps.getProperty(key)?.takeIf { it.isNotBlank() }
+      ?: System.getenv(key)?.takeIf { it.isNotBlank() }
+
+  val releaseStoreFilePath = signingValue("RELEASE_STORE_FILE") ?: "${rootDir}/app/release.keystore"
+  val releaseStoreFile = file(releaseStoreFilePath)
+  val releaseStorePassword = signingValue("RELEASE_STORE_PASSWORD")
+  val releaseKeyAlias = signingValue("RELEASE_KEY_ALIAS")
+  val releaseKeyPassword = signingValue("RELEASE_KEY_PASSWORD")
+  val hasReleaseSigning = releaseStoreFile.isFile &&
+    releaseStorePassword != null &&
+    releaseKeyAlias != null &&
+    releaseKeyPassword != null
+
   signingConfigs {
-    create("release") {
-      storeFile = file("${rootDir}/app/release.keystore")
-      storePassword = (project.findProperty("RELEASE_STORE_PASSWORD") ?: System.getenv("RELEASE_STORE_PASSWORD") ?: "loopa123").toString()
-      keyAlias = (project.findProperty("RELEASE_KEY_ALIAS") ?: System.getenv("RELEASE_KEY_ALIAS") ?: "loopa").toString()
-      keyPassword = (project.findProperty("RELEASE_KEY_PASSWORD") ?: System.getenv("RELEASE_KEY_PASSWORD") ?: "loopa123").toString()
+    if (hasReleaseSigning) {
+      create("release") {
+        storeFile = releaseStoreFile
+        storePassword = releaseStorePassword
+        keyAlias = releaseKeyAlias
+        keyPassword = releaseKeyPassword
+      }
     }
     create("debugConfig") {
       storeFile = file("${rootDir}/debug.keystore")
@@ -44,7 +72,9 @@ android {
       isMinifyEnabled = true
       isShrinkResources = true
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-      signingConfig = signingConfigs.getByName("release")
+      if (hasReleaseSigning) {
+        signingConfig = signingConfigs.getByName("release")
+      }
     }
     debug {
 //      signingConfig = signingConfigs.getByName("debugConfig")
@@ -83,6 +113,10 @@ tasks.withType<Test>().configureEach {
 secrets {
   propertiesFileName = ".env"
   defaultPropertiesFileName = ".env.example"
+}
+
+ksp {
+  arg("room.schemaLocation", "$projectDir/schemas")
 }
 
 // Some unused dependencies are commented out below instead of being removed.

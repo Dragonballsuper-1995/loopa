@@ -26,7 +26,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Shapes
 import androidx.compose.ui.Modifier
@@ -40,9 +39,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
 
 val LoopaShapes = Shapes(
     extraSmall = RoundedCornerShape(10.dp),
@@ -51,89 +47,6 @@ val LoopaShapes = Shapes(
     large = RoundedCornerShape(30.dp),
     extraLarge = RoundedCornerShape(36.dp),
 )
-
-/**
- * Playful Stair-Stepped Pixel-Arch Polygon inspired by the ODETTE media cover crop.
- */
-val SteppedPixelArchShape: Shape = GenericShape { size, _ ->
-    val w = size.width
-    val h = size.height
-    val step = 0.11f
-    val pts = listOf(
-        0.24f to 0f,
-        0.76f to 0f,
-        0.76f to step,
-        0.88f to step,
-        0.88f to step * 2.1f,
-        1f to step * 2.1f,
-        1f to (1f - step * 2.1f),
-        0.88f to (1f - step * 2.1f),
-        0.88f to (1f - step),
-        0.76f to (1f - step),
-        0.76f to 1f,
-        0.24f to 1f,
-        0.24f to (1f - step),
-        0.12f to (1f - step),
-        0.12f to (1f - step * 2.1f),
-        0f to (1f - step * 2.1f),
-        0f to step * 2.1f,
-        0.12f to step * 2.1f,
-        0.12f to step,
-        0.24f to step,
-    )
-    moveTo(pts.first().first * w, pts.first().second * h)
-    for (i in 1 until pts.size) {
-        lineTo(pts[i].first * w, pts[i].second * h)
-    }
-    close()
-}
-
-/**
- * 14-point Starburst Medallion inspired by Cardfolio's Acid-Lime hero card emblem.
- */
-fun starburstShape(points: Int = 14, innerRatio: Float = 0.56f): Shape = GenericShape { size, _ ->
-    val cx = size.width / 2f
-    val cy = size.height / 2f
-    val outerR = minOf(cx, cy)
-    val innerR = outerR * innerRatio
-    val total = points * 2
-    for (i in 0 until total) {
-        val angle = (i * PI / points) - (PI / 2.0)
-        val r = if (i % 2 == 0) outerR else innerR
-        val x = cx + (r * cos(angle)).toFloat()
-        val y = cy + (r * sin(angle)).toFloat()
-        if (i == 0) moveTo(x, y) else lineTo(x, y)
-    }
-    close()
-}
-
-/**
- * Soft multi-lobe organic Scallop / Clover shape for badges, bubbles, and deck emblems.
- */
-fun scallopShape(lobes: Int = 10, depth: Float = 0.08f): Shape = GenericShape { size, _ ->
-    val cx = size.width / 2f
-    val cy = size.height / 2f
-    val baseR = minOf(cx, cy) * (1f - depth)
-    val steps = lobes * 18
-    for (i in 0..steps) {
-        val t = (i.toFloat() / steps) * (2f * PI.toFloat())
-        val r = baseR + (baseR * depth * cos(lobes * t))
-        val x = cx + r * cos(t)
-        val y = cy + r * sin(t)
-        if (i == 0) moveTo(x, y) else lineTo(x, y)
-    }
-    close()
-}
-
-/**
- * Rounded 5-sided Pentagon emblem for Cardfolio's Ice-Sky completed deck card.
- */
-val PentagonEmblemShape: Shape = scallopShape(lobes = 5, depth = 0.06f)
-
-/**
- * Organic 4-lobe Clover emblem for Cardfolio's Periwinkle Up-Next deck card.
- */
-val CloverEmblemShape: Shape = scallopShape(lobes = 4, depth = 0.16f)
 
 /**
  * Segmented Grouped List item shape: large outer corners on first/last items, tight inner corners.

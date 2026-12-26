@@ -289,7 +289,7 @@ fun BentoMediaMenuOverlay(
     val isWatched = item.watchStatus == WatchStatus.COMPLETED
     val canIncrementEp = inLibrary && item.mediaType != MediaType.MOVIE && item.totalEpisodes > 0 && !isWatched && item.watchedEpisodes < item.totalEpisodes
     val scoreText = item.userRating?.let { "★ $it/10" } ?: if (item.communityScore.isFinite() && item.communityScore > 0.0) {
-        "★ ${String.format(Locale.US, "%.1f", item.communityScore)}"
+        "★ ${String.format(Locale.getDefault(), "%.1f", item.communityScore)}"
     } else {
         "—"
     }

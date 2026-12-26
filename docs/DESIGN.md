@@ -14,8 +14,8 @@ Taking inspiration from Material 3 Expressive's design foundation:
 - **Media Collection Deck & Watch Rhythm Dashboard**: High-impact status category deck (Watching, Plan to Watch, Completed, On Hold, Dropped) paired with interactive weight-morphing telemetry tiles (`HOURS`, `ACTIVE`, `EPISODES`, `SCORE`).
 - **5 Curated Color Worlds**: High-saturation dual-mode palettes (Electric Lavender flagship, Cobalt Coral, Acid Studio, Solar Cinema, Cyan Surge) with Light Editorial and Dark Cinematic schemes, plus Android 12+ Monet Dynamic Color support.
 - **5-Voice Editorial Typography Scale**: Theatrical typographic pairing combining editorial italic serifs, wide outlined grotesques, tall weight-morphing numerals, precision technical monospace, and clean UI sans.
-- **Physics-Based Spring Motion**: Natural physical momentum, lively overshoot bounce on shape morphs and button taps, and comprehensive accessibility reduced-motion safeguards.
-- **Zero-Compromise Parity**: A synchronized 1:1 token architecture shared between Jetpack Compose (`app/`) and CSS Custom Properties (`website/`).
+- **Physics-Based Spring Motion**: Always-on natural physical momentum, lively overshoot bounce on shape morphs, digit rolls, `sharedBounds` transitions, haptics, predictive back, and wavy indicators as Loopa's signature feel.
+- **Zero-Compromise Parity**: A unified W3C token pipeline (`design-tokens/loopa-tokens.json` + `design-tokens/build-tokens.mjs`) synchronizing Jetpack Compose (`app/`) and CSS Custom Properties (`website/`), including `Theme.Loopa` day/night edge-to-edge launch theming and crisp `prefers-contrast: more` borders.
 
 ---
 
@@ -144,7 +144,7 @@ Both Android (`app/`) and Web (`website/`) share an identical **3-Primary + 2-Se
 3. **Settings (`SettingsScreen` / `renderSettings`)**:
    - `Supabase Cloud Account & LWW Sync` card with email/password inputs, **Show/Hide Password** eye toggle, `Sign In` / `Sign Up`, `Sync Now`, and `Sign Out`.
    - `Expressive Color Worlds` studio (5 palettes + `System` / `Light` / `Dark` + Android Dynamic Color + Duotone Posters).
-   - Accessibility (`Reduced Motion`, `RTL Layout Direction`) & `Data Portability` (JSON, CSV, Letterboxd, IMDb, MAL XML, Trakt).
+   - Accessibility (`RTL Layout Direction`, keyboard focus traps, `prefers-contrast: more` borders) & `Data Portability` (JSON with strict validation, RFC 4180 CSV, Letterboxd, IMDb, MAL XML, Trakt).
 4. **My Lists (Morph-Emerging Secondary)**:
    - Collection detail view with format/watch-status/genre filters, grid/list toggle, and inline `+1 Ep` steppers.
 5. **Media Detail (Morph-Emerging Secondary)**:

@@ -20,23 +20,18 @@ import com.loopa.model.UserStats
 import com.loopa.model.WatchStatus
 import com.loopa.ui.theme.BigShouldersBlackFamily
 import com.loopa.ui.theme.BigShouldersThinFamily
-import com.loopa.ui.theme.CloverEmblemShape
 import com.loopa.ui.theme.DmSansFamily
 import com.loopa.ui.theme.JetBrainsMonoFamily
 import com.loopa.ui.theme.LoopaExpressiveText
 import com.loopa.ui.theme.LoopaMotion
 import com.loopa.ui.theme.LoopaShapes
 import com.loopa.ui.theme.LoopaTypography
-import com.loopa.ui.theme.PentagonEmblemShape
 import com.loopa.ui.theme.PlayfairDisplayFamily
-import com.loopa.ui.theme.SteppedPixelArchShape
 import com.loopa.ui.theme.SyneDisplayFamily
 import com.loopa.ui.theme.loopaColorScheme
 import com.loopa.ui.theme.loopaExpressiveColors
 import com.loopa.ui.theme.paletteSwatchPreview
-import com.loopa.ui.theme.scallopShape
 import com.loopa.ui.theme.segmentedItemShape
-import com.loopa.ui.theme.starburstShape
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -110,21 +105,11 @@ class ThemeTokensUnitTest {
 
     @Test
     fun testShapesAndGeometry() {
-        assertNotNull(SteppedPixelArchShape)
         assertEquals(CornerSize(10.dp), LoopaShapes.extraSmall.topStart)
         assertEquals(CornerSize(16.dp), LoopaShapes.small.topStart)
         assertEquals(CornerSize(22.dp), LoopaShapes.medium.topStart)
         assertEquals(CornerSize(30.dp), LoopaShapes.large.topStart)
         assertEquals(CornerSize(36.dp), LoopaShapes.extraLarge.topStart)
-
-        assertNotNull(PentagonEmblemShape)
-        assertNotNull(CloverEmblemShape)
-
-        val starburst = starburstShape(points = 14)
-        assertNotNull(starburst)
-
-        val scallop = scallopShape(lobes = 10)
-        assertNotNull(scallop)
 
         val segFirst = segmentedItemShape(index = 0, count = 3)
         val segMid = segmentedItemShape(index = 1, count = 3)

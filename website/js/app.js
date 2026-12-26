@@ -1,17 +1,44 @@
-import { loadLocale, t, toggleDirection, setDirection, getDirection } from './i18n.js?v=31';
-import { exportToJson, exportToCsv, parseImportPayload, downloadFile } from './portability.js?v=31';
-import { LoopaBackendAdapter, DefaultLoopaBackendAdapter, DEFAULT_CUSTOM_COLLECTIONS } from './backend-adapter.js?v=31';
+import { loadLocale, t, toggleDirection, setDirection, getDirection } from './i18n.js?v=33';
+import { exportToJson, exportToCsv, parseImportPayload, downloadFile } from './portability.js?v=33';
+import { LoopaBackendAdapter, DefaultLoopaBackendAdapter, DEFAULT_CUSTOM_COLLECTIONS } from './backend-adapter.js?v=33';
 import {
   COLLECTION_ICON_IDS,
   DEFAULT_COLLECTION_ICON,
   normalizeCollectionIcon,
   getCollectionIconLabel,
   renderCollectionIconSvg,
-} from './collection-icons.js?v=31';
+} from './collection-icons.js?v=33';
+import {
+  esc,
+  formatTitlesCount,
+  cleanImageUrl,
+  renderPosterMedia,
+  bindPosterErrorFallback,
+  readJsonList as readJsonListFromStorage,
+  todayIsoDate,
+  formatDiaryDisplayDate,
+  renderLoopaBrandMark,
+} from './dom-utils.js?v=33';
+import {
+  pushOrReplaceHistory,
+  popHistoryIfMatching,
+  runWithViewTransition,
+  parseLocationHash,
+} from './router.js?v=33';
+import {
+  captureFocusDescriptor,
+  restoreFocusDescriptor,
+  getFocusableElements,
+  setAppShellInert,
+  releaseInertIfNoOpenModal,
+} from './modals.js?v=33';
 
 const root = typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : {});
 const storage = (() => {
-  try { return root.localStorage || null; } catch { return null; }
+  try { return root.localStorage || null; } catch (err) {
+    console.warn('[loopa] localStorage unavailable:', err);
+    return null;
+  }
 })() || { getItem: () => null, setItem: () => {}, removeItem: () => {} };
 
 const adapter = LoopaBackendAdapter || root.LoopaBackendAdapter || DefaultLoopaBackendAdapter;
@@ -32,82 +59,10 @@ const COLLECTION_ACCENTS = [
   { bg: 'var(--col-4-bg)', fg: 'var(--col-4-fg)' },
 ];
 
-function esc(str) {
-  if (str === null || str === undefined) return '';
-  return String(str).replace(/[&<>"']/g, (m) => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-  }[m]));
-}
-
-function formatTitlesCount(count) {
-  return `${count} ${count === 1 ? 'title' : 'titles'}`;
-}
-
-const LOCAL_FALLBACK_POSTERS = new Set([
-  './assets/fallback-odyssey.webp',
-  './assets/fallback-thriller.webp',
-  './assets/fallback-anime.webp',
-  './assets/fallback-synthwave.webp',
-]);
-
-function cleanImageUrl(url) {
-  if (!url || typeof url !== 'string') return '';
-  const trimmed = url.trim();
-  if (!trimmed || trimmed.startsWith('data:image/svg+xml')) {
-    return '';
-  }
-  if (trimmed.startsWith('./assets/')) {
-    const pathOnly = trimmed.split('?')[0];
-    return LOCAL_FALLBACK_POSTERS.has(pathOnly) ? trimmed : '';
-  }
-  return trimmed;
-}
-
-function renderPosterMedia(url, title, { fallbackClass = '', loadingAttr = 'lazy', imgStyle = '' } = {}) {
-  const cleanUrl = cleanImageUrl(url);
-  const safeTitle = esc(title || 'Untitled');
-  if (!cleanUrl) {
-    return `<div class="poster-title-fallback ${fallbackClass}">${safeTitle}</div>`;
-  }
-  const loading = loadingAttr ? ` loading="${loadingAttr}" decoding="async"` : ' decoding="async"';
-  const style = imgStyle ? ` style="${imgStyle}"` : '';
-  return `
-    <img class="loopa-poster-img" src="${esc(cleanUrl)}" alt="${safeTitle}"${loading}${style} />
-    <div class="poster-title-fallback ${fallbackClass}" hidden>${safeTitle}</div>
-  `;
-}
-
-if (typeof document !== 'undefined' && !window._loopaImgErrListenerBound) {
-  window._loopaImgErrListenerBound = true;
-  document.addEventListener('error', (ev) => {
-    const target = ev.target;
-    if (!(target instanceof HTMLImageElement)) return;
-    if (!target.classList.contains('loopa-poster-img') && !target.classList.contains('detail-backdrop')) return;
-    if (!target.dataset.proxyTried && root.API?.proxyPosterFallback) {
-      const proxyUrl = root.API.proxyPosterFallback(target.src);
-      if (proxyUrl) {
-        target.dataset.proxyTried = '1';
-        target.src = proxyUrl;
-        return;
-      }
-    }
-    target.style.display = 'none';
-    const box = target.parentElement;
-    if (box) {
-      box.classList.add('poster-fallback-active');
-      const fallback = box.querySelector('.poster-title-fallback');
-      if (fallback) fallback.hidden = false;
-    }
-  }, true);
-}
+bindPosterErrorFallback(root);
 
 function readJsonList(key) {
-  try {
-    const val = JSON.parse(storage.getItem(key) || '[]');
-    return Array.isArray(val) ? val : [];
-  } catch {
-    return [];
-  }
+  return readJsonListFromStorage(storage, key);
 }
 
 export const state = {
@@ -191,6 +146,7 @@ export const state = {
   // Theme & Accessibility
   palette: storage.getItem('loopa_palette_v2') || 'electric_lavender',
   theme: storage.getItem('loopa_theme_v2') || 'light',
+  importError: '',
   toast: '',
 };
 
@@ -245,51 +201,21 @@ function buildHistorySnapshot(overrides = null) {
   return overrides ? { ...snap, ...overrides } : snap;
 }
 
-function buildHistoryHash(snap) {
-  if (snap.detailId) return `#detail/${encodeURIComponent(snap.detailId)}`;
-  if (snap.activeCollectionId) return `#collection/${encodeURIComponent(snap.activeCollectionId)}`;
-  if (snap.tab === 'search') return '#search';
-  if (snap.tab === 'settings') return '#settings';
-  return '#home';
-}
-
 function syncHistoryState(mode = 'push', overrides = null) {
-  if (_isApplyingPopstate || typeof window === 'undefined' || !window.history) return;
+  if (_isApplyingPopstate) return;
   const snap = buildHistorySnapshot(overrides);
-  const hash = buildHistoryHash(snap);
-  try {
-    if (mode === 'replace') {
-      window.history.replaceState(snap, '', hash);
-    } else {
-      window.history.pushState(snap, '', hash);
-    }
-  } catch {}
-}
-
-function runWithViewTransition(updateFn) {
-  if (typeof document !== 'undefined' && typeof document.startViewTransition === 'function') {
-    try {
-      document.startViewTransition(() => {
-        updateFn();
-      });
-      return;
-    } catch {}
-  }
-  updateFn();
-}
-
-function releaseInertIfNoOpenModal() {
-  if (typeof document === 'undefined') return;
-  const stillOpen = document.querySelector(
-    '.detail-drawer:not(.closing), .quick-add-scrim:not(.closing), #loopaBentoOverlay:not([data-closing="1"])'
-  );
-  if (!stillOpen) {
-    setAppShellInert(false);
-  }
+  pushOrReplaceHistory(snap, mode);
 }
 
 function closeDetailAnimated({ updateHistory = true } = {}) {
   if (!state.detailItem) return;
+  const finalizeHistory = () => {
+    if (!updateHistory) return;
+    popHistoryIfMatching(
+      (st) => Boolean(st?.detailId),
+      () => syncHistoryState('replace')
+    );
+  };
   const scrim = document.querySelector('.detail-scrim');
   const drawer = document.querySelector('.detail-drawer');
   if (drawer) {
@@ -300,13 +226,13 @@ function closeDetailAnimated({ updateHistory = true } = {}) {
     releaseInertIfNoOpenModal();
     scheduleClose('detail', 165, () => {
       state.detailItem = null;
-      if (updateHistory) syncHistoryState('replace');
       render();
+      finalizeHistory();
     });
   } else {
     state.detailItem = null;
-    if (updateHistory) syncHistoryState('replace');
     render();
+    finalizeHistory();
   }
 }
 
@@ -335,11 +261,11 @@ function closeQuickAddAnimated({ updateHistory = true } = {}) {
   if (!state.quickAddType) return;
   const scrim = document.querySelector('[data-action="close-quick-add-scrim"]');
   const finalizeHistory = () => {
-    if (!updateHistory || typeof window === 'undefined' || !window.history) return;
-    if (window.history.state?.overlay === 'quickAdd') {
-      try { window.history.back(); return; } catch {}
-    }
-    syncHistoryState('replace');
+    if (!updateHistory) return;
+    popHistoryIfMatching(
+      (st) => st?.overlay === 'quickAdd',
+      () => syncHistoryState('replace')
+    );
   };
   if (scrim) {
     scrim.classList.add('closing');
@@ -637,91 +563,6 @@ let _bentoReturnFocusEl = null;
 let _modalFocusStack = [];
 let _pendingModalReturn = null;
 
-function cssEscapeVal(val) {
-  if (typeof CSS !== 'undefined' && typeof CSS.escape === 'function') return CSS.escape(String(val));
-  return String(val).replace(/["\\]/g, '\\$&');
-}
-
-function captureFocusDescriptor(el) {
-  if (!el || typeof document === 'undefined' || el === document.body || el === document.documentElement) return null;
-  const info = {
-    id: el.id || null,
-    selStart: null,
-    selEnd: null,
-    action: el.dataset?.action || null,
-    val: el.dataset?.val ?? null,
-    itemId: el.dataset?.id ?? el.dataset?.itemId ?? null,
-    colId: el.dataset?.colId ?? null,
-    idx: el.dataset?.idx ?? null,
-    season: el.dataset?.season ?? null,
-    ep: el.dataset?.ep ?? null,
-    dropdown: el.dataset?.dropdown ?? null,
-    nav: el.dataset?.nav || null,
-    openItem: el.closest?.('[data-open-item]')?.dataset?.openItem || null,
-    isCardOpen: el.classList?.contains('card-open-btn') || false,
-    isRowOpen: el.classList?.contains('row-open-btn') || false,
-    isCardMore: el.classList?.contains('card-more-btn') || false,
-    selector: null,
-  };
-  try {
-    if (typeof el.selectionStart === 'number') {
-      info.selStart = el.selectionStart;
-      info.selEnd = el.selectionEnd;
-    }
-  } catch {}
-  if (info.id) {
-    info.selector = `#${cssEscapeVal(info.id)}`;
-  } else if (info.nav) {
-    info.selector = `[data-nav="${cssEscapeVal(info.nav)}"]`;
-  } else if (info.isCardMore && info.openItem) {
-    info.selector = `[data-open-item="${cssEscapeVal(info.openItem)}"] .card-more-btn`;
-  } else if ((info.isCardOpen || info.isRowOpen) && info.openItem) {
-    info.selector = `[data-open-item="${cssEscapeVal(info.openItem)}"] ${info.isCardOpen ? '.card-open-btn' : '.row-open-btn'}`;
-  } else if (info.action) {
-    const tagPrefix = el.tagName ? el.tagName.toLowerCase() : '';
-    let s = `${tagPrefix}[data-action="${cssEscapeVal(info.action)}"]`;
-    if (info.val !== null) s += `[data-val="${cssEscapeVal(info.val)}"]`;
-    if (info.itemId !== null && info.action !== 'quick-add-lib') s += `[data-id="${cssEscapeVal(info.itemId)}"]`;
-    if (info.action === 'quick-add-lib' && info.itemId !== null) s += `[data-item-id="${cssEscapeVal(info.itemId)}"]`;
-    if (info.colId !== null) s += `[data-col-id="${cssEscapeVal(info.colId)}"]`;
-    if (info.idx !== null) s += `[data-idx="${cssEscapeVal(info.idx)}"]`;
-    if (info.season !== null) s += `[data-season="${cssEscapeVal(info.season)}"]`;
-    if (info.ep !== null) s += `[data-ep="${cssEscapeVal(info.ep)}"]`;
-    if (info.dropdown !== null) s += `[data-dropdown="${cssEscapeVal(info.dropdown)}"]`;
-    info.selector = s;
-  }
-  return info.selector ? info : null;
-}
-
-function restoreFocusDescriptor(desc) {
-  if (!desc?.selector || typeof document === 'undefined') return false;
-  const target = document.querySelector(desc.selector);
-  if (!target || target.offsetParent === null && target.getClientRects?.().length === 0) return false;
-  try {
-    target.focus({ preventScroll: true });
-    if (desc.selStart !== null && typeof target.setSelectionRange === 'function') {
-      target.setSelectionRange(desc.selStart, desc.selEnd ?? desc.selStart);
-    }
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function getFocusableElements(container) {
-  if (!container) return [];
-  return Array.from(
-    container.querySelectorAll(
-      'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
-    )
-  ).filter((el) => {
-    if (el.closest('[inert]') || el.closest('[aria-hidden="true"]')) return false;
-    const style = typeof window !== 'undefined' ? window.getComputedStyle(el) : null;
-    if (style && (style.display === 'none' || style.visibility === 'hidden')) return false;
-    return el.getClientRects().length > 0;
-  });
-}
-
 function getTopmostDialogInfo() {
   if (typeof document === 'undefined') return null;
   const bento = document.querySelector('#loopaBentoOverlay .loopa-bento-menu');
@@ -747,21 +588,6 @@ function getTopmostDialogInfo() {
     if (el) return { id: 'stat', el };
   }
   return null;
-}
-
-function setAppShellInert(inertVal) {
-  if (typeof document === 'undefined') return;
-  ['loopaHeader', 'loopaMainStage', 'loopaMobileBottomPill'].forEach((id) => {
-    const el = document.getElementById(id);
-    if (!el) return;
-    if (inertVal) {
-      el.setAttribute('inert', '');
-      el.setAttribute('aria-hidden', 'true');
-    } else {
-      el.removeAttribute('inert');
-      el.removeAttribute('aria-hidden');
-    }
-  });
 }
 
 function syncModalFocusAndInert(prevFocusDesc, prevActiveEl = null) {
@@ -1093,11 +919,6 @@ function progressFrac(item) {
   }
   const total = totalEps(item);
   return total ? Math.min(1, watchedEps(item) / total) : 0;
-}
-
-function todayIsoDate() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
 function findCatalogMatch(itemOrId) {
@@ -1575,20 +1396,22 @@ async function loadSeasonForDetail(item, seasonNumber) {
         adapter.saveCatalogLocalOnly(state.catalog);
       }
     }
-  } catch {}
+  } catch (err) {
+    console.warn(`[loopa] Failed to load season ${seasonNumber} for "${item.title}":`, err);
+  }
   state.detailSeasonLoading = false;
   render();
 }
 
 const BUILTIN_CURATED_PICKS = [
-  { id: 'curated_dune2', provider: 'tmdb', numericId: 693134, mediaType: 'movie', title: 'Dune: Part Two', releaseYear: 2024, communityScore: 8.3, poster: './assets/fallback-odyssey.webp?v=31', aiReasoning: 'Grand desert sci-fi epic with sweeping cinematography.' },
-  { id: 'curated_severance', provider: 'tmdb', numericId: 95396, mediaType: 'tv', title: 'Severance', releaseYear: 2022, communityScore: 8.7, poster: './assets/fallback-thriller.webp?v=31', aiReasoning: 'Mind-bending workplace mystery thriller.' },
-  { id: 'curated_frieren', provider: 'anilist', numericId: 154587, mediaType: 'anime', title: 'Frieren: Beyond Journey\'s End', releaseYear: 2023, communityScore: 9.1, poster: './assets/fallback-anime.webp?v=31', aiReasoning: 'Cozy bittersweet fantasy journey.' },
-  { id: 'curated_bladerunner', provider: 'tmdb', numericId: 335984, mediaType: 'movie', title: 'Blade Runner 2049', releaseYear: 2017, communityScore: 8.0, poster: './assets/fallback-synthwave.webp?v=31', aiReasoning: 'Dystopian neon city with synthwave rain.' },
-  { id: 'curated_aot', provider: 'anilist', numericId: 16498, mediaType: 'anime', title: 'Attack on Titan', releaseYear: 2013, communityScore: 8.9, poster: './assets/fallback-anime.webp?v=31', aiReasoning: 'High-stakes dark fantasy action epic.' },
-  { id: 'curated_dark', provider: 'tmdb', numericId: 70523, mediaType: 'tv', title: 'Dark', releaseYear: 2017, communityScore: 8.7, poster: './assets/fallback-thriller.webp?v=31', aiReasoning: 'Atmospheric time-looping mystery series.' },
-  { id: 'curated_spirited', provider: 'anilist', numericId: 199, mediaType: 'anime', title: 'Spirited Away', releaseYear: 2001, communityScore: 8.6, poster: './assets/fallback-anime.webp?v=31', aiReasoning: 'Dreamlike animated masterpiece.' },
-  { id: 'curated_interstellar', provider: 'tmdb', numericId: 157336, mediaType: 'movie', title: 'Interstellar', releaseYear: 2014, communityScore: 8.4, poster: './assets/fallback-odyssey.webp?v=31', aiReasoning: 'Emotional deep-space odyssey.' },
+  { id: 'curated_dune2', provider: 'tmdb', numericId: 693134, mediaType: 'movie', title: 'Dune: Part Two', releaseYear: 2024, communityScore: 8.3, poster: './assets/fallback-odyssey.webp?v=33', aiReasoning: 'Grand desert sci-fi epic with sweeping cinematography.' },
+  { id: 'curated_severance', provider: 'tmdb', numericId: 95396, mediaType: 'tv', title: 'Severance', releaseYear: 2022, communityScore: 8.7, poster: './assets/fallback-thriller.webp?v=33', aiReasoning: 'Mind-bending workplace mystery thriller.' },
+  { id: 'curated_frieren', provider: 'anilist', numericId: 154587, mediaType: 'anime', title: 'Frieren: Beyond Journey\'s End', releaseYear: 2023, communityScore: 9.1, poster: './assets/fallback-anime.webp?v=33', aiReasoning: 'Cozy bittersweet fantasy journey.' },
+  { id: 'curated_bladerunner', provider: 'tmdb', numericId: 335984, mediaType: 'movie', title: 'Blade Runner 2049', releaseYear: 2017, communityScore: 8.0, poster: './assets/fallback-synthwave.webp?v=33', aiReasoning: 'Dystopian neon city with synthwave rain.' },
+  { id: 'curated_aot', provider: 'anilist', numericId: 16498, mediaType: 'anime', title: 'Attack on Titan', releaseYear: 2013, communityScore: 8.9, poster: './assets/fallback-anime.webp?v=33', aiReasoning: 'High-stakes dark fantasy action epic.' },
+  { id: 'curated_dark', provider: 'tmdb', numericId: 70523, mediaType: 'tv', title: 'Dark', releaseYear: 2017, communityScore: 8.7, poster: './assets/fallback-thriller.webp?v=33', aiReasoning: 'Atmospheric time-looping mystery series.' },
+  { id: 'curated_spirited', provider: 'anilist', numericId: 199, mediaType: 'anime', title: 'Spirited Away', releaseYear: 2001, communityScore: 8.6, poster: './assets/fallback-anime.webp?v=33', aiReasoning: 'Dreamlike animated masterpiece.' },
+  { id: 'curated_interstellar', provider: 'tmdb', numericId: 157336, mediaType: 'movie', title: 'Interstellar', releaseYear: 2014, communityScore: 8.4, poster: './assets/fallback-odyssey.webp?v=33', aiReasoning: 'Emotional deep-space odyssey.' },
 ];
 
 function getLocalFallbackRecommendations() {
@@ -1664,7 +1487,9 @@ async function fetchTrendingIfNeeded() {
     const items = await root.API.fetchTrending();
     state.trendingFeed = (items || []).slice(0, 12).map((r) => normalizeToCatalogItem(r, 'none'));
     updateSearchRegionIfActive();
-  } catch {}
+  } catch (err) {
+    console.warn('[loopa] Trending feed fetch failed:', err);
+  }
 }
 
 async function executeLiveSearch(queryOverride = null) {
@@ -2012,7 +1837,7 @@ function renderCollectionDetail(collection) {
               <article class="seg-row" data-open-item="${esc(item.id)}">
                 <button type="button" class="row-open-btn" data-open-trigger aria-label="Open details for ${esc(item.title)}">
                   <div class="list-poster-2x3 ${cleanImageUrl(item.poster) ? '' : 'poster-fallback-active'}">
-                    ${renderPosterMedia(item.poster, item.title, { fallbackClass: 'micro' })}
+                    ${renderPosterMedia(item.poster, item.title, { fallbackClass: 'micro', alt: '' })}
                   </div>
                   <div style="flex:1; min-width:0;">
                     <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
@@ -2050,19 +1875,6 @@ function renderCollectionDetail(collection) {
       `}
     </div>
   `;
-}
-
-function renderLoopaBrandMark(size = 36, { stroke = 'var(--on-stage)', cutout = 'var(--stage-bg)' } = {}) {
-  return `<svg width="${size}" height="${size}" viewBox="19 19 70 70" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-    <path d="M36,41 C24,41 24,67 36,67 C45,67 51,58 54,54 C57,50 63,41 72,41 C84,41 84,67 72,67"
-          fill="none" stroke="${stroke}" stroke-width="9.5" stroke-linecap="round"/>
-    <path d="M36,41 C45,41 51,50 54,54 C57,58 63,67 72,67"
-          fill="none" stroke="${stroke}" stroke-width="9.5" stroke-linecap="round"/>
-    <path d="M51.07,50.55 L57.97,54 L51.07,57.45 Z"
-          fill="${cutout}" stroke="${cutout}" stroke-width="7.54" stroke-linejoin="round"/>
-    <path d="M51.07,50.55 L57.97,54 L51.07,57.45 Z"
-          fill="var(--coral-fab)" stroke="var(--coral-fab)" stroke-width="2.6" stroke-linejoin="round"/>
-  </svg>`;
 }
 
 function displayUsername(user) {
@@ -2193,7 +2005,7 @@ function renderStatModal() {
               return `
                 <button type="button" class="collection-picker-row" data-action="open-stat-item" data-id="${esc(item.id)}">
                   <div class="list-poster-2x3 ${cleanImageUrl(item.poster) ? '' : 'poster-fallback-active'}" style="width:36px; height:54px;">
-                    ${renderPosterMedia(item.poster, item.title, { fallbackClass: 'micro' })}
+                    ${renderPosterMedia(item.poster, item.title, { fallbackClass: 'micro', alt: '' })}
                   </div>
                   <div style="flex:1; min-width:0;">
                     <div style="font-weight:700; font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(item.title)}</div>
@@ -2314,7 +2126,7 @@ function renderHome() {
                           const hasPoster = Boolean(cleanImageUrl(it.poster));
                           return `
                             <div class="stack-card layer-${layerIdx} ${hasPoster ? 'has-poster' : 'poster-fallback-active'}">
-                              ${renderPosterMedia(it.poster, it.title, { fallbackClass: 'compact', loadingAttr: 'lazy' })}
+                              ${renderPosterMedia(it.poster, it.title, { fallbackClass: 'compact', loadingAttr: 'lazy', alt: '' })}
                             </div>
                           `;
                         }
@@ -2544,17 +2356,6 @@ function renderSearch() {
 // ============================================================================
 // View 3: Full-Fidelity Media Detail Sheet (Modal / Slide-over Drawer)
 // ============================================================================
-
-function formatDiaryDisplayDate(isoDate) {
-  if (!isoDate) return '';
-  try {
-    const d = new Date(`${isoDate}T00:00:00`);
-    if (Number.isNaN(d.getTime())) return isoDate;
-    return d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
-  } catch {
-    return isoDate;
-  }
-}
 
 function renderDetailSheet() {
   const item = state.detailItem;
@@ -2800,14 +2601,14 @@ function renderDetailSheet() {
         ${state.detailCast.length > 0 ? `
           <div class="detail-section-card">
             <div class="detail-label">Cast</div>
-            <div class="continue-rail no-scrollbar" style="padding-block:4px;">
+            <div class="cast-rail no-scrollbar" style="padding-block:4px;">
               ${state.detailCast.map((c) => {
                 const initials = String(c.name || '?').trim().split(/\s+/).slice(0, 2).map((p) => p[0] || '').join('').toUpperCase() || '?';
                 return `
                 <div style="flex:0 0 84px; text-align:center;">
                   <div class="cast-avatar-box">
                     <span class="cast-avatar-initial" aria-hidden="true">${esc(initials)}</span>
-                    ${renderPosterMedia(c.profileUrl, c.name, { fallbackClass: 'micro', loadingAttr: 'lazy', imgStyle: 'width:100%; height:100%; object-fit:cover;' })}
+                    ${renderPosterMedia(c.profileUrl, c.name, { fallbackClass: 'micro', loadingAttr: 'lazy', imgStyle: 'width:100%; height:100%; object-fit:cover;', alt: '' })}
                   </div>
                   <div style="font-size:11.5px; font-weight:700; margin-top:6px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(c.name)}</div>
                   <div style="font-size:10px; color:var(--on-surface-variant); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(c.character || '')}</div>
@@ -2977,6 +2778,7 @@ function renderSettings() {
           </button>
           <input type="file" id="importInput" hidden accept=".json,.csv,.xml,text/*" />
         </div>
+        ${state.importError ? `<div class="inline-error" role="alert" id="importErrorBox">${esc(state.importError)}</div>` : ''}
       </section>
     </div>
   `;
@@ -3079,7 +2881,11 @@ async function lookupQuickAddDbMatches(query) {
     });
     state.quickAddDbMatches = merged.slice(0, 3);
     refreshQuickAddMatchRegion();
-  } catch {}
+  } catch (err) {
+    if (err?.name !== 'AbortError') {
+      console.warn('[loopa] Quick Add DB lookup failed:', err);
+    }
+  }
 }
 
 function submitQuickAdd() {
@@ -3178,11 +2984,10 @@ function submitQuickAdd() {
   state.quickAddError = '';
   showToast(`Added "${savedItem.title}"`);
   render();
-  if (typeof window !== 'undefined' && window.history?.state?.overlay === 'quickAdd') {
-    try { window.history.back(); } catch {}
-  } else {
-    syncHistoryState('replace');
-  }
+  popHistoryIfMatching(
+    (st) => st?.overlay === 'quickAdd',
+    () => syncHistoryState('replace')
+  );
 }
 
 function renderQuickAddFab() {
@@ -3687,7 +3492,9 @@ function bindActionEvents(scope = document) {
       const jsonStr = el.dataset.itemJson;
       let raw = findCatalogMatch(itemId);
       if (!raw && jsonStr) {
-        try { raw = JSON.parse(jsonStr); } catch {}
+        try { raw = JSON.parse(jsonStr); } catch (err) {
+          console.warn('[loopa] Failed to parse card data-item-json:', err);
+        }
       }
       if (!raw) {
         raw = state.searchResults.find((x) => x.id === itemId)
@@ -3747,7 +3554,9 @@ function bindActionEvents(scope = document) {
           const jsonStr = card.dataset.itemJson;
           let raw = findCatalogMatch(itemId);
           if (!raw && jsonStr) {
-            try { raw = JSON.parse(jsonStr); } catch {}
+            try { raw = JSON.parse(jsonStr); } catch (err) {
+              console.warn('[loopa] Failed to parse bento data-item-json:', err);
+            }
           }
           if (!raw) {
             raw = state.searchResults.find((x) => x.id === itemId)
@@ -4519,7 +4328,20 @@ function bindAllEvents() {
       if (!file) return;
       try {
         const text = await file.text();
-        const { items, format } = parseImportPayload(text);
+        const { items, format, error } = parseImportPayload(text);
+        if (error) {
+          state.importError = error;
+          showToast(error);
+          render();
+          return;
+        }
+        if (!items.length) {
+          state.importError = `No valid titles found in ${format} file.`;
+          showToast(state.importError);
+          render();
+          return;
+        }
+        state.importError = '';
         const merged = [];
         items.forEach((imp) => {
           const item = ensureInCatalog(imp, imp.watchStatus || 'plan_to_watch');
@@ -4530,7 +4352,11 @@ function bindAllEvents() {
         showToast(`Imported ${items.length} titles (${format})`);
         render();
       } catch (err) {
-        showToast(`Import failed: ${err.message}`);
+        state.importError = `Import failed: ${err?.message || 'Could not read the selected file.'}`;
+        showToast(state.importError);
+        render();
+      } finally {
+        importInput.value = '';
       }
     };
   }
@@ -4854,7 +4680,9 @@ async function hydrateFromSupabase() {
         render();
       },
     });
-  } catch {}
+  } catch (err) {
+    console.warn('[loopa] Realtime subscription setup failed:', err);
+  }
 }
 
 export async function boot() {
@@ -4965,13 +4793,9 @@ export async function boot() {
 
   if (typeof window !== 'undefined') {
     // Initialize history entry and listen for browser Back/Forward (LOOPA-023)
-    const rawHash = (window.location.hash || '').replace(/^#/, '');
-    if (rawHash === 'search') state.tab = 'search';
-    else if (rawHash === 'settings') state.tab = 'settings';
-    else if (rawHash.startsWith('collection/')) {
-      state.tab = 'home';
-      state.activeCollectionId = decodeURIComponent(rawHash.slice('collection/'.length)) || null;
-    }
+    const initialRoute = parseLocationHash(window.location.hash || '');
+    state.tab = initialRoute.tab;
+    state.activeCollectionId = initialRoute.activeCollectionId;
     syncHistoryState('replace');
 
     window.addEventListener('popstate', (ev) => {
@@ -5087,7 +4911,9 @@ export async function boot() {
       }
       render();
     }
-  } catch {}
+  } catch (err) {
+    console.warn('[loopa] Boot hydration error:', err);
+  }
 }
 
 if (typeof document !== 'undefined') {

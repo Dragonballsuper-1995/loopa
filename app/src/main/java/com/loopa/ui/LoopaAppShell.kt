@@ -18,7 +18,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -98,6 +97,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -272,7 +273,7 @@ fun LoopaAppShell(
         val rootMaxWidth = maxWidth
         val isExpanded = rootMaxWidth >= 840.dp
         val isMedium = rootMaxWidth >= 600.dp && rootMaxWidth < 840.dp
-        val useRail = isMedium || isExpanded
+        val useTopNavLayout = isMedium || isExpanded
         val showCoralFab = currentRoute == ROUTE_DISCOVER
 
         fun openMediaDetail(mediaId: String) {
@@ -416,7 +417,7 @@ fun LoopaAppShell(
                         ),
                 )
                 SplitFloatingTopIslands(
-                    isExpandedLayout = useRail,
+                    isExpandedLayout = useTopNavLayout,
                     isDarkTheme = isDarkTheme,
                     hazeState = hazeState,
                     authEmail = uiState.authEmail,
@@ -438,7 +439,7 @@ fun LoopaAppShell(
                 )
             }
 
-            if (!useRail && !isDetailRoute) {
+            if (!useTopNavLayout && !isDetailRoute) {
                 SplitFloatingNavPill(
                     destinations = PrimaryDestinations,
                     currentRoute = currentRoute,
@@ -460,7 +461,7 @@ fun LoopaAppShell(
                     expanded = fabExpanded,
                     onExpandedChange = { fabExpanded = it },
                     actions = fabActions,
-                    controlsBottomPadding = if (!useRail && !isDetailRoute) 82.dp else 0.dp,
+                    controlsBottomPadding = if (!useTopNavLayout && !isDetailRoute) 82.dp else 0.dp,
                     controlsEndPadding = if (isExpanded && !isDetailRoute) rootMaxWidth * (1f / 2.05f) else 0.dp,
                     modifier = Modifier.fillMaxSize(),
                 )
@@ -474,7 +475,7 @@ fun LoopaAppShell(
                     .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
                     .navigationBarsPadding()
                     .padding(
-                        bottom = if (!useRail && !isDetailRoute) 92.dp else 16.dp,
+                        bottom = if (!useTopNavLayout && !isDetailRoute) 92.dp else 16.dp,
                         end = if (showCoralFab) 76.dp else 0.dp,
                     ),
             )
@@ -530,8 +531,15 @@ fun LoopaAppShell(
             pendingBentoCollectionMedia?.let { target ->
                 AlertDialog(
                     onDismissRequest = { pendingBentoCollectionMedia = null },
-                    shape = MaterialTheme.shapes.large,
-                    title = { Text(target.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    shape = RoundedCornerShape(28.dp),
+                    title = {
+                        Text(
+                            text = stringResource(R.string.search_pick_collection_subtitle, target.title),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.semantics { heading() },
+                        )
+                    },
                     text = {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             uiState.customCollections.forEach { col ->

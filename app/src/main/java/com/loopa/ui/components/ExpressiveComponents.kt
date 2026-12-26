@@ -39,7 +39,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -63,11 +62,9 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.loopa.ui.theme.BigShouldersBlackFamily
 import com.loopa.ui.theme.LoopaMotion
 import com.loopa.ui.theme.LoopaThemeTokens
 import com.loopa.ui.theme.PlayfairDisplayFamily
-import com.loopa.ui.theme.SyneDisplayFamily
 import com.loopa.ui.theme.expressivePressBounce
 import kotlinx.coroutines.launch
 import kotlin.math.PI
@@ -104,39 +101,6 @@ fun EditorialItalicWordmark(
             scaleX = 0.92f
             transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
         },
-    )
-}
-
-/**
- * True hollow stroked chunky display typography for milestone headers.
- */
-@Composable
-fun HollowOutlinedWordmark(
-    text: String,
-    strokeColor: Color,
-    modifier: Modifier = Modifier,
-    fontSize: TextUnit = 34.sp,
-    strokeWidthPx: Float = 3.2f,
-    maxLines: Int = 1,
-) {
-    Text(
-        text = text,
-        style = TextStyle(
-            fontFamily = SyneDisplayFamily,
-            fontWeight = FontWeight.ExtraBold,
-            fontSize = fontSize,
-            lineHeight = (fontSize.value * 0.96f).sp,
-            letterSpacing = (-0.5).sp,
-            lineBreak = LineBreak.Heading,
-            drawStyle = Stroke(
-                width = strokeWidthPx,
-                join = StrokeJoin.Round,
-            ),
-        ),
-        color = strokeColor,
-        maxLines = maxLines,
-        overflow = TextOverflow.Ellipsis,
-        modifier = modifier,
     )
 }
 
@@ -264,38 +228,6 @@ fun WavyAccentDivider(
             path = dividerPath,
             color = color,
             style = Stroke(width = strokeWidthDp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
-        )
-    }
-}
-
-/**
- * Playful slanted reaction sticker for celebratory milestones and vibe mode badges.
- */
-@Composable
-fun SlantedStickerBadge(
-    text: String,
-    modifier: Modifier = Modifier,
-    containerColor: Color = LoopaThemeTokens.expressive.stickerBg,
-    contentColor: Color = LoopaThemeTokens.expressive.onSticker,
-    rotationDegrees: Float = -6f,
-) {
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = containerColor,
-        shadowElevation = 4.dp,
-        modifier = modifier.rotate(rotationDegrees),
-    ) {
-        Text(
-            text = text.uppercase(),
-            style = TextStyle(
-                fontFamily = BigShouldersBlackFamily,
-                fontWeight = FontWeight.Black,
-                fontStyle = FontStyle.Italic,
-                fontSize = 22.sp,
-                letterSpacing = 1.2.sp,
-            ),
-            color = contentColor,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
         )
     }
 }

@@ -1,5 +1,7 @@
 package com.loopa.ui.theme
 
+import android.app.UiModeManager
+import android.content.Context
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
@@ -40,10 +42,28 @@ fun LoopaTheme(
     val context = LocalContext.current
     val baseExpressive = loopaExpressiveColors(preferences.palette, darkTheme)
 
-    val colorScheme = if (preferences.useDynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+    val baseColorScheme = if (preferences.useDynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
     } else {
         loopaColorScheme(preferences.palette, darkTheme)
+    }
+
+    // LOOPA-105: Respect Android 14+ system contrast setting without diverging generated Color.kt tokens.
+    val systemContrast = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+        context.getSystemService(Context.UI_MODE_SERVICE)
+            ?.let { it as? UiModeManager }
+            ?.contrast
+            ?: 0f
+    } else {
+        0f
+    }
+    val colorScheme = if (systemContrast >= 0.5f) {
+        baseColorScheme.copy(
+            outline = baseColorScheme.onSurface,
+            outlineVariant = baseColorScheme.outline,
+        )
+    } else {
+        baseColorScheme
     }
 
     // When Android 12+ Dynamic Color is enabled, harmonize expressive tokens with wallpaper tones

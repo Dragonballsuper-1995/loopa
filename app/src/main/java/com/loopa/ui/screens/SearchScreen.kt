@@ -78,6 +78,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -109,8 +110,10 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextOverflow
@@ -169,7 +172,16 @@ fun SearchScreen(
 ) {
     val expressive = LoopaThemeTokens.expressive
     val isAiMode = uiState.searchMode == SearchMode.AI_VIBE
-    var localQuery by remember { mutableStateOf(uiState.searchQuery) }
+    var localQueryState by remember {
+        mutableStateOf(
+            TextFieldValue(
+                text = uiState.searchQuery,
+                selection = TextRange(uiState.searchQuery.length),
+            ),
+        )
+    }
+    val inFlightQueries = remember { mutableStateListOf<String>() }
+    val localQuery = localQueryState.text
     var likedTitles by remember { mutableStateOf(setOf<String>()) }
     var pendingCollectionPickMedia by remember { mutableStateOf<MediaItem?>(null) }
     var recsTimedOut by remember { mutableStateOf(false) }
@@ -196,9 +208,18 @@ fun SearchScreen(
         }
     }
 
+    // LOOPA-086: Ignore echoes of our own in-flight keystrokes so rapid typing never jumps
+    // the cursor or overwrites newer characters; apply only genuine external state changes.
     LaunchedEffect(uiState.searchQuery) {
-        if (uiState.searchQuery != localQuery) {
-            localQuery = uiState.searchQuery
+        val echoIdx = inFlightQueries.indexOf(uiState.searchQuery)
+        if (echoIdx >= 0) {
+            repeat(echoIdx + 1) { inFlightQueries.removeAt(0) }
+        } else if (uiState.searchQuery != localQueryState.text) {
+            inFlightQueries.clear()
+            localQueryState = TextFieldValue(
+                text = uiState.searchQuery,
+                selection = TextRange(uiState.searchQuery.length),
+            )
         }
     }
 
@@ -344,10 +365,17 @@ fun SearchScreen(
                                     if (isAiMode) R.string.search_placeholder_ai else R.string.search_placeholder_fast,
                                 )
                                 BasicTextField(
-                                    value = localQuery,
+                                    value = localQueryState,
                                     onValueChange = { updated ->
-                                        localQuery = updated
-                                        onQueryChange(updated)
+                                        val textChanged = updated.text != localQueryState.text
+                                        localQueryState = updated
+                                        if (textChanged) {
+                                            if (inFlightQueries.size >= 64) {
+                                                inFlightQueries.removeAt(0)
+                                            }
+                                            inFlightQueries.add(updated.text)
+                                            onQueryChange(updated.text)
+                                        }
                                     },
                                     singleLine = true,
                                     textStyle = MaterialTheme.typography.bodyLarge.copy(
@@ -381,7 +409,9 @@ fun SearchScreen(
                             if (localQuery.isNotEmpty()) {
                                 IconButton(
                                     onClick = {
-                                        localQuery = ""
+                                        inFlightQueries.clear()
+                                        inFlightQueries.add("")
+                                        localQueryState = TextFieldValue("")
                                         onQueryChange("")
                                     },
                                     modifier = Modifier
@@ -509,7 +539,12 @@ fun SearchScreen(
                                             val chipIdx = offset + localIdx * 2
                                             Surface(
                                                 onClick = {
-                                                    localQuery = prompt
+                                                    inFlightQueries.clear()
+                                                    inFlightQueries.add(prompt)
+                                                    localQueryState = TextFieldValue(
+                                                        text = prompt,
+                                                        selection = TextRange(prompt.length),
+                                                    )
                                                     onSubmitAiPrompt(prompt)
                                                 },
                                                 shape = CircleShape,
@@ -1102,7 +1137,7 @@ private fun PersonalizedRecPosterCard(
                             .padding(6.dp),
                     ) {
                         Text(
-                            text = "★ ${String.format(java.util.Locale.US, "%.1f", item.communityScore)}",
+                            text = "★ ${String.format(java.util.Locale.getDefault(), "%.1f", item.communityScore)}",
                             style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
@@ -1290,7 +1325,7 @@ private fun FastSearchPosterCard(
                             .padding(6.dp),
                     ) {
                         Text(
-                            text = "★ ${String.format(java.util.Locale.US, "%.1f", item.communityScore)}",
+                            text = "★ ${String.format(java.util.Locale.getDefault(), "%.1f", item.communityScore)}",
                             style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),

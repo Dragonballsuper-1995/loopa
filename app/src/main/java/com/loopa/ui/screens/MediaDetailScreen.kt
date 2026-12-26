@@ -290,9 +290,10 @@ fun MediaDetailScreen(
                             .matchParentSize()
                             .background(
                                 Brush.verticalGradient(
-                                    0.0f to expressive.stageBg.copy(alpha = 0.35f),
-                                    0.38f to expressive.stageBg.copy(alpha = 0.58f),
-                                    0.72f to surfaceColor.copy(alpha = 0.90f),
+                                    0.0f to expressive.stageBg.copy(alpha = 0.38f),
+                                    0.36f to expressive.stageBg.copy(alpha = 0.62f),
+                                    0.68f to surfaceColor.copy(alpha = 0.94f),
+                                    0.86f to surfaceColor.copy(alpha = 0.98f),
                                     1.0f to surfaceColor,
                                 ),
                             ),
@@ -304,7 +305,7 @@ fun MediaDetailScreen(
                             .background(
                                 Brush.verticalGradient(
                                     0.0f to expressive.stageBg.copy(alpha = 0.78f),
-                                    0.55f to surfaceColor.copy(alpha = 0.92f),
+                                    0.52f to surfaceColor.copy(alpha = 0.94f),
                                     1.0f to surfaceColor,
                                 ),
                             ),
@@ -448,7 +449,7 @@ fun MediaDetailScreen(
                             DetailMonoCell(
                                 label = stringResource(R.string.detail_meta_rating),
                                 value = if (media.communityScore.isFinite() && media.communityScore > 0.0) {
-                                    "★ ${String.format(Locale.US, "%.1f", media.communityScore)}"
+                                    "★ ${String.format(Locale.getDefault(), "%.1f", media.communityScore)}"
                                 } else {
                                     "★ —"
                                 },
@@ -753,8 +754,10 @@ fun MediaDetailScreen(
                         color = expressive.onOrchidSheet,
                     )
                     val tags = (media.genres + media.vibeTags)
-                        .filter { it.isNotBlank() && it.trim().lowercase() !in rawProviderNames }
-                        .distinctBy { it.lowercase() }
+                        .flatMap { raw -> raw.split(",") }
+                        .map { it.trim() }
+                        .filter { it.isNotEmpty() && it.lowercase(Locale.ROOT) !in rawProviderNames }
+                        .distinctBy { it.lowercase(Locale.ROOT) }
                         .take(6)
                     if (tags.isNotEmpty()) {
                         LazyRow(
