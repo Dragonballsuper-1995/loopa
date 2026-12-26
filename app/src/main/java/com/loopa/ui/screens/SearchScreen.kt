@@ -217,7 +217,7 @@ fun SearchScreen(
         contentPadding = PaddingValues(
             start = 20.dp,
             end = 20.dp,
-            top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 72.dp,
+            top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 84.dp,
             bottom = contentPadding.calculateBottomPadding() + 108.dp,
         ),
         verticalArrangement = Arrangement.spacedBy(18.dp),
@@ -266,20 +266,39 @@ fun SearchScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    IconButton(
+                    // Visible Fast | AI Vibe mode cue pill inside Search capsule (LOOPA-055)
+                    val modeCueInteraction = remember { MutableInteractionSource() }
+                    Surface(
                         onClick = {
                             onModeChange(if (isAiMode) SearchMode.FAST else SearchMode.AI_VIBE)
                         },
+                        interactionSource = modeCueInteraction,
+                        shape = CircleShape,
+                        color = if (isAiMode) expressive.activePillBg else MaterialTheme.colorScheme.surfaceContainerLowest,
+                        contentColor = if (isAiMode) expressive.onActivePill else MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier
                             .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                             .testTag("search_bar_mode_icon"),
                     ) {
-                        Icon(
-                            imageVector = if (isAiMode) Icons.Default.AutoAwesome else Icons.Default.Search,
-                            contentDescription = stringResource(
-                                if (isAiMode) R.string.search_mode_ai_vibe else R.string.search_mode_fast,
-                            ),
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        ) {
+                            Icon(
+                                imageVector = if (isAiMode) Icons.Default.AutoAwesome else Icons.Default.Search,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Text(
+                                text = stringResource(
+                                    if (isAiMode) R.string.search_mode_ai_vibe else R.string.search_mode_fast,
+                                ),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                            )
+                        }
                     }
 
                     Surface(
@@ -301,11 +320,9 @@ fun SearchScreen(
                             ) {
                                 if (localQuery.isEmpty()) {
                                     Text(
-                                        text = if (isAiMode) {
-                                            stringResource(R.string.search_placeholder_ai)
-                                        } else {
-                                            "Search title, genre, or vibe..."
-                                        },
+                                        text = stringResource(
+                                            if (isAiMode) R.string.search_placeholder_ai else R.string.search_placeholder_fast,
+                                        ),
                                         style = MaterialTheme.typography.bodyMedium.copy(
                                             platformStyle = PlatformTextStyle(includeFontPadding = false),
                                             lineHeightStyle = LineHeightStyle(
@@ -802,7 +819,7 @@ fun SearchScreen(
                                     modifier = Modifier.size(16.dp),
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text(text = "Try Vibe AI")
+                                Text(text = stringResource(R.string.search_try_vibe_ai))
                             }
                         }
                     }
@@ -828,7 +845,11 @@ fun SearchScreen(
                 }).distinctBy { it.id }
                 item(key = "search_results_count", contentType = "search_header") {
                     Text(
-                        text = "${itemsList.size} matches · ${if (isVibe) "Vibe" else "Exact"}",
+                        text = stringResource(
+                            R.string.search_matches_count_format,
+                            itemsList.size,
+                            stringResource(if (isVibe) R.string.search_mode_tag_vibe else R.string.search_mode_tag_exact),
+                        ),
                         style = LoopaExpressiveText.MonoMetaLabel.copy(fontFeatureSettings = "tnum"),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -1044,7 +1065,7 @@ private fun PersonalizedRecPosterCard(
                     remoteUrl = item.remotePosterUrl,
                     title = item.title,
                     contentDescription = "",
-                    shape = RoundedCornerShape(16.dp),
+                    shape = MaterialTheme.shapes.small,
                     duotoneTint = if (duotonePosters) expressive.duotoneTint else null,
                     modifier = Modifier.fillMaxSize(),
                 )
@@ -1061,6 +1082,23 @@ private fun PersonalizedRecPosterCard(
                         style = MaterialTheme.typography.labelSmall,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                     )
+                }
+                if (item.communityScore.isFinite() && item.communityScore > 0.0) {
+                    Surface(
+                        shape = CircleShape,
+                        color = Color(0xC70B0A10),
+                        contentColor = Color.White,
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(6.dp),
+                    ) {
+                        Text(
+                            text = "★ ${String.format(java.util.Locale.US, "%.1f", item.communityScore)}",
+                            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
+                        )
+                    }
                 }
             }
 
@@ -1205,7 +1243,7 @@ private fun FastSearchPosterCard(
                     remoteUrl = item.remotePosterUrl,
                     title = item.title,
                     contentDescription = "",
-                    shape = RoundedCornerShape(16.dp),
+                    shape = MaterialTheme.shapes.small,
                     duotoneTint = if (duotonePosters) expressive.duotoneTint else null,
                     modifier = Modifier.fillMaxSize(),
                 )
@@ -1223,31 +1261,21 @@ private fun FastSearchPosterCard(
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                     )
                 }
-                if (item.communityScore > 0.0) {
+                if (item.communityScore.isFinite() && item.communityScore > 0.0) {
                     Surface(
                         shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
-                        contentColor = MaterialTheme.colorScheme.onSurface,
+                        color = Color(0xC70B0A10),
+                        contentColor = Color.White,
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .padding(6.dp),
                     ) {
-                        Row(
+                        Text(
+                            text = "★ ${String.format(java.util.Locale.US, "%.1f", item.communityScore)}",
+                            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                            fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(2.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Star,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(12.dp),
-                            )
-                            Text(
-                                text = String.format("%.1f", item.communityScore),
-                                style = LoopaExpressiveText.MonoMetaLabel.copy(fontFeatureSettings = "tnum"),
-                            )
-                        }
+                        )
                     }
                 }
             }

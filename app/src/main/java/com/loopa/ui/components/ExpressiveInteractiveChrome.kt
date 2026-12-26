@@ -178,7 +178,7 @@ fun ExpandableCoralPillFabOverlay(
             Surface(
                 onClick = { onExpandedChange(!expanded) },
                 interactionSource = fabInteractionSource,
-                shape = RoundedCornerShape(22.dp),
+                shape = MaterialTheme.shapes.medium,
                 color = expressive.coralFabBg,
                 contentColor = expressive.onCoralFab,
                 shadowElevation = 8.dp,
@@ -189,14 +189,14 @@ fun ExpandableCoralPillFabOverlay(
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
-                        imageVector = if (expanded) Icons.Default.Close else Icons.Default.Add,
+                        imageVector = Icons.Default.Add,
                         contentDescription = stringResource(
                             if (expanded) R.string.fab_close_menu else R.string.fab_quick_actions,
                         ),
                         modifier = Modifier
                             .size(26.dp)
                             .graphicsLayer {
-                                rotationZ = if (expanded) 0f else rotation
+                                rotationZ = rotation
                             },
                     )
                 }

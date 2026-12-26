@@ -105,7 +105,9 @@ import java.util.Locale
 
 private enum class ListSortOption(val labelRes: Int) {
     RECENT(R.string.lists_sort_recent),
+    HIGHEST_SCORE(R.string.lists_sort_highest_score),
     RATING(R.string.lists_sort_rating),
+    RELEASE_YEAR(R.string.lists_sort_release_year),
     ALPHA(R.string.lists_sort_alpha),
 }
 
@@ -171,7 +173,9 @@ fun MyListsScreen(
         }
         when (sortOption) {
             ListSortOption.RECENT -> base.sortedByDescending { it.updatedAtMillis }
-            ListSortOption.RATING -> base.sortedByDescending { it.userRating?.toDouble() ?: it.communityScore }
+            ListSortOption.HIGHEST_SCORE -> base.sortedByDescending { it.communityScore }
+            ListSortOption.RATING -> base.sortedByDescending { it.userRating?.toDouble() ?: -1.0 }
+            ListSortOption.RELEASE_YEAR -> base.sortedByDescending { it.releaseYear }
             ListSortOption.ALPHA -> base.sortedBy { it.title.lowercase() }
         }.distinctBy { it.id }
     }
@@ -216,7 +220,7 @@ fun MyListsScreen(
             contentPadding = PaddingValues(
                 start = 20.dp,
                 end = 20.dp,
-                top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 72.dp,
+                top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 84.dp,
                 bottom = contentPadding.calculateBottomPadding() + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 108.dp,
             ),
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -250,10 +254,11 @@ fun MyListsScreen(
                             .padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
-                        Row(
+                        @OptIn(ExperimentalLayoutApi::class)
+                        FlowRow(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             if (showBackButton) {
                                 Surface(
@@ -278,7 +283,7 @@ fun MyListsScreen(
                                             modifier = Modifier.size(16.dp),
                                         )
                                         Text(
-                                            text = "Back",
+                                            text = stringResource(R.string.lists_back),
                                             style = MaterialTheme.typography.labelLarge,
                                         )
                                     }
@@ -381,7 +386,11 @@ fun MyListsScreen(
                             }
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = if (activeCollection != null) "My Lists · $headerTitle" else headerTitle,
+                                    text = if (activeCollection != null) {
+                                        stringResource(R.string.lists_collection_title_format, headerTitle)
+                                    } else {
+                                        headerTitle
+                                    },
                                     style = MaterialTheme.typography.headlineSmall.copy(
                                         fontWeight = FontWeight.Bold,
                                         lineBreak = LineBreak.Heading,
@@ -545,7 +554,7 @@ fun MyListsScreen(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                                 Text(
-                                    text = "Sort: ${stringResource(sortOption.labelRes)}",
+                                    text = stringResource(R.string.lists_sort_format, stringResource(sortOption.labelRes)),
                                     style = MaterialTheme.typography.labelLarge,
                                     maxLines = 1,
                                 )

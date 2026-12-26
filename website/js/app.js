@@ -1,13 +1,13 @@
-import { loadLocale, t, toggleDirection, setDirection, getDirection } from './i18n.js?v=29';
-import { exportToJson, exportToCsv, parseImportPayload, downloadFile } from './portability.js?v=29';
-import { LoopaBackendAdapter, DefaultLoopaBackendAdapter, DEFAULT_CUSTOM_COLLECTIONS } from './backend-adapter.js?v=29';
+import { loadLocale, t, toggleDirection, setDirection, getDirection } from './i18n.js?v=30';
+import { exportToJson, exportToCsv, parseImportPayload, downloadFile } from './portability.js?v=30';
+import { LoopaBackendAdapter, DefaultLoopaBackendAdapter, DEFAULT_CUSTOM_COLLECTIONS } from './backend-adapter.js?v=30';
 import {
   COLLECTION_ICON_IDS,
   DEFAULT_COLLECTION_ICON,
   normalizeCollectionIcon,
   getCollectionIconLabel,
   renderCollectionIconSvg,
-} from './collection-icons.js?v=29';
+} from './collection-icons.js?v=30';
 
 const root = typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : {});
 const storage = (() => {
@@ -239,6 +239,11 @@ function applyTheme(syncRemote = false) {
   document.documentElement.dataset.theme = effectiveTheme;
   const csMeta = document.querySelector('meta[name="color-scheme"]');
   if (csMeta) csMeta.content = state.theme === 'system' ? 'light dark' : effectiveTheme;
+  const tcMeta = document.querySelector('meta[name="theme-color"]');
+  if (tcMeta) {
+    const surfaceColor = getComputedStyle(document.documentElement).getPropertyValue('--surface').trim();
+    if (surfaceColor) tcMeta.content = surfaceColor;
+  }
   storage.setItem('loopa_palette_v2', pal);
   storage.setItem('loopa_theme_v2', state.theme);
   storage.setItem('loopa_duotone_v1', String(state.duotone));
@@ -620,9 +625,10 @@ function openBentoContextMenu(cardEl, rawItem, triggerEl = null) {
   const isWatched = item.watchStatus === 'completed';
   const total = totalEps(item);
   const watched = watchedEps(item);
+  const rawScore = item.communityScore ?? item.score;
   const scoreBadge = item.userRating
     ? `★ ${item.userRating}/10`
-    : (item.communityScore ? `★ ${Number(item.communityScore).toFixed(1)}` : '—');
+    : (rawScore ? `★ ${Number(rawScore).toFixed(1)}` : '—');
 
   const overlay = document.createElement('div');
   overlay.id = 'loopaBentoOverlay';
@@ -678,10 +684,10 @@ function openBentoContextMenu(cardEl, rawItem, triggerEl = null) {
     },
     {
       icon: 'star',
-      label: `Quick Rate (${item.userRating ? `${item.userRating}→${item.userRating >= 10 ? 1 : item.userRating + 1}` : 'Set ★1'})`,
+      label: item.userRating ? `Rate (★${item.userRating} → ${item.userRating >= 10 ? 5 : Math.min(10, item.userRating + 1)})` : 'Rate ★8',
       run: () => {
         const target = ensureInCatalog(rawItem, inLib ? item.watchStatus : 'plan_to_watch');
-        const nextRating = target.userRating ? (target.userRating >= 10 ? 1 : target.userRating + 1) : 1;
+        const nextRating = target.userRating ? (target.userRating >= 10 ? 5 : target.userRating + 1) : 8;
         target.userRating = nextRating;
         target.updatedAt = Date.now();
         if (state.detailItem?.id === target.id) state.detailItem = target;
@@ -698,14 +704,6 @@ function openBentoContextMenu(cardEl, rawItem, triggerEl = null) {
         state.collectionPickerMulti = true;
         state.pickerNewColOpen = false;
         state.pickerNewColName = '';
-        render();
-      },
-    },
-    {
-      icon: isWatched ? 'replay' : 'check_circle',
-      label: isWatched ? 'Move to Watching' : 'Complete Title',
-      run: () => {
-        setItemWatched(rawItem, !isWatched);
         render();
       },
     },
@@ -870,7 +868,12 @@ function normalizeToCatalogItem(raw, defaultStatus = 'none') {
     title: raw.title || 'Untitled',
     mediaType: mType,
     releaseYear: parseInt(raw.releaseYear || raw.year || '2024', 10) || 2024,
-    creator: raw.creator || raw.directorStudio || (raw.provider ? raw.provider.toUpperCase() : 'TMDB'),
+    creator: (() => {
+      const candidate = String(raw.creator || raw.directorStudio || '').trim();
+      const lower = candidate.toLowerCase();
+      if (!candidate || ['tmdb', 'anilist', 'jikan', 'kitsu', 'mal'].includes(lower)) return '';
+      return candidate;
+    })(),
     genres: Array.isArray(raw.genres) && raw.genres.length ? raw.genres : (raw.genre ? [raw.genre] : [mType.toUpperCase()]),
     synopsis: raw.synopsis || raw.aiReason || raw.reasoning || 'Tracked in your Loopa library.',
     runtimeMinutes: parseInt(String(raw.runtimeMinutes || raw.runtime || (mType === 'movie' ? 120 : mType === 'anime' ? 24 : 45)).replace(/\D/g, ''), 10) || 45,
@@ -1277,14 +1280,14 @@ async function loadSeasonForDetail(item, seasonNumber) {
 }
 
 const BUILTIN_CURATED_PICKS = [
-  { id: 'curated_dune2', provider: 'tmdb', numericId: 693134, mediaType: 'movie', title: 'Dune: Part Two', releaseYear: 2024, communityScore: 8.3, poster: './assets/fallback-odyssey.webp?v=29', aiReasoning: 'Grand desert sci-fi epic with sweeping cinematography.' },
-  { id: 'curated_severance', provider: 'tmdb', numericId: 95396, mediaType: 'tv', title: 'Severance', releaseYear: 2022, communityScore: 8.7, poster: './assets/fallback-thriller.webp?v=29', aiReasoning: 'Mind-bending workplace mystery thriller.' },
-  { id: 'curated_frieren', provider: 'anilist', numericId: 154587, mediaType: 'anime', title: 'Frieren: Beyond Journey\'s End', releaseYear: 2023, communityScore: 9.1, poster: './assets/fallback-anime.webp?v=29', aiReasoning: 'Cozy bittersweet fantasy journey.' },
-  { id: 'curated_bladerunner', provider: 'tmdb', numericId: 335984, mediaType: 'movie', title: 'Blade Runner 2049', releaseYear: 2017, communityScore: 8.0, poster: './assets/fallback-synthwave.webp?v=29', aiReasoning: 'Dystopian neon city with synthwave rain.' },
-  { id: 'curated_aot', provider: 'anilist', numericId: 16498, mediaType: 'anime', title: 'Attack on Titan', releaseYear: 2013, communityScore: 8.9, poster: './assets/fallback-anime.webp?v=29', aiReasoning: 'High-stakes dark fantasy action epic.' },
-  { id: 'curated_dark', provider: 'tmdb', numericId: 70523, mediaType: 'tv', title: 'Dark', releaseYear: 2017, communityScore: 8.7, poster: './assets/fallback-thriller.webp?v=29', aiReasoning: 'Atmospheric time-looping mystery series.' },
-  { id: 'curated_spirited', provider: 'anilist', numericId: 199, mediaType: 'anime', title: 'Spirited Away', releaseYear: 2001, communityScore: 8.6, poster: './assets/fallback-anime.webp?v=29', aiReasoning: 'Dreamlike animated masterpiece.' },
-  { id: 'curated_interstellar', provider: 'tmdb', numericId: 157336, mediaType: 'movie', title: 'Interstellar', releaseYear: 2014, communityScore: 8.4, poster: './assets/fallback-odyssey.webp?v=29', aiReasoning: 'Emotional deep-space odyssey.' },
+  { id: 'curated_dune2', provider: 'tmdb', numericId: 693134, mediaType: 'movie', title: 'Dune: Part Two', releaseYear: 2024, communityScore: 8.3, poster: './assets/fallback-odyssey.webp?v=30', aiReasoning: 'Grand desert sci-fi epic with sweeping cinematography.' },
+  { id: 'curated_severance', provider: 'tmdb', numericId: 95396, mediaType: 'tv', title: 'Severance', releaseYear: 2022, communityScore: 8.7, poster: './assets/fallback-thriller.webp?v=30', aiReasoning: 'Mind-bending workplace mystery thriller.' },
+  { id: 'curated_frieren', provider: 'anilist', numericId: 154587, mediaType: 'anime', title: 'Frieren: Beyond Journey\'s End', releaseYear: 2023, communityScore: 9.1, poster: './assets/fallback-anime.webp?v=30', aiReasoning: 'Cozy bittersweet fantasy journey.' },
+  { id: 'curated_bladerunner', provider: 'tmdb', numericId: 335984, mediaType: 'movie', title: 'Blade Runner 2049', releaseYear: 2017, communityScore: 8.0, poster: './assets/fallback-synthwave.webp?v=30', aiReasoning: 'Dystopian neon city with synthwave rain.' },
+  { id: 'curated_aot', provider: 'anilist', numericId: 16498, mediaType: 'anime', title: 'Attack on Titan', releaseYear: 2013, communityScore: 8.9, poster: './assets/fallback-anime.webp?v=30', aiReasoning: 'High-stakes dark fantasy action epic.' },
+  { id: 'curated_dark', provider: 'tmdb', numericId: 70523, mediaType: 'tv', title: 'Dark', releaseYear: 2017, communityScore: 8.7, poster: './assets/fallback-thriller.webp?v=30', aiReasoning: 'Atmospheric time-looping mystery series.' },
+  { id: 'curated_spirited', provider: 'anilist', numericId: 199, mediaType: 'anime', title: 'Spirited Away', releaseYear: 2001, communityScore: 8.6, poster: './assets/fallback-anime.webp?v=30', aiReasoning: 'Dreamlike animated masterpiece.' },
+  { id: 'curated_interstellar', provider: 'tmdb', numericId: 157336, mediaType: 'movie', title: 'Interstellar', releaseYear: 2014, communityScore: 8.4, poster: './assets/fallback-odyssey.webp?v=30', aiReasoning: 'Emotional deep-space odyssey.' },
 ];
 
 function getLocalFallbackRecommendations() {
@@ -2267,7 +2270,7 @@ function renderDetailSheet() {
   const includedCollectionsCount = (state.customCollections || []).filter(
     (c) => Array.isArray(c.mediaIds) && c.mediaIds.includes(item.id)
   ).length;
-  const sliderVal = Number(item.userRating || 1);
+  const sliderVal = Number(item.userRating || 5);
   const sliderPct = Math.round(((sliderVal - 1) / 9) * 100);
 
   const animClass = state.detailAnimateOpen ? 'animate-in' : '';
@@ -2278,7 +2281,11 @@ function renderDetailSheet() {
     { bg: 'var(--col-1-bg)', fg: 'var(--col-1-fg)' },
     { bg: 'var(--col-2-bg)', fg: 'var(--col-2-fg)' },
   ];
-  const tags = Array.from(new Set([...(Array.isArray(item.genres) ? item.genres : []), ...(Array.isArray(item.vibeTags) ? item.vibeTags : [])].filter(Boolean))).slice(0, 6);
+  const rawProviders = new Set(['tmdb', 'anilist', 'jikan', 'kitsu', 'mal']);
+  const tags = Array.from(new Set([...(Array.isArray(item.genres) ? item.genres : []), ...(Array.isArray(item.vibeTags) ? item.vibeTags : [])].filter((t) => {
+    const clean = String(t || '').trim();
+    return clean && !rawProviders.has(clean.toLowerCase());
+  }))).slice(0, 6);
 
   return `
     <div class="detail-scrim ${animClass}" data-action="close-detail" aria-hidden="true"></div>
@@ -2288,20 +2295,20 @@ function renderDetailSheet() {
         <div class="detail-hero-scrim" aria-hidden="true"></div>
 
         <div class="detail-hero-top">
-          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <div class="detail-hero-top-left">
             <button type="button" class="pill-toggle-btn" style="background:var(--inactive-pill-bg); color:var(--on-inactive-pill);" data-action="close-detail">
               <span class="material-symbols-rounded rtl-flip" style="font-size:18px">arrow_back</span>
               Close
             </button>
-            <span class="detail-type-pill">${esc(typeLabel)} · ${esc(item.releaseYear || '—')}</span>
+            <span class="detail-type-pill desktop-only-pill">${esc(typeLabel)} · ${esc(item.releaseYear || '—')}</span>
           </div>
-          <div style="display:flex; align-items:center; gap:8px;">
+          <div class="detail-hero-top-right">
             <button type="button" class="pill-toggle-btn" style="background:var(--surface-container-high); color:var(--on-surface);" data-action="detail-sync" aria-label="Sync metadata">
               <span class="material-symbols-rounded" style="font-size:18px;">sync</span>
               Sync
             </button>
             ${inLib ? `
-              <button type="button" class="icon-btn-48" style="background:var(--surface-container-high); color:var(--on-surface);" data-action="remove-lib" data-id="${esc(item.id)}" aria-label="Remove from Library" title="Remove from Library">
+              <button type="button" class="icon-btn-48" style="background:var(--error-container); color:var(--on-error-container);" data-action="remove-lib" data-id="${esc(item.id)}" aria-label="Remove from Library" title="Remove from Library">
                 <span class="material-symbols-rounded" style="font-size:20px;">delete_outline</span>
               </button>
             ` : ''}
@@ -2310,13 +2317,19 @@ function renderDetailSheet() {
 
         <div class="detail-hero-main">
           <div class="detail-title-block">
+            <span class="detail-type-pill mobile-only-pill">${esc(typeLabel)} · ${esc(item.releaseYear || '—')}</span>
             <h2 id="detailTitleHeading">${esc(item.title)}</h2>
             <div class="detail-meta-row">
               <div class="detail-mono-grid">
-                <div class="detail-mono-cell">
-                  <span class="detail-mono-label">${item.mediaType === 'anime' ? 'Studio' : 'Creator'}</span>
-                  <span class="detail-mono-value">${esc(item.creator || 'Unknown')}</span>
-                </div>
+                ${(() => {
+                  const cleanCreator = String(item.creator || '').trim();
+                  const isRawProvider = ['tmdb', 'anilist', 'jikan', 'kitsu', 'mal'].includes(cleanCreator.toLowerCase());
+                  const displayCreator = (!cleanCreator || isRawProvider) ? 'Unknown' : cleanCreator;
+                  return `<div class="detail-mono-cell">
+                    <span class="detail-mono-label">${item.mediaType === 'anime' ? 'Studio' : 'Creator'}</span>
+                    <span class="detail-mono-value">${esc(displayCreator)}</span>
+                  </div>`;
+                })()}
                 <div class="detail-mono-cell">
                   <span class="detail-mono-label">Release</span>
                   <span class="detail-mono-value">${esc(item.releaseYear || '—')}${item.mediaType === 'movie' && item.runtimeMinutes ? ` · ${item.runtimeMinutes}m` : (isEpisodic && seasonCount ? ` · ${seasonCount}S` : '')}</span>
@@ -2326,9 +2339,9 @@ function renderDetailSheet() {
                   <span class="detail-mono-value">${esc(typeLabel)}${item.communityScore ? ` · ★ ${Number(item.communityScore).toFixed(1)}` : ''}</span>
                 </div>
               </div>
-              <button type="button" class="pill-toggle-btn primary" style="min-height:44px; padding:0 14px; font-size:12px;" data-action="open-detail-collection-picker" data-id="${esc(item.id)}">
+              <button type="button" class="pill-toggle-btn primary" style="min-height:44px; padding:0 14px; font-size:var(--type-body-small);" data-action="open-detail-collection-picker" data-id="${esc(item.id)}">
                 <span class="material-symbols-rounded" style="font-size:18px;">${includedCollectionsCount > 0 ? 'bookmark_added' : 'playlist_add'}</span>
-                ${includedCollectionsCount > 0 ? `In ${includedCollectionsCount} ${includedCollectionsCount === 1 ? 'List' : 'Lists'}` : '+ Add to Collection'}
+                ${includedCollectionsCount > 0 ? `In ${includedCollectionsCount} ${includedCollectionsCount === 1 ? 'List' : 'Lists'}` : 'Add to Collection'}
               </button>
             </div>
           </div>
@@ -2561,7 +2574,7 @@ function renderSettings() {
             </div>
             <div class="password-input-wrap">
               <label for="authPassInput" class="sr-only">Password</label>
-              <input id="authPassInput" class="m3-input password-input" type="${state.authPassVisible ? 'text' : 'password'}" placeholder="Password (min 6 characters)" autocomplete="current-password" value="${esc(state.authPassInput)}" ${state.authError ? 'aria-invalid="true" aria-describedby="authErrorMsg"' : ''} />
+              <input id="authPassInput" class="m3-input password-input" type="${state.authPassVisible ? 'text' : 'password'}" placeholder="Password (6+ chars)" autocomplete="current-password" value="${esc(state.authPassInput)}" ${state.authError ? 'aria-invalid="true" aria-describedby="authErrorMsg"' : ''} />
               <button
                 type="button"
                 id="authPassToggleBtn"
@@ -2865,7 +2878,7 @@ function submitQuickAdd() {
 }
 
 function renderQuickAddFab() {
-  if (state.detailItem || state.quickAddType || state.collectionPickerItem || state.tab === 'settings' || state.tab === 'home' || state.tab === 'collections' || state.tab === 'search') return '';
+  if (state.detailItem || state.quickAddType || state.collectionPickerItem || state.tab !== 'home') return '';
   return `
     ${state.fabOpen ? `<div class="fab-scrim" data-action="close-fab" aria-hidden="true"></div>` : ''}
     <div class="quick-fab-cluster" aria-label="Quick Add">
@@ -3689,10 +3702,17 @@ function bindActionEvents(scope = document) {
       } else if (act === 'run-search') {
         executeLiveSearch();
       } else if (act === 'clear-search') {
+        clearTimeout(_searchDebounce);
+        if (_searchAbort) {
+          _searchAbort.abort();
+          _searchAbort = null;
+        }
+        _searchSeq += 1;
         state.searchMode = 'fast';
         state.searchQuery = '';
         state.searchExecutedQuery = '';
         state.searchResults = [];
+        state.searchLoading = false;
         state.searchError = '';
         render();
         fetchPersonalizedRecommendations(false);

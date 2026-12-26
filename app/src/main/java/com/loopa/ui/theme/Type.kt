@@ -46,8 +46,8 @@ val PlusJakartaSansFamily = FontFamily(
 
 val JetBrainsMonoFamily = FontFamily(
     Font(R.font.jetbrains_mono_regular, FontWeight.Normal),
-    Font(R.font.jetbrains_mono_regular, FontWeight.Medium),
-    Font(R.font.jetbrains_mono_regular, FontWeight.Bold),
+    Font(R.font.jetbrains_mono_medium, FontWeight.Medium),
+    Font(R.font.jetbrains_mono_bold, FontWeight.Bold),
 )
 
 val BigShouldersThinFamily = FontFamily(
@@ -73,21 +73,21 @@ val LoopaTypography = Typography(
         fontWeight = FontWeight.Black,
         fontStyle = FontStyle.Italic,
         fontSize = 54.sp,
-        lineHeight = 52.sp,
+        lineHeight = 58.sp,
         letterSpacing = (-1.4).sp,
     ),
     displayMedium = TextStyle(
         fontFamily = SyneDisplayFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 36.sp,
-        lineHeight = 38.sp,
+        lineHeight = 40.sp,
         letterSpacing = (-0.8).sp,
     ),
     displaySmall = TextStyle(
         fontFamily = BigShouldersBlackFamily,
         fontWeight = FontWeight.Black,
-        fontSize = 44.sp,
-        lineHeight = 44.sp,
+        fontSize = 32.sp,
+        lineHeight = 36.sp,
         letterSpacing = 0.2.sp,
     ),
     headlineLarge = TextStyle(
@@ -171,7 +171,7 @@ val LoopaTypography = Typography(
     labelSmall = TextStyle(
         fontFamily = JetBrainsMonoFamily,
         fontWeight = FontWeight.Normal,
-        fontSize = 10.5.sp,
+        fontSize = 11.sp,
         lineHeight = 14.sp,
         letterSpacing = 0.5.sp,
     ),

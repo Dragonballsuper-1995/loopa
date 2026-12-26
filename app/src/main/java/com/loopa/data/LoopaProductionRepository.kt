@@ -597,7 +597,7 @@ class LoopaProductionRepository(
                                     .ifEmpty { listOf(expectedType.name) },
                                 synopsis = rec.reasoning?.takeIf { it.isNotBlank() } ?: "Personalized Gemini recommendation.",
                                 runtimeMinutes = if (expectedType == MediaType.MOVIE) 120 else if (expectedType == MediaType.ANIME) 24 else 45,
-                                communityScore = 8.4,
+                                communityScore = 0.0,
                                 watchStatus = WatchStatus.NONE,
                                 artworkKey = when (expectedType) {
                                     MediaType.ANIME -> ArtworkKey.POSTER_ANIME

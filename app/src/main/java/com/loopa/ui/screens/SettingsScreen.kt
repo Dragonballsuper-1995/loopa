@@ -186,7 +186,7 @@ fun SettingsScreen(
             .background(MaterialTheme.colorScheme.surface)
             .testTag("settings_lazy_column"),
         contentPadding = PaddingValues(
-            top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 72.dp,
+            top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 84.dp,
             bottom = contentPadding.calculateBottomPadding() + 116.dp,
         ),
         verticalArrangement = Arrangement.spacedBy(20.dp),
@@ -223,7 +223,7 @@ fun SettingsScreen(
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     Text(
-                        text = "SUPABASE CLOUD ACCOUNT & LWW SYNC",
+                        text = stringResource(R.string.settings_account_heading),
                         style = LoopaExpressiveText.MonoMetaLabel,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.semantics { heading() },
@@ -240,7 +240,7 @@ fun SettingsScreen(
                             )
                             Text(
                                 text = if (sync.isSyncing) {
-                                    "Syncing…"
+                                    stringResource(R.string.settings_account_syncing)
                                 } else {
                                     pluralStringResource(
                                         R.plurals.pending_ops_count,
@@ -294,7 +294,7 @@ fun SettingsScreen(
                         }
                     } else {
                         Text(
-                            text = "Sign in or create an account to sync your watchlist, episode checkmarks, custom collections, and Color World across Web & Android.",
+                            text = stringResource(R.string.settings_account_guest_desc),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -345,7 +345,7 @@ fun SettingsScreen(
                             ) {
                                 CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
                                 Text(
-                                    text = "Authenticating…",
+                                    text = stringResource(R.string.settings_account_authenticating),
                                     style = LoopaExpressiveText.MonoMetaLabel,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -460,7 +460,7 @@ fun SettingsScreen(
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     Text(
-                        text = "EXPRESSIVE COLOR WORLDS",
+                        text = stringResource(R.string.settings_theme_heading),
                         style = LoopaExpressiveText.MonoMetaLabel,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier
@@ -782,7 +782,7 @@ fun SettingsScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Text(
-                        text = "DATA PORTABILITY (IMPORT & EXPORT)",
+                        text = stringResource(R.string.settings_portability_heading),
                         style = LoopaExpressiveText.MonoMetaLabel,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.semantics { heading() },

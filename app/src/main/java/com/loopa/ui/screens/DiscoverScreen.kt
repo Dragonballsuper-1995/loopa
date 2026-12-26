@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -45,11 +46,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -90,7 +93,7 @@ import com.loopa.ui.components.CollectionIconChoices
 import com.loopa.ui.components.LoopaCollectionIcon
 import com.loopa.ui.components.LoopaPosterImage
 import com.loopa.ui.components.WeightMorphingStatTile
-import com.loopa.ui.components.collectionIconLabel
+import com.loopa.ui.components.collectionIconLabelRes
 import com.loopa.ui.components.themeCascadeWave
 import com.loopa.ui.theme.JetBrainsMonoFamily
 import com.loopa.ui.theme.LoopaExpressiveText
@@ -172,7 +175,7 @@ fun DiscoverScreen(
             .background(MaterialTheme.colorScheme.surface)
             .testTag("discover_lazy_column"),
         contentPadding = PaddingValues(
-            top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 72.dp,
+            top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 84.dp,
             bottom = contentPadding.calculateBottomPadding() + 116.dp,
         ),
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -364,6 +367,81 @@ fun DiscoverScreen(
             }
         }
     }
+    if (activeStatTile >= 0) {
+        val (statTitle, statItems) = when (activeStatTile) {
+            0 -> stringResource(R.string.discover_stat_movies) to uiState.catalog.filter { it.mediaType == MediaType.MOVIE && it.watchStatus == WatchStatus.COMPLETED }
+            1 -> stringResource(R.string.discover_stat_series) to uiState.catalog.filter { it.mediaType == MediaType.TV && it.watchStatus == WatchStatus.COMPLETED }
+            2 -> stringResource(R.string.discover_stat_anime) to uiState.catalog.filter { it.mediaType == MediaType.ANIME && it.watchStatus == WatchStatus.COMPLETED }
+            else -> stringResource(R.string.discover_stat_total_hours) to uiState.catalog.filter { it.watchStatus == WatchStatus.COMPLETED || it.watchedEpisodes > 0 }
+        }
+        AlertDialog(
+            onDismissRequest = { activeStatTile = -1 },
+            shape = MaterialTheme.shapes.large,
+            title = {
+                Text(
+                    text = statTitle,
+                    style = MaterialTheme.typography.headlineSmall,
+                )
+            },
+            text = {
+                if (statItems.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.discover_stat_modal_empty),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else {
+                    LazyColumn(
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp),
+                    ) {
+                        itemsIndexed(
+                            items = statItems,
+                            key = { _, item -> "stat_${item.id}" },
+                        ) { _, item ->
+                            Surface(
+                                shape = MaterialTheme.shapes.small,
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Text(
+                                        text = item.title,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    val metaText = when {
+                                        item.userRating != null -> "★ ${item.userRating}"
+                                        item.releaseYear > 0 -> "${item.releaseYear}"
+                                        else -> ""
+                                    }
+                                    if (metaText.isNotEmpty()) {
+                                        Text(
+                                            text = metaText,
+                                            style = LoopaExpressiveText.MonoMetaLabel.copy(fontFeatureSettings = "tnum"),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { activeStatTile = -1 }) {
+                    Text(stringResource(R.string.discover_stat_modal_close))
+                }
+            },
+        )
+    }
 }
 
 @Composable
@@ -531,7 +609,7 @@ private fun VisualCollectionCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Surface(
-                    shape = CircleShape,
+                    shape = RoundedCornerShape(14.dp),
                     color = accentBg,
                     contentColor = accentFg,
                 ) {
@@ -628,6 +706,7 @@ private fun InlineCreateCollectionCard(
             ) {
                 CollectionIconChoices.forEach { iconId ->
                     val selected = selectedEmoji == iconId
+                    val iconLabel = stringResource(collectionIconLabelRes(iconId))
                     Surface(
                         onClick = { selectedEmoji = iconId },
                         shape = RoundedCornerShape(14.dp),
@@ -644,7 +723,7 @@ private fun InlineCreateCollectionCard(
                         modifier = Modifier
                             .size(48.dp)
                             .semantics {
-                                this.contentDescription = collectionIconLabel(iconId)
+                                this.contentDescription = iconLabel
                                 this.selected = selected
                                 this.role = Role.RadioButton
                             }
@@ -670,17 +749,16 @@ private fun InlineCreateCollectionCard(
                 onValueChange = { name = it },
                 placeholder = { Text(stringResource(R.string.new_collection_name_hint)) },
                 singleLine = true,
-                shape = RoundedCornerShape(16.dp),
+                shape = MaterialTheme.shapes.small,
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("new_collection_name_input"),
             )
 
-            FlowRow(
+            // Swatches row + dedicated full-width Create Collection button below (LOOPA-054)
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                itemVerticalAlignment = Alignment.CenterVertically,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -741,6 +819,7 @@ private fun InlineCreateCollectionCard(
                         MaterialTheme.colorScheme.onSurfaceVariant
                     },
                     modifier = Modifier
+                        .fillMaxWidth()
                         .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                         .testTag("new_collection_confirm"),
                 ) {

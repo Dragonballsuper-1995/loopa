@@ -3,6 +3,8 @@ package com.loopa.ui.screens
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -12,6 +14,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,6 +24,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -77,6 +82,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
@@ -141,8 +147,11 @@ fun MediaDetailScreen(
 ) {
     val expressive = LoopaThemeTokens.expressive
 
+    val rawProviderNames = remember { setOf("tmdb", "anilist", "jikan", "kitsu", "mal") }
     val safeTitle = media.title.ifBlank { "Untitled" }
-    val safeCreator = media.creator.ifBlank { "Unknown" }
+    val safeCreator = media.creator.trim().takeIf {
+        it.isNotEmpty() && it.lowercase() !in rawProviderNames
+    } ?: "Unknown"
     val safeSynopsis = media.synopsis.ifBlank { "No synopsis available." }
     val safeSeasons = media.seasons
     val isWatched = media.watchStatus == WatchStatus.COMPLETED
@@ -199,16 +208,33 @@ fun MediaDetailScreen(
         }
     }
 
-    LazyColumn(
-        state = lazyListState,
+    val statusBarScrimAlpha by animateFloatAsState(
+        targetValue = if (isHeroUnderStatusBar) 0f else 1f,
+        animationSpec = tween(durationMillis = 180),
+        label = "detail_status_bar_scrim_alpha",
+    )
+    val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val statusBarScrimHeight = statusBarTop + 36.dp
+    val statusBarScrimStop = if (statusBarScrimHeight > 0.dp) {
+        (statusBarTop / statusBarScrimHeight).coerceIn(0f, 0.85f)
+    } else {
+        0f
+    }
+
+    Box(
         modifier = modifier
             .loopaSharedBounds("media_${media.id}")
             .fillMaxSize()
-            .background(surfaceColor)
-            .navigationBarsPadding()
-            .testTag("detail_lazy_column"),
-        contentPadding = PaddingValues(bottom = 40.dp),
+            .background(surfaceColor),
     ) {
+        LazyColumn(
+            state = lazyListState,
+            modifier = Modifier
+                .fillMaxSize()
+                .navigationBarsPadding()
+                .testTag("detail_lazy_column"),
+            contentPadding = PaddingValues(bottom = 40.dp),
+        ) {
         // ═══════════════════════════════════════════════════════════════════════
         // 1. SEAMLESS BACKDROP HERO (No Poster, Fades Cleanly Into Surface)
         // ═══════════════════════════════════════════════════════════════════════
@@ -364,7 +390,10 @@ fun MediaDetailScreen(
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             DetailMonoCell(
-                                label = stringResource(R.string.discover_meta_creator),
+                                label = stringResource(
+                                    if (media.mediaType == MediaType.ANIME) R.string.detail_meta_studio
+                                    else R.string.discover_meta_creator,
+                                ),
                                 value = safeCreator,
                                 inkColor = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.weight(1f, fill = false),
@@ -420,9 +449,16 @@ fun MediaDetailScreen(
                                 }
                                 Text(
                                     text = if (includedCollectionsCount > 0) {
-                                        "In $includedCollectionsCount ${if (includedCollectionsCount == 1) "List" else "Lists"}"
+                                        stringResource(
+                                            R.string.detail_add_to_list_count,
+                                            includedCollectionsCount,
+                                            stringResource(
+                                                if (includedCollectionsCount == 1) R.string.detail_list_singular
+                                                else R.string.detail_list_plural,
+                                            ),
+                                        )
                                     } else {
-                                        "Add to List"
+                                        stringResource(R.string.bento_add_to_list)
                                     },
                                     style = MaterialTheme.typography.labelMedium,
                                     maxLines = 1,
@@ -574,6 +610,7 @@ fun MediaDetailScreen(
                             onRatingSelected(snapped)
                         }
                     }
+                    val isRated = media.userRating != null || isDraggingSlider
                     Slider(
                         value = sliderDraft,
                         onValueChange = { raw ->
@@ -587,8 +624,8 @@ fun MediaDetailScreen(
                         valueRange = 1f..10f,
                         steps = 8,
                         colors = SliderDefaults.colors(
-                            thumbColor = MaterialTheme.colorScheme.primary,
-                            activeTrackColor = MaterialTheme.colorScheme.primary,
+                            thumbColor = if (isRated) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+                            activeTrackColor = if (isRated) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest,
                             inactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                         ),
                         modifier = Modifier
@@ -611,12 +648,13 @@ fun MediaDetailScreen(
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
                             text = "1",
                             style = LoopaExpressiveText.MonoMetaLabel.copy(fontFeatureSettings = "tnum"),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(4f),
                         )
                         Text(
                             text = "5",
@@ -627,6 +665,8 @@ fun MediaDetailScreen(
                             text = "10",
                             style = LoopaExpressiveText.MonoMetaLabel.copy(fontFeatureSettings = "tnum"),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.End,
+                            modifier = Modifier.weight(5f),
                         )
                     }
                 }
@@ -660,7 +700,10 @@ fun MediaDetailScreen(
                         style = LoopaExpressiveText.EditorialSynopsis,
                         color = expressive.onOrchidSheet,
                     )
-                    val tags = (media.genres + media.vibeTags).filter { it.isNotBlank() }.distinctBy { it.lowercase() }.take(6)
+                    val tags = (media.genres + media.vibeTags)
+                        .filter { it.isNotBlank() && it.trim().lowercase() !in rawProviderNames }
+                        .distinctBy { it.lowercase() }
+                        .take(6)
                     if (tags.isNotEmpty()) {
                         LazyRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -935,7 +978,11 @@ fun MediaDetailScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Text(
-                                        text = if (showAllEpisodes) "Show less" else "Show all $totalSeasonEps episodes",
+                                        text = if (showAllEpisodes) {
+                                            stringResource(R.string.detail_show_less)
+                                        } else {
+                                            stringResource(R.string.detail_show_all_episodes, totalSeasonEps)
+                                        },
                                         style = MaterialTheme.typography.labelLarge,
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
@@ -1072,7 +1119,7 @@ fun MediaDetailScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Text(
-                        text = "Cast",
+                        text = stringResource(R.string.detail_cast_heading),
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier
@@ -1095,12 +1142,30 @@ fun MediaDetailScreen(
                 }
             }
         }
+        }
+
+        // Top status-bar fade scrim once scrolled off the hero so content never collides with clock/icons
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .height(statusBarScrimHeight)
+                .graphicsLayer { alpha = statusBarScrimAlpha }
+                .background(
+                    Brush.verticalGradient(
+                        0.0f to surfaceColor,
+                        statusBarScrimStop to surfaceColor.copy(alpha = 0.96f),
+                        ((statusBarScrimStop + 1f) * 0.5f) to surfaceColor.copy(alpha = 0.58f),
+                        1.0f to Color.Transparent,
+                    ),
+                ),
+        )
     }
 
     if (showCollectionPickerDialog) {
         AlertDialog(
             onDismissRequest = { showCollectionPickerDialog = false },
-            shape = RoundedCornerShape(28.dp),
+            shape = MaterialTheme.shapes.large,
             title = {
                 Text(
                     text = stringResource(R.string.detail_collections_title),
@@ -1111,7 +1176,7 @@ fun MediaDetailScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(280.dp)
+                        .heightIn(max = 360.dp)
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
@@ -1121,7 +1186,10 @@ fun MediaDetailScreen(
                             .align(Alignment.End)
                             .testTag("detail_new_collection_toggle"),
                     ) {
-                        Text(if (showNewCollectionInline) "Hide New" else "+ New Collection")
+                        Text(
+                            if (showNewCollectionInline) stringResource(R.string.detail_hide_new)
+                            else stringResource(R.string.discover_new_collection),
+                        )
                     }
 
                     if (showNewCollectionInline) {
@@ -1144,7 +1212,7 @@ fun MediaDetailScreen(
                                 ) {
                                     if (newCollectionDraft.isEmpty()) {
                                         Text(
-                                            text = "Collection name…",
+                                            text = stringResource(R.string.detail_collection_name_hint),
                                             style = MaterialTheme.typography.bodyMedium,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
@@ -1181,7 +1249,7 @@ fun MediaDetailScreen(
                                     .defaultMinSize(minHeight = 48.dp)
                                     .testTag("detail_new_collection_confirm"),
                             ) {
-                                Text("Create & Add")
+                                Text(stringResource(R.string.detail_create_and_add))
                             }
                         }
                     }
@@ -1257,7 +1325,7 @@ fun MediaDetailScreen(
                     onClick = { showCollectionPickerDialog = false },
                     modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                 ) {
-                    Text("Done")
+                    Text(stringResource(R.string.detail_done))
                 }
             },
         )
@@ -1379,9 +1447,11 @@ private fun DetailMonoCell(
 @Composable
 private fun DetailCastCard(member: CastMember) {
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = Modifier.width(112.dp),
+        modifier = Modifier
+            .width(124.dp)
+            .heightIn(min = 192.dp),
     ) {
         Column(
             modifier = Modifier.padding(10.dp),
@@ -1424,7 +1494,7 @@ private fun DetailCastCard(member: CastMember) {
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
             if (member.character.isNotBlank()) {
@@ -1433,7 +1503,7 @@ private fun DetailCastCard(member: CastMember) {
                     style = LoopaExpressiveText.MonoMetaLabel,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }

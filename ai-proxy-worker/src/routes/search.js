@@ -48,13 +48,67 @@ export async function handleFastSearch(request, env, ctx) {
     withTimeout(searchJikan(query), 200, [])
   ]);
 
-  const tmdbList = tmdbResults.status === 'fulfilled' ? tmdbResults.value : [];
-  const aniList = aniListResults.status === 'fulfilled' ? aniListResults.value : [];
-  const kitsuList = kitsuResults.status === 'fulfilled' ? kitsuResults.value : [];
-  const jikanList = jikanResults.status === 'fulfilled' ? jikanResults.value : [];
+  const tmdbList = tmdbResults.status === 'fulfilled' && Array.isArray(tmdbResults.value) ? tmdbResults.value : [];
+  const aniList = aniListResults.status === 'fulfilled' && Array.isArray(aniListResults.value) ? aniListResults.value : [];
+  const kitsuList = kitsuResults.status === 'fulfilled' && Array.isArray(kitsuResults.value) ? kitsuResults.value : [];
+  const jikanList = jikanResults.status === 'fulfilled' && Array.isArray(jikanResults.value) ? jikanResults.value : [];
 
+  const normQuery = query.trim().toLowerCase();
+  const escapedQuery = normQuery.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const wordBoundaryRe = escapedQuery ? new RegExp(`(^|[\\s:(\\-\\[/])${escapedQuery}($|[\\s:)\\-\\]/])`) : null;
   const seen = new Set();
-  const mergedResults = [];
+  const scoredResults = [];
+
+  function computeRelevanceScore(norm, raw, provider) {
+    const title = String(norm.title || '').trim().toLowerCase();
+    let rank = 0;
+
+    // 1. Exact / prefix / word-boundary title match
+    if (title === normQuery) rank += 1000;
+    else if (title.startsWith(normQuery)) rank += 450;
+    else if (wordBoundaryRe && wordBoundaryRe.test(title)) rank += 220;
+    else if (title.includes(normQuery)) rank += 100;
+
+    // Penalize obvious parodies unless explicitly queried
+    if (!normQuery.includes('parody') && title.includes('parody')) rank -= 350;
+
+    // 2. Popularity & vote-count weighting (prevents 1-vote ★ 10.0 noise outranking classics — LOOPA-091)
+    if (provider === 'tmdb') {
+      const votesRaw = Number(raw?.vote_count);
+      const popRaw = Number(raw?.popularity);
+      const avgRaw = Number(raw?.vote_average);
+      const votes = Number.isFinite(votesRaw) && votesRaw > 0 ? votesRaw : 0;
+      const pop = Number.isFinite(popRaw) && popRaw > 0 ? popRaw : 0;
+      const avg = Number.isFinite(avgRaw) && avgRaw > 0 ? avgRaw : 0;
+      rank += Math.min(pop, 250) * 1.5;
+      rank += Math.log10(votes + 1) * 90;
+      if (votes < 20 && avg >= 9.0) rank -= 240;
+      else if (votes < 5 && votes >= 0) rank -= 60;
+      // Bayesian-smoothed rating (m = 100 votes, C = 6.5)
+      const bayes = ((votes / (votes + 100)) * avg) + ((100 / (votes + 100)) * 6.5);
+      rank += bayes * 12;
+    } else if (provider === 'anilist') {
+      const popRaw = Number(raw?.popularity);
+      const avgRaw = Number(raw?.meanScore);
+      const pop = Number.isFinite(popRaw) && popRaw > 0 ? popRaw : 0;
+      const avg = Number.isFinite(avgRaw) && avgRaw > 0 ? avgRaw / 10 : 0;
+      rank += Math.log10(pop + 1) * 65 + avg * 10;
+    } else if (provider === 'kitsu') {
+      const usersRaw = Number(raw?.attributes?.userCount);
+      const avgRaw = Number(norm.score);
+      const users = Number.isFinite(usersRaw) && usersRaw > 0 ? usersRaw : 0;
+      const avg = Number.isFinite(avgRaw) && avgRaw > 0 ? avgRaw : 0;
+      rank += Math.log10(users + 1) * 55 + avg * 8;
+    } else {
+      const membersRaw = Number(raw?.members ?? raw?.scored_by);
+      const avgRaw = Number(norm.score);
+      const members = Number.isFinite(membersRaw) && membersRaw > 0 ? membersRaw : 0;
+      const avg = Number.isFinite(avgRaw) && avgRaw > 0 ? avgRaw : 0;
+      rank += Math.log10(members + 1) * 50 + avg * 8;
+    }
+
+    return rank;
+  }
 
   // Normalize TMDB
   for (const item of tmdbList) {
@@ -63,7 +117,7 @@ export async function handleFastSearch(request, env, ctx) {
       const key = `${norm.id}_${norm.mediaType}`;
       if (!seen.has(key)) {
         seen.add(key);
-        mergedResults.push(norm);
+        scoredResults.push({ norm, rank: computeRelevanceScore(norm, item, 'tmdb') });
       }
     }
   }
@@ -75,7 +129,7 @@ export async function handleFastSearch(request, env, ctx) {
       const key = `${norm.id}_${norm.mediaType}`;
       if (!seen.has(key)) {
         seen.add(key);
-        mergedResults.push(norm);
+        scoredResults.push({ norm, rank: computeRelevanceScore(norm, item, 'anilist') });
       }
     }
   }
@@ -87,27 +141,29 @@ export async function handleFastSearch(request, env, ctx) {
       const key = `${norm.id}_${norm.mediaType}`;
       if (!seen.has(key)) {
         seen.add(key);
-        mergedResults.push(norm);
+        scoredResults.push({ norm, rank: computeRelevanceScore(norm, item, 'kitsu') });
       }
     }
   }
 
   // Normalize Jikan fallback if few results
-  if (mergedResults.length < 10) {
+  if (scoredResults.length < 10) {
     for (const item of jikanList) {
       const norm = normalizeForSearch(item, 'jikan');
       if (norm && norm.posterUrl) {
         const key = `${norm.id}_${norm.mediaType}`;
         if (!seen.has(key)) {
           seen.add(key);
-          mergedResults.push(norm);
+          scoredResults.push({ norm, rank: computeRelevanceScore(norm, item, 'jikan') });
         }
       }
     }
   }
 
+  scoredResults.sort((a, b) => b.rank - a.rank);
+
   // Limit fast search output to top 15 results for ultra-lightweight micro-payload (< 2KB)
-  const finalResults = mergedResults.slice(0, 15);
+  const finalResults = scoredResults.slice(0, 15).map((entry) => entry.norm);
   const jsonString = JSON.stringify(finalResults);
 
   const response = new Response(jsonString, {

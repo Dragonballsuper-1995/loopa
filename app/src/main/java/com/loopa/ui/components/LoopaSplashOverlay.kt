@@ -461,7 +461,12 @@ fun LoopaSplashOverlay(
                     val sparkBaseY = metrics.baselinePx - capHeightPx - sdpPx(9f) - sdpPx(6f) * easeOutCubic(sparkProgress)
                     val sparkRadius = sdpPx(6f) * (0.4f + 0.85f * s)
                     val sparkRot = 70f * sparkProgress
-                    val sparkColor = Color(0xFFFF7878).copy(alpha = s * 0.95f)
+                    val sparkBaseColor = if (isDark) {
+                        LoopaThemeTokens.expressive.coralFabBg
+                    } else {
+                        MaterialTheme.colorScheme.primary
+                    }
+                    val sparkColor = sparkBaseColor.copy(alpha = s * 0.95f)
 
                     Canvas(modifier = Modifier.fillMaxSize()) {
                         val r = sparkRadius
@@ -503,14 +508,16 @@ private fun RibbonDrawSplashBadge(
     playScale: Float,
     playAlpha: Float,
 ) {
-    val badgeBgColor = Color(0xFF260738)
-    val outerLoopColor = Color(0xFFCA94FF)
-    val innerLoopColor = Color(0xFFF5E9FF)
-    val coralColor = Color(0xFFFF7878)
+    val expressive = LoopaThemeTokens.expressive
+    val scheme = MaterialTheme.colorScheme
+    val badgeBgColor = expressive.breathingBg
+    val outerLoopColor = expressive.breathingWave
+    val innerLoopColor = expressive.onBreathing
+    val coralColor = expressive.coralFabBg
     val ringColor = if (isDark) {
-        Color(0xFFCA94FF).copy(alpha = 0.34f)
+        outerLoopColor.copy(alpha = 0.34f)
     } else {
-        Color(0xFF3A006E).copy(alpha = 0.22f)
+        scheme.primary.copy(alpha = 0.22f)
     }
 
     // Hoist reusable geometry & PathMeasure instances out of the per-frame draw loop (LOOPA-012)

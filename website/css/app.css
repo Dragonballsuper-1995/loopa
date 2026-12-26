@@ -63,7 +63,7 @@ html {
   background: var(--active-pill-bg);
   color: var(--on-active-pill);
   font-family: var(--font-body);
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 700;
   text-decoration: none;
   box-shadow: var(--shadow-elevated);
@@ -222,7 +222,7 @@ p, .text-pretty {
   color: var(--on-surface);
   font-family: var(--font-wide);
   font-weight: 800;
-  font-size: 18px;
+  font-size: 1.125rem;
   letter-spacing: -0.02em;
   flex-shrink: 0;
   background: none;
@@ -285,7 +285,7 @@ p, .text-pretty {
   border: none;
   background: transparent;
   font-family: var(--font-body);
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 600;
   color: var(--on-surface-variant);
   cursor: pointer;
@@ -293,7 +293,7 @@ p, .text-pretty {
 }
 
 .nav-link-item .material-symbols-rounded {
-  font-size: 18px;
+  font-size: 1.125rem;
   transition: transform 320ms var(--spring-bouncy);
 }
 
@@ -375,7 +375,7 @@ p, .text-pretty {
   background: var(--surface-container-lowest);
   color: var(--on-surface);
   font-family: var(--font-body);
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
   line-height: 1;
   cursor: pointer;
@@ -436,7 +436,7 @@ p, .text-pretty {
     gap: 6px;
   }
   .mobile-island-brand .nav-brand-group span:last-child {
-    font-size: 14px !important;
+    font-size: 0.875rem !important;
   }
   .mobile-island-actions {
     padding: 4px;
@@ -444,7 +444,7 @@ p, .text-pretty {
   }
   .mobile-island-actions .nav-account-pill {
     padding: 0 10px 0 7px !important;
-    font-size: 12px !important;
+    font-size: 0.75rem !important;
     gap: 4px;
   }
 }
@@ -469,7 +469,7 @@ p, .text-pretty {
 
 .mobile-bottom-pill .nav-link-item {
   padding: 8px 14px;
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 
 .main-stage {
@@ -574,13 +574,13 @@ p, .text-pretty {
   }
   .top-header-row .pill-toggle-btn {
     padding: 0 12px;
-    font-size: 11.5px;
+    font-size: 0.7188rem;
     white-space: nowrap;
   }
   .top-header-row .pill-in-pill button {
     padding: 0 12px;
     min-width: 44px;
-    font-size: 12px;
+    font-size: 0.75rem;
   }
 }
 
@@ -594,7 +594,7 @@ p, .text-pretty {
   background: color-mix(in srgb, var(--on-stage) 14%, transparent);
   color: var(--on-stage);
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: 0.7188rem;
   font-weight: 700;
   border: 1px solid color-mix(in srgb, var(--on-stage) 24%, transparent);
   cursor: pointer;
@@ -638,7 +638,7 @@ p, .text-pretty {
   background: var(--inactive-pill-bg);
   color: var(--on-inactive-pill);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 700;
   line-height: 1;
   cursor: pointer;
@@ -689,7 +689,7 @@ p, .text-pretty {
 
 .auth-actions-row .pill-toggle-btn {
   font-family: var(--font-body);
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 600;
   min-width: 120px;
   padding: 0 22px;
@@ -734,7 +734,7 @@ p, .text-pretty {
   .search-filter-strip .filter-chip {
     min-width: 44px;
     padding: 0 12px;
-    font-size: 12.5px;
+    font-size: 0.7813rem;
   }
 }
 
@@ -745,7 +745,7 @@ p, .text-pretty {
   .pill-strip .filter-chip {
     min-height: 44px;
     padding: 0 10px;
-    font-size: 12px;
+    font-size: 0.75rem;
   }
 }
 
@@ -767,7 +767,7 @@ p, .text-pretty {
   background: var(--surface-container-high);
   color: var(--on-surface);
   font-family: var(--font-body);
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 700;
   line-height: 1;
   cursor: pointer;
@@ -805,7 +805,7 @@ p, .text-pretty {
   background: transparent;
   color: var(--on-surface-variant);
   font-weight: 700;
-  font-size: 13px;
+  font-size: 0.8125rem;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -843,7 +843,7 @@ p, .text-pretty {
   width: 68px;
   height: 68px;
   margin-inline: auto;
-  border-radius: 18px;
+  border-radius: 999px;
   overflow: hidden;
   background: var(--surface-container-highest);
   display: flex;
@@ -864,7 +864,7 @@ p, .text-pretty {
   align-items: center;
   justify-content: center;
   font-family: var(--font-wide);
-  font-size: 18px;
+  font-size: 1.125rem;
   font-weight: 700;
   color: var(--on-surface-variant);
   user-select: none;
@@ -939,7 +939,7 @@ p, .text-pretty {
   color: var(--on-surface);
   font-family: var(--font-wide);
   font-weight: 700;
-  font-size: 14px;
+  font-size: 0.875rem;
   line-height: 1.25;
   text-wrap: balance;
   overflow-wrap: break-word;
@@ -949,14 +949,14 @@ p, .text-pretty {
 
 .poster-title-fallback.compact {
   padding: 8px;
-  font-size: 11px;
+  font-size: 0.6875rem;
   line-height: 1.2;
 }
 
 .poster-title-fallback.micro {
   padding: 4px;
   font-family: var(--font-body);
-  font-size: 9px;
+  font-size: 0.6875rem;
   font-weight: 700;
   line-height: 1.15;
 }
@@ -987,7 +987,7 @@ p, .text-pretty {
   background: var(--active-pill-bg);
   color: var(--on-active-pill);
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 0.6875rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -1003,9 +1003,11 @@ p, .text-pretty {
   background: rgba(11, 10, 16, 0.78);
   color: #FFFFFF;
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--type-label-small);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+  direction: ltr;
+  unicode-bidi: isolate;
 }
 
 .continue-meta {
@@ -1018,7 +1020,7 @@ p, .text-pretty {
 .continue-title {
   font-family: var(--font-body);
   font-weight: 600;
-  font-size: 14.5px;
+  font-size: 0.9063rem;
   line-height: 1.25;
   display: -webkit-box;
   -webkit-line-clamp: 1;
@@ -1029,7 +1031,7 @@ p, .text-pretty {
 
 .continue-sub {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 700;
   color: var(--on-surface-variant);
   font-variant-numeric: tabular-nums;
@@ -1058,7 +1060,7 @@ p, .text-pretty {
   background: var(--active-pill-bg);
   color: var(--on-active-pill);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 700;
   cursor: pointer;
   display: inline-flex;
@@ -1072,7 +1074,7 @@ p, .text-pretty {
   .poster-grid .tap-advance-btn {
     padding: 0 8px;
     font-family: var(--font-body);
-    font-size: 11.5px;
+    font-size: 0.7188rem;
     gap: 4px;
     white-space: nowrap;
   }
@@ -1097,12 +1099,12 @@ p, .text-pretty {
 
 .collection-card {
   position: relative;
-  height: 256px;
+  min-height: 256px;
   overflow: hidden;
   border: none;
   background: var(--surface-container-low);
   color: var(--on-surface);
-  border-radius: 28px;
+  border-radius: var(--radius-sheet);
   padding: 14px;
   display: flex;
   flex-direction: column;
@@ -1223,20 +1225,20 @@ p, .text-pretty {
 }
 
 .collection-empty-icon {
-  font-size: 32px;
+  font-size: 2rem;
   opacity: 0.72;
 }
 
 .collection-empty-cta {
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.02em;
   color: var(--on-surface-variant);
 }
 
 .stack-placeholder-emoji {
-  font-size: 24px;
+  font-size: 1.5rem;
   opacity: 0.55;
 }
 
@@ -1262,7 +1264,7 @@ p, .text-pretty {
   color: var(--col-on-accent, var(--on-surface));
   display: grid;
   place-items: center;
-  font-size: 20px;
+  font-size: 1.25rem;
   flex-shrink: 0;
 }
 
@@ -1275,17 +1277,17 @@ p, .text-pretty {
 .collection-name {
   font-family: var(--font-wide);
   font-weight: 700;
-  font-size: 15px;
-  line-height: 1.2;
+  font-size: 0.9375rem;
+  line-height: 1.25;
   display: -webkit-box;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 1;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
 
 .collection-count {
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: 0.7188rem;
   font-weight: 700;
   color: var(--on-surface-variant);
   font-variant-numeric: tabular-nums;
@@ -1316,7 +1318,7 @@ p, .text-pretty {
   border: 2px solid transparent;
   background: var(--surface-container-high);
   color: var(--on-surface-variant);
-  font-size: 20px;
+  font-size: 1.25rem;
   cursor: pointer;
   display: grid;
   place-items: center;
@@ -1342,7 +1344,7 @@ p, .text-pretty {
   border: 1.5px solid var(--outline);
   background: var(--surface);
   color: var(--on-surface);
-  font-size: 14.5px;
+  font-size: 0.9063rem;
   font-weight: 500;
 }
 
@@ -1353,7 +1355,7 @@ p, .text-pretty {
   border: 1.5px solid var(--outline);
   background: var(--surface-container-low);
   color: var(--on-surface);
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 700;
   cursor: pointer;
 }
@@ -1391,7 +1393,7 @@ p, .text-pretty {
 
 .morph-stat-tile .num {
   font-family: var(--font-tall);
-  font-size: 52px;
+  font-size: 3.25rem;
   line-height: 0.92;
   font-weight: 200;
   font-variant-numeric: tabular-nums;
@@ -1410,7 +1412,7 @@ p, .text-pretty {
 .morph-stat-tile .lbl {
   margin-top: 8px;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 700;
   letter-spacing: 0.04em;
 }
@@ -1537,7 +1539,7 @@ p, .text-pretty {
 .card-meta-title {
   font-family: var(--font-body);
   font-weight: 600;
-  font-size: 14.5px;
+  font-size: 0.9063rem;
   line-height: 1.25;
   min-height: 2.5em;
   display: -webkit-box;
@@ -1625,7 +1627,7 @@ p, .text-pretty {
   align-items: center;
   gap: 6px;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 700;
   color: var(--on-surface-variant);
   font-variant-numeric: tabular-nums;
@@ -1633,7 +1635,7 @@ p, .text-pretty {
 
 .ai-reason-blurb {
   margin: 0;
-  font-size: 12px;
+  font-size: 0.75rem;
   line-height: 1.4;
   color: var(--on-surface-variant);
   display: -webkit-box;
@@ -1718,7 +1720,7 @@ p, .text-pretty {
   outline: none;
   background: transparent;
   color: var(--on-surface);
-  font-size: 15px;
+  font-size: 0.9375rem;
   font-weight: 600;
   line-height: 1.25;
   min-width: 0;
@@ -1774,7 +1776,7 @@ p, .text-pretty {
   background: transparent;
   color: var(--on-vivid-input);
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: 0.7188rem;
   font-weight: 700;
   cursor: pointer;
 }
@@ -1791,7 +1793,7 @@ p, .text-pretty {
   border: none;
   background: var(--surface-container);
   color: var(--on-surface);
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
   line-height: 1.2;
   cursor: pointer;
@@ -1940,13 +1942,51 @@ p, .text-pretty {
   flex-wrap: nowrap;
 }
 
+.detail-hero-top-left,
+.detail-hero-top-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.mobile-only-pill {
+  display: none;
+}
+
+@media (max-width: 479px) {
+  .desktop-only-pill {
+    display: none;
+  }
+  .mobile-only-pill {
+    display: inline-flex;
+    margin-bottom: 10px;
+  }
+}
+
+/* Mobile Vibe Prompts horizontal snap rail (LOOPA-062) */
+@media (max-width: 719px) {
+  #vibePromptsStrip {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    padding-bottom: 4px;
+    -webkit-overflow-scrolling: touch;
+  }
+  #vibePromptsStrip .vibe-chip {
+    flex: 0 0 auto;
+    scroll-snap-align: start;
+    white-space: nowrap;
+  }
+}
+
 .detail-type-pill {
   padding: 6px 12px;
   border-radius: 999px;
   background: var(--active-pill-bg);
   color: var(--on-active-pill);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 700;
   letter-spacing: 0.04em;
   font-variant-numeric: tabular-nums;
@@ -1997,7 +2037,7 @@ p, .text-pretty {
 
 .detail-mono-label {
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 0.6875rem;
   font-weight: 500;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -2006,7 +2046,7 @@ p, .text-pretty {
 
 .detail-mono-value {
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 700;
   color: var(--on-surface);
   font-variant-numeric: tabular-nums;
@@ -2044,7 +2084,7 @@ p, .text-pretty {
   margin: 0;
   font-family: var(--font-editorial);
   font-weight: 400;
-  font-size: 19px;
+  font-size: 1.1875rem;
   line-height: 1.42;
   color: inherit;
 }
@@ -2053,7 +2093,7 @@ p, .text-pretty {
   padding: 6px 12px;
   border-radius: 999px;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -2061,7 +2101,7 @@ p, .text-pretty {
 
 .detail-label {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -2075,7 +2115,7 @@ p, .text-pretty {
 
 @media (max-width: 420px) {
   .detail-label {
-    font-size: 10px;
+    font-size: 0.6875rem;
     letter-spacing: 0.03em;
     white-space: nowrap;
   }
@@ -2165,7 +2205,7 @@ p, .text-pretty {
   justify-content: space-between;
   padding-inline: 6px;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 700;
   color: var(--on-surface-variant);
 }
@@ -2182,7 +2222,7 @@ p, .text-pretty {
   background: transparent;
   color: var(--on-surface);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 700;
   cursor: pointer;
   overflow: hidden;
@@ -2212,7 +2252,7 @@ p, .text-pretty {
   display: grid;
   place-items: center;
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 700;
   flex-shrink: 0;
   cursor: pointer;
@@ -2249,6 +2289,18 @@ p, .text-pretty {
   transition: transform 180ms var(--spring-quick), background-color 180ms ease;
 }
 
+@media (max-width: 599px) {
+  .world-studio-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .mini-phone-card {
+    width: 100%;
+    flex: initial;
+  }
+}
+
 .theme-pill-strip {
   flex-wrap: nowrap;
   align-items: stretch;
@@ -2268,7 +2320,7 @@ p, .text-pretty {
     height: 44px;
     min-height: 44px;
     padding: 0 10px;
-    font-size: 12.5px;
+    font-size: 0.7813rem;
     white-space: nowrap;
   }
 }
@@ -2316,7 +2368,7 @@ p, .text-pretty {
 }
 
 .mini-phone-check .material-symbols-rounded {
-  font-size: 14px;
+  font-size: 0.875rem;
   line-height: 1;
   font-variation-settings: 'FILL' 1, 'wght' 700, 'GRAD' 0, 'opsz' 20;
 }
@@ -2373,14 +2425,10 @@ p, .text-pretty {
 }
 
 .inline-error {
-  color: #C62828;
-  font-size: 12.5px;
+  color: var(--error);
+  font-size: 0.78125rem;
   font-weight: 700;
   margin: 0;
-}
-
-[data-theme="dark"] .inline-error {
-  color: #FF8A80;
 }
 
 /* Toast */
@@ -2396,7 +2444,7 @@ p, .text-pretty {
   padding: 12px 22px;
   border-radius: 999px;
   font-weight: 700;
-  font-size: 13.5px;
+  font-size: 0.8438rem;
   box-shadow: var(--shadow-elevated);
   pointer-events: none;
 }
@@ -2418,7 +2466,7 @@ p, .text-pretty {
   background: var(--active-pill-bg);
   color: var(--on-active-pill);
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 0.6875rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -2554,7 +2602,7 @@ p, .text-pretty {
   background: var(--coral-fab);
   color: var(--on-coral-fab);
   font-family: var(--font-body);
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 700;
   cursor: pointer;
   display: inline-flex;
@@ -2665,7 +2713,7 @@ p, .text-pretty {
   gap: 10px;
   text-align: start;
   cursor: pointer;
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 700;
 }
 
@@ -2764,7 +2812,7 @@ p, .text-pretty {
   background: var(--surface-container-low);
   color: var(--on-surface);
   font-family: var(--font-body);
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 700;
   line-height: 1;
   cursor: pointer;
@@ -2785,7 +2833,7 @@ p, .text-pretty {
 }
 
 .m3-dropdown-chevron {
-  font-size: 18px;
+  font-size: 1.125rem;
   transition: transform 200ms var(--spring-quick);
 }
 
@@ -2797,7 +2845,7 @@ p, .text-pretty {
   position: absolute;
   top: calc(100% + 6px);
   inset-inline-end: 0;
-  min-width: max(100%, 220px);
+  min-width: max(100%, 248px);
   max-width: calc(100vw - 36px);
   z-index: 450;
   padding: 6px;
@@ -2808,6 +2856,7 @@ p, .text-pretty {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  white-space: nowrap;
   animation: m3MenuIn 180ms var(--spring-quick) both;
 }
 
@@ -2839,7 +2888,7 @@ p, .text-pretty {
   background: transparent;
   color: var(--on-surface);
   font-family: var(--font-body);
-  font-size: 13.5px;
+  font-size: 0.8438rem;
   font-weight: 600;
   display: flex;
   align-items: center;
@@ -2952,7 +3001,7 @@ p, .text-pretty {
   gap: clamp(2px, 0.35vw, 3px);
   color: var(--on-surface);
   font-family: 'Syne', 'Plus Jakarta Sans', system-ui, sans-serif;
-  font-size: clamp(21px, 3.6vw, 26px);
+  font-size: clamp(1.3125rem, 3.6vw, 1.625rem);
   font-weight: 800;
   letter-spacing: -0.02em;
   line-height: 1;
@@ -3026,7 +3075,7 @@ p, .text-pretty {
   gap: 8px;
   padding: 2px 4px 4px;
   font-family: var(--font-wide);
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 800;
 }
 
@@ -3038,7 +3087,7 @@ p, .text-pretty {
 
 .loopa-bento-score {
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
   color: var(--on-surface-variant);
   flex-shrink: 0;
@@ -3056,7 +3105,7 @@ p, .text-pretty {
   gap: 6px;
   cursor: pointer;
   font-family: var(--font-body);
-  font-size: 12.5px;
+  font-size: 0.7813rem;
   font-weight: 700;
   text-align: left;
   transition: transform 150ms var(--spring-bouncy), background 150ms ease;

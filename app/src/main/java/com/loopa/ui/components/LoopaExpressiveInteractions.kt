@@ -21,6 +21,9 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.semantics.selected
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
@@ -271,13 +274,14 @@ fun BentoMediaMenuOverlay(
 
     val isWatched = item.watchStatus == WatchStatus.COMPLETED
     val canIncrementEp = inLibrary && item.mediaType != MediaType.MOVIE && item.totalEpisodes > 0 && !isWatched && item.watchedEpisodes < item.totalEpisodes
-    val nextRate = item.userRating?.let { if (it >= 10) 1 else it + 1 } ?: 1
-    val ratingLabel = item.userRating?.let {
-        stringResource(R.string.bento_rate_step, it, nextRate)
-    } ?: stringResource(R.string.bento_set_rate)
-    val scoreText = item.userRating?.let { "★ $it/10" } ?: "★ ${String.format(Locale.US, "%.1f", item.communityScore)}"
+    val scoreText = item.userRating?.let { "★ $it/10" } ?: if (item.communityScore.isFinite() && item.communityScore > 0.0) {
+        "★ ${String.format(Locale.US, "%.1f", item.communityScore)}"
+    } else {
+        "—"
+    }
     val dismissLabel = stringResource(R.string.cd_dismiss_menu)
 
+    // Deduplicated Bento actions (LOOPA-049): no redundant "Complete" alongside "Mark Watched"
     val actions = listOf(
         BentoActionItem(
             label = if (canIncrementEp) {
@@ -294,11 +298,6 @@ fun BentoMediaMenuOverlay(
             },
         ),
         BentoActionItem(
-            label = ratingLabel,
-            icon = Icons.Rounded.Star,
-            onClick = { onQuickRate(item, nextRate) },
-        ),
-        BentoActionItem(
             label = if (hasCustomCollections) {
                 stringResource(R.string.bento_collection)
             } else {
@@ -306,15 +305,6 @@ fun BentoMediaMenuOverlay(
             },
             icon = Icons.Rounded.FolderOpen,
             onClick = { onCycleOrAddCollection(item) },
-        ),
-        BentoActionItem(
-            label = if (isWatched) {
-                stringResource(R.string.bento_to_watching)
-            } else {
-                stringResource(R.string.bento_complete)
-            },
-            icon = if (isWatched) Icons.Rounded.Replay else Icons.Rounded.CheckCircle,
-            onClick = { onToggleWatched(item) },
         ),
         BentoActionItem(
             label = stringResource(R.string.bento_view_details),
@@ -335,7 +325,7 @@ fun BentoMediaMenuOverlay(
         ),
     )
 
-    val menuWidthDp = 248.dp
+    val menuWidthDp = 280.dp
     val menuWidthPx = with(density) { menuWidthDp.toPx() }
     val gapPx = with(density) { 10.dp.toPx() }
     val padPx = with(density) { 12.dp.toPx() }
@@ -425,6 +415,44 @@ fun BentoMediaMenuOverlay(
                     )
                 }
 
+                // Inline 1-tap quick-rate row (replaces awkward 10-press stepper — LOOPA-049)
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text(
+                        text = stringResource(R.string.bento_quick_rate_label),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = scheme.onSurfaceVariant,
+                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        listOf(5, 7, 8, 9, 10).forEach { r ->
+                            val isActiveRate = item.userRating == r
+                            Surface(
+                                onClick = {
+                                    onQuickRate(item, r)
+                                    onDismiss()
+                                },
+                                shape = CircleShape,
+                                color = if (isActiveRate) expressive.activePillBg else scheme.surfaceContainer,
+                                contentColor = if (isActiveRate) expressive.onActivePill else scheme.onSurface,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .semantics { selected = isActiveRate },
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(
+                                        text = "$r",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
                 actions.chunked(2).forEach { pair ->
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -436,7 +464,7 @@ fun BentoMediaMenuOverlay(
                                     act.onClick()
                                     onDismiss()
                                 },
-                                shape = RoundedCornerShape(16.dp),
+                                shape = MaterialTheme.shapes.small,
                                 color = when {
                                     act.isHero -> expressive.stageBg
                                     act.isDanger -> expressive.coralFabBg

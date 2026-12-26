@@ -17,10 +17,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
@@ -53,10 +57,21 @@ fun LoopaPosterImage(
 
     val grayscaleFilter = remember(duotoneTint) {
         if (duotoneTint != null) {
-            val matrix = ColorMatrix().apply {
+            val contrast = 1.08f
+            val translate = (-0.5f * contrast + 0.5f) * 255f
+            val satMatrix = ColorMatrix().apply {
                 setToSaturation(0.18f)
             }
-            ColorFilter.colorMatrix(matrix)
+            val contrastMatrix = ColorMatrix(
+                floatArrayOf(
+                    contrast, 0f, 0f, 0f, translate,
+                    0f, contrast, 0f, 0f, translate,
+                    0f, 0f, contrast, 0f, translate,
+                    0f, 0f, 0f, 1f, 0f,
+                ),
+            )
+            satMatrix.timesAssign(contrastMatrix)
+            ColorFilter.colorMatrix(satMatrix)
         } else null
     }
 
@@ -69,21 +84,28 @@ fun LoopaPosterImage(
         contentAlignment = Alignment.Center,
     ) {
         if (!showFallbackTitle) {
+            val duotoneModifier = if (duotoneTint != null) {
+                Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                    .drawWithContent {
+                        drawContent()
+                        drawRect(
+                            color = duotoneTint.copy(alpha = 0.42f),
+                            blendMode = BlendMode.Multiply,
+                        )
+                    }
+            } else {
+                Modifier.fillMaxSize()
+            }
             AsyncImage(
                 model = cleanUrl,
                 contentDescription = contentDescription,
                 contentScale = ContentScale.Crop,
                 colorFilter = grayscaleFilter,
                 onError = { loadFailed = true },
-                modifier = Modifier.fillMaxSize(),
+                modifier = duotoneModifier,
             )
-            if (duotoneTint != null) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(duotoneTint.copy(alpha = 0.38f)),
-                )
-            }
         } else if (showFallbackTitleText) {
             val displayTitle = title.ifBlank { contentDescription }.ifBlank { "Untitled" }
             val titleStyle = if (compactFallback) {

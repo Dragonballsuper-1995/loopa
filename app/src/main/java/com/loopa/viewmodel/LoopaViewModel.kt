@@ -683,6 +683,7 @@ class LoopaViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val safeSeasons = seasonsCount.coerceIn(1, 50)
             val safeEpsPerSeason = episodesPerSeason.coerceIn(1, 200)
+            val autoCollectionId = resolveAutoCollectionId(mediaType, uiState.value.customCollections)
             val created = if (mediaType != MediaType.MOVIE && safeSeasons > 1) {
                 val now = System.currentTimeMillis()
                 val generatedId = ((now and 0x7FFFFFFF).toInt()).coerceAtLeast(1)
@@ -725,9 +726,19 @@ class LoopaViewModel(application: Application) : AndroidViewModel(application) {
                     totalSeasons = safeSeasons,
                     updatedAtMillis = now,
                 )
-                syncRepo().addExternalMediaToLibrary(item, status)
+                syncRepo().addExternalMediaToLibrary(item, status, autoCollectionId)
             } else {
-                syncRepo().addCustomMedia(title, mediaType, year, totalEpisodes, status)
+                val added = syncRepo().addCustomMedia(title, mediaType, year, totalEpisodes, status)
+                if (autoCollectionId != null) {
+                    val alreadyInCol = uiState.value.customCollections
+                        .firstOrNull { it.id == autoCollectionId }
+                        ?.mediaIds
+                        ?.contains(added.id) == true
+                    if (!alreadyInCol) {
+                        syncRepo().toggleMediaInCollection(autoCollectionId, added.id)
+                    }
+                }
+                added
             }
             _selectedMediaId.value = created.id
             _events.emit(LoopaUiEvent.ShowMessage(toastText))

@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -33,6 +34,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -76,6 +78,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
@@ -260,11 +263,7 @@ fun LoopaAppShell(
         val isExpanded = maxWidth >= 840.dp
         val isMedium = maxWidth >= 600.dp && maxWidth < 840.dp
         val useRail = isMedium || isExpanded
-        val showCoralFab = !isDetailRoute &&
-            currentRoute != ROUTE_SETTINGS &&
-            currentRoute != ROUTE_MY_LISTS &&
-            currentRoute != ROUTE_DISCOVER &&
-            currentRoute != ROUTE_SEARCH
+        val showCoralFab = currentRoute == ROUTE_DISCOVER
 
         fun openMediaDetail(mediaId: String) {
             fabExpanded = false
@@ -282,11 +281,7 @@ fun LoopaAppShell(
             }
         }
 
-        val isDarkTheme = when (uiState.themePreferences.themeMode) {
-            ThemeMode.DARK -> true
-            ThemeMode.LIGHT -> false
-            ThemeMode.SYSTEM -> isSystemInDarkTheme()
-        }
+        val isDarkTheme = LoopaThemeTokens.isDark
         val hazeState = rememberHazeState()
         val cascadeController = rememberThemeCascadeController()
         val bentoMenuController = remember { BentoMediaMenuController() }
@@ -310,14 +305,6 @@ fun LoopaAppShell(
                     .hazeSource(state = hazeState),
                 containerColor = MaterialTheme.colorScheme.surface,
                 contentWindowInsets = WindowInsets(0, 0, 0, 0),
-                snackbarHost = {
-                    SnackbarHost(
-                        hostState = snackbarHostState,
-                        modifier = Modifier
-                            .navigationBarsPadding()
-                            .padding(bottom = if (!useRail && !isDetailRoute) 76.dp else 0.dp),
-                    )
-                },
             ) { innerPadding ->
                 Row(modifier = Modifier.fillMaxSize()) {
                     Box(
@@ -400,6 +387,21 @@ fun LoopaAppShell(
             }
 
             if (!isDetailRoute) {
+                // Subtle top fade scrim behind split floating islands so scrolled text doesn't peek sharply (LOOPA-048)
+                val scrimBase = MaterialTheme.colorScheme.surface
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .height(WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 80.dp)
+                        .background(
+                            Brush.verticalGradient(
+                                0.0f to scrimBase.copy(alpha = 0.94f),
+                                0.58f to scrimBase.copy(alpha = 0.72f),
+                                1.0f to Color.Transparent,
+                            ),
+                        ),
+                )
                 SplitFloatingTopIslands(
                     isExpandedLayout = useRail,
                     isDarkTheme = isDarkTheme,
@@ -447,6 +449,18 @@ fun LoopaAppShell(
                     modifier = Modifier.fillMaxSize(),
                 )
             }
+
+            // Drawn above floating nav pill and coral FAB so feedback toasts are never obscured
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(
+                        bottom = if (!useRail && !isDetailRoute) 92.dp else 16.dp,
+                        end = if (showCoralFab) 76.dp else 0.dp,
+                    ),
+            )
 
             bentoMenuController.activeItem?.let { menuItem ->
                 val inLibrary = uiState.catalog.any { it.id == menuItem.id }
@@ -499,6 +513,7 @@ fun LoopaAppShell(
             pendingBentoCollectionMedia?.let { target ->
                 AlertDialog(
                     onDismissRequest = { pendingBentoCollectionMedia = null },
+                    shape = MaterialTheme.shapes.large,
                     title = { Text(target.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     text = {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -532,7 +547,7 @@ fun LoopaAppShell(
                     },
                     confirmButton = {
                         TextButton(onClick = { pendingBentoCollectionMedia = null }) {
-                            Text(stringResource(android.R.string.cancel))
+                            Text(stringResource(R.string.new_collection_cancel))
                         }
                     },
                 )
@@ -998,7 +1013,7 @@ private fun QuickLogDialog(
                     )
                 },
                 enabled = title.isNotBlank(),
-                shape = RoundedCornerShape(16.dp),
+                shape = MaterialTheme.shapes.small,
                 modifier = Modifier
                     .defaultMinSize(minHeight = 48.dp)
                     .testTag("quick_log_confirm"),

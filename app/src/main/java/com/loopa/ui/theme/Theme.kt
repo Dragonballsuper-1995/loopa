@@ -46,19 +46,50 @@ fun LoopaTheme(
         loopaColorScheme(preferences.palette, darkTheme)
     }
 
-    // When Android 12+ Dynamic Color is enabled, harmonize primary stage & pills with wallpaper tones
+    // When Android 12+ Dynamic Color is enabled, harmonize expressive tokens with wallpaper tones
     val expressive = if (preferences.useDynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         baseExpressive.copy(
             stageBg = colorScheme.primaryContainer,
             onStage = colorScheme.onPrimaryContainer,
+            stageSubtle = colorScheme.secondaryContainer,
             activePillBg = colorScheme.primary,
             onActivePill = colorScheme.onPrimary,
+            inactivePillBg = colorScheme.surfaceContainerLowest,
+            onInactivePill = colorScheme.onSurface,
+            breathingBg = colorScheme.inverseSurface,
+            onBreathing = colorScheme.inverseOnSurface,
+            breathingWave = colorScheme.inversePrimary,
+            breathingWaveTrack = colorScheme.outlineVariant,
+            orchidSheetBg = colorScheme.surfaceContainerLow,
+            onOrchidSheet = colorScheme.onSurface,
+            royalSquircleBg = colorScheme.primary,
+            onRoyalSquircle = colorScheme.onPrimary,
+            scrubberTrack = colorScheme.surfaceContainerHighest,
+            scrubberThumb = colorScheme.primary,
             toolbarBg = colorScheme.primaryContainer,
             onToolbar = colorScheme.onPrimaryContainer,
             splitButtonBg = colorScheme.primary,
             onSplitButton = colorScheme.onPrimary,
-            royalSquircleBg = colorScheme.primary,
-            onRoyalSquircle = colorScheme.onPrimary,
+            coralFabBg = colorScheme.tertiaryContainer,
+            onCoralFab = colorScheme.onTertiaryContainer,
+            deckHeroBg = colorScheme.primaryContainer,
+            onDeckHero = colorScheme.onPrimaryContainer,
+            deckMidBg = colorScheme.secondaryContainer,
+            onDeckMid = colorScheme.onSecondaryContainer,
+            deckLowBg = colorScheme.tertiaryContainer,
+            onDeckLow = colorScheme.onTertiaryContainer,
+            cobaltCardBg = colorScheme.secondary,
+            cobaltAccent = colorScheme.tertiary,
+            onCobaltCard = colorScheme.onSecondary,
+            statActiveBg = colorScheme.tertiary,
+            onStatActive = colorScheme.onTertiary,
+            statInactiveBg = colorScheme.surfaceContainerLow,
+            onStatInactive = colorScheme.onSurfaceVariant,
+            stickerBg = colorScheme.secondary,
+            onSticker = colorScheme.onSecondary,
+            duotoneTint = colorScheme.primary,
+            vividInputBarBg = colorScheme.secondaryContainer,
+            onVividInputBar = colorScheme.onSecondaryContainer,
         )
     } else {
         baseExpressive
