@@ -120,6 +120,15 @@ const SBAuth = {
         }
     },
 
+    async getAccessToken() {
+        try {
+            const session = await this.getSession();
+            return session?.access_token || null;
+        } catch {
+            return null;
+        }
+    },
+
     async updateUserMetadata(patch) {
         const user = await this.getUser();
         if (!user) return null;

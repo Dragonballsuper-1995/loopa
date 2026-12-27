@@ -27,7 +27,8 @@ export function getCorsHeaders(request, isPublic = false) {
     return {
       'Access-Control-Allow-Origin': '*',
       'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Loopa-Client-Key',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Loopa-Client-Key, X-Turnstile-Token, X-Loopa-Session',
+      'Access-Control-Expose-Headers': 'Retry-After, X-RateLimit-Limit, X-RateLimit-Remaining',
       'Access-Control-Max-Age': '86400',
     };
   }
@@ -43,7 +44,8 @@ export function getCorsHeaders(request, isPublic = false) {
   return {
     'Access-Control-Allow-Origin': activeOrigin,
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Loopa-Client-Key',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Loopa-Client-Key, X-Turnstile-Token, X-Loopa-Session',
+    'Access-Control-Expose-Headers': 'Retry-After, X-RateLimit-Limit, X-RateLimit-Remaining',
     'Access-Control-Max-Age': '86400',
     'Vary': 'Origin',
   };

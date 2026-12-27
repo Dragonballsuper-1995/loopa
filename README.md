@@ -24,6 +24,8 @@
 
 **Loopa** is a cross-platform watchlist, episode tracker, and discovery app for **movies**, **TV series**, and **anime**. It unifies **TMDB**, **AniList**, **Kitsu**, and **Jikan**, pairs exact search with **Gemini AI** vibe recommendations, and syncs across Android and Web in real time via **Supabase**.
 
+> **Important — V3.3 → V3.4 Upgrade Notice (Signing Key Rotation):** Starting with **V3.4**, the Android APK uses a new release signing key. Because Android cannot update in place across different signing certificates, users upgrading from **V3.3** or earlier should **back up or sync their library first** (*Settings → Data Portability* export or *Sign In*), **uninstall V3.3**, and then **install V3.4**. Future releases (`V3.5+`) will share this key and update normally.
+
 ---
 
 ## Features

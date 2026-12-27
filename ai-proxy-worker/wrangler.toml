@@ -8,4 +8,14 @@ compatibility_date = "2024-07-11"
 # OPENROUTER_API_KEY
 # TMDB_API_KEY
 # LOOPA_CLIENT_KEY
+# Optional dual-mode auth & rate-limit secrets/vars:
+# SUPABASE_JWT_SECRET
+# SUPABASE_JWT_ISSUER
+# TURNSTILE_SECRET_KEY
+# SESSION_SECRET
+# ALLOW_LEGACY_CLIENT_KEY (set "false" after full cutover)
+# RATE_LIMIT_WINDOW_SEC (default 60)
+# RATE_LIMIT_SEMANTIC_MAX (default 12)
+# RATE_LIMIT_RECOMMENDATIONS_MAX (default 12)
+# RATE_LIMIT_FAST_MAX (default 60)
 

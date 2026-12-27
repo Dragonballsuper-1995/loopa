@@ -71,6 +71,23 @@ const API = {
 
     // ── Private fetch helpers ────────────────────────────────────────────────
 
+    async _proxyHeaders(extra = {}) {
+        const headers = { ...extra };
+        if (typeof window !== 'undefined' && window.SBAuth?.getAccessToken) {
+            try {
+                const token = await window.SBAuth.getAccessToken();
+                if (token) {
+                    headers['Authorization'] = `Bearer ${token}`;
+                }
+            } catch {}
+        }
+        // Keep legacy X-Loopa-Client-Key for guest mode & zero-downtime JWT rollout
+        if (CONFIG.CLIENT_KEY) {
+            headers['X-Loopa-Client-Key'] = CONFIG.CLIENT_KEY;
+        }
+        return headers;
+    },
+
     async _tmdb(endpoint, params = {}) {
         const cacheKey = `tmdb:${endpoint}:${JSON.stringify(params)}`;
         const cached = this._cacheGet(cacheKey);
@@ -81,9 +98,7 @@ const API = {
         url.searchParams.set('_cv', '2');
         Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
         const res = await fetch(url.toString(), {
-            headers: {
-                'X-Loopa-Client-Key': CONFIG.CLIENT_KEY
-            }
+            headers: await this._proxyHeaders()
         });
         if (!res.ok) throw new Error(`TMDB ${res.status} on ${endpoint}`);
         const data = await res.json();
@@ -512,7 +527,7 @@ const API = {
             url.searchParams.set('_cv', '2');
             const res = await fetch(url.toString(), {
                 signal,
-                headers: CONFIG.CLIENT_KEY ? { 'X-Loopa-Client-Key': CONFIG.CLIENT_KEY } : {},
+                headers: await this._proxyHeaders(),
             });
             if (res.ok) {
                 const data = await res.json();
@@ -555,7 +570,7 @@ const API = {
             url.searchParams.set('_cv', '2');
             const res = await fetch(url.toString(), {
                 signal,
-                headers: CONFIG.CLIENT_KEY ? { 'X-Loopa-Client-Key': CONFIG.CLIENT_KEY } : {},
+                headers: await this._proxyHeaders(),
             });
             if (res.ok) {
                 anySucceeded = true;
@@ -583,10 +598,7 @@ const API = {
             const res = await fetch(recUrl, {
                 method: 'POST',
                 signal,
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-Loopa-Client-Key': CONFIG.CLIENT_KEY
-                },
+                headers: await this._proxyHeaders({ 'Content-Type': 'application/json' }),
                 body: JSON.stringify({ prompt })
             });
             if (res.ok) {
@@ -717,7 +729,7 @@ const API = {
             if (provider) url.searchParams.set('provider', provider);
 
             const res = await fetch(url.toString(), {
-                headers: CONFIG.CLIENT_KEY ? { 'X-Loopa-Client-Key': CONFIG.CLIENT_KEY } : {},
+                headers: await this._proxyHeaders(),
             });
             if (res.ok) {
                 const data = await res.json();
@@ -842,10 +854,7 @@ const API = {
 
         const res = await fetch(targetUrl, {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-Loopa-Client-Key': CONFIG.CLIENT_KEY,
-            },
+            headers: await this._proxyHeaders({ 'Content-Type': 'application/json' }),
             body: JSON.stringify(payload),
         });
         if (!res.ok) throw new Error(`Recommendations Proxy Error: ${res.status}`);
@@ -929,10 +938,7 @@ const API = {
             const targetUrl = CONFIG.RECOMMENDATIONS_URL || CONFIG.AI_PROXY_URL;
             const res = await fetch(targetUrl, {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-Loopa-Client-Key': CONFIG.CLIENT_KEY
-                },
+                headers: await this._proxyHeaders({ 'Content-Type': 'application/json' }),
                 body: JSON.stringify({ prompt }),
             });
 

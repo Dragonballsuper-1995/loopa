@@ -1,13 +1,13 @@
-import { loadLocale, t, toggleDirection, setDirection, getDirection } from './i18n.js?v=33';
-import { exportToJson, exportToCsv, parseImportPayload, downloadFile } from './portability.js?v=33';
-import { LoopaBackendAdapter, DefaultLoopaBackendAdapter, DEFAULT_CUSTOM_COLLECTIONS } from './backend-adapter.js?v=33';
+import { loadLocale, t, toggleDirection, setDirection, getDirection } from './i18n.js?v=34';
+import { exportToJson, exportToCsv, parseImportPayload, downloadFile } from './portability.js?v=34';
+import { LoopaBackendAdapter, DefaultLoopaBackendAdapter, DEFAULT_CUSTOM_COLLECTIONS } from './backend-adapter.js?v=34';
 import {
   COLLECTION_ICON_IDS,
   DEFAULT_COLLECTION_ICON,
   normalizeCollectionIcon,
   getCollectionIconLabel,
   renderCollectionIconSvg,
-} from './collection-icons.js?v=33';
+} from './collection-icons.js?v=34';
 import {
   esc,
   formatTitlesCount,
@@ -18,20 +18,25 @@ import {
   todayIsoDate,
   formatDiaryDisplayDate,
   renderLoopaBrandMark,
-} from './dom-utils.js?v=33';
+} from './dom-utils.js?v=34';
 import {
   pushOrReplaceHistory,
   popHistoryIfMatching,
   runWithViewTransition,
   parseLocationHash,
-} from './router.js?v=33';
+} from './router.js?v=34';
 import {
+  cssEscapeVal,
   captureFocusDescriptor,
   restoreFocusDescriptor,
   getFocusableElements,
   setAppShellInert,
   releaseInertIfNoOpenModal,
-} from './modals.js?v=33';
+} from './modals.js?v=34';
+import { renderHome as renderHomeView } from './views/home.js?v=34';
+import { renderSearch as renderSearchView, renderSearchResultsBody as renderSearchResultsBodyView } from './views/search.js?v=34';
+import { renderDetailSheet as renderDetailSheetView } from './views/detail.js?v=34';
+import { renderSettings as renderSettingsView } from './views/settings.js?v=34';
 
 const root = typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : {});
 const storage = (() => {
@@ -1404,14 +1409,14 @@ async function loadSeasonForDetail(item, seasonNumber) {
 }
 
 const BUILTIN_CURATED_PICKS = [
-  { id: 'curated_dune2', provider: 'tmdb', numericId: 693134, mediaType: 'movie', title: 'Dune: Part Two', releaseYear: 2024, communityScore: 8.3, poster: './assets/fallback-odyssey.webp?v=33', aiReasoning: 'Grand desert sci-fi epic with sweeping cinematography.' },
-  { id: 'curated_severance', provider: 'tmdb', numericId: 95396, mediaType: 'tv', title: 'Severance', releaseYear: 2022, communityScore: 8.7, poster: './assets/fallback-thriller.webp?v=33', aiReasoning: 'Mind-bending workplace mystery thriller.' },
-  { id: 'curated_frieren', provider: 'anilist', numericId: 154587, mediaType: 'anime', title: 'Frieren: Beyond Journey\'s End', releaseYear: 2023, communityScore: 9.1, poster: './assets/fallback-anime.webp?v=33', aiReasoning: 'Cozy bittersweet fantasy journey.' },
-  { id: 'curated_bladerunner', provider: 'tmdb', numericId: 335984, mediaType: 'movie', title: 'Blade Runner 2049', releaseYear: 2017, communityScore: 8.0, poster: './assets/fallback-synthwave.webp?v=33', aiReasoning: 'Dystopian neon city with synthwave rain.' },
-  { id: 'curated_aot', provider: 'anilist', numericId: 16498, mediaType: 'anime', title: 'Attack on Titan', releaseYear: 2013, communityScore: 8.9, poster: './assets/fallback-anime.webp?v=33', aiReasoning: 'High-stakes dark fantasy action epic.' },
-  { id: 'curated_dark', provider: 'tmdb', numericId: 70523, mediaType: 'tv', title: 'Dark', releaseYear: 2017, communityScore: 8.7, poster: './assets/fallback-thriller.webp?v=33', aiReasoning: 'Atmospheric time-looping mystery series.' },
-  { id: 'curated_spirited', provider: 'anilist', numericId: 199, mediaType: 'anime', title: 'Spirited Away', releaseYear: 2001, communityScore: 8.6, poster: './assets/fallback-anime.webp?v=33', aiReasoning: 'Dreamlike animated masterpiece.' },
-  { id: 'curated_interstellar', provider: 'tmdb', numericId: 157336, mediaType: 'movie', title: 'Interstellar', releaseYear: 2014, communityScore: 8.4, poster: './assets/fallback-odyssey.webp?v=33', aiReasoning: 'Emotional deep-space odyssey.' },
+  { id: 'curated_dune2', provider: 'tmdb', numericId: 693134, mediaType: 'movie', title: 'Dune: Part Two', releaseYear: 2024, communityScore: 8.3, poster: './assets/fallback-odyssey.webp?v=34', aiReasoning: 'Grand desert sci-fi epic with sweeping cinematography.' },
+  { id: 'curated_severance', provider: 'tmdb', numericId: 95396, mediaType: 'tv', title: 'Severance', releaseYear: 2022, communityScore: 8.7, poster: './assets/fallback-thriller.webp?v=34', aiReasoning: 'Mind-bending workplace mystery thriller.' },
+  { id: 'curated_frieren', provider: 'anilist', numericId: 154587, mediaType: 'anime', title: 'Frieren: Beyond Journey\'s End', releaseYear: 2023, communityScore: 9.1, poster: './assets/fallback-anime.webp?v=34', aiReasoning: 'Cozy bittersweet fantasy journey.' },
+  { id: 'curated_bladerunner', provider: 'tmdb', numericId: 335984, mediaType: 'movie', title: 'Blade Runner 2049', releaseYear: 2017, communityScore: 8.0, poster: './assets/fallback-synthwave.webp?v=34', aiReasoning: 'Dystopian neon city with synthwave rain.' },
+  { id: 'curated_aot', provider: 'anilist', numericId: 16498, mediaType: 'anime', title: 'Attack on Titan', releaseYear: 2013, communityScore: 8.9, poster: './assets/fallback-anime.webp?v=34', aiReasoning: 'High-stakes dark fantasy action epic.' },
+  { id: 'curated_dark', provider: 'tmdb', numericId: 70523, mediaType: 'tv', title: 'Dark', releaseYear: 2017, communityScore: 8.7, poster: './assets/fallback-thriller.webp?v=34', aiReasoning: 'Atmospheric time-looping mystery series.' },
+  { id: 'curated_spirited', provider: 'anilist', numericId: 199, mediaType: 'anime', title: 'Spirited Away', releaseYear: 2001, communityScore: 8.6, poster: './assets/fallback-anime.webp?v=34', aiReasoning: 'Dreamlike animated masterpiece.' },
+  { id: 'curated_interstellar', provider: 'tmdb', numericId: 157336, mediaType: 'movie', title: 'Interstellar', releaseYear: 2014, communityScore: 8.4, poster: './assets/fallback-odyssey.webp?v=34', aiReasoning: 'Emotional deep-space odyssey.' },
 ];
 
 function getLocalFallbackRecommendations() {
@@ -1550,7 +1555,7 @@ function updateSearchRegionIfActive() {
   const region = document.getElementById('searchResultsRegion');
   const liveStatus = document.getElementById('searchLiveStatus');
   if (region && state.tab === 'search') {
-    region.innerHTML = renderSearchResultsBody();
+    region.innerHTML = renderSearchResultsBodyView(getViewContext());
     bindActionEvents(region);
     if (liveStatus) {
       const q = state.searchQuery.trim();
@@ -1716,165 +1721,22 @@ function renderM3Dropdown({ id, value, options, ariaLabel, fullWidth = false }) 
   `;
 }
 
-function renderCollectionDetail(collection) {
-  const isDefaultCol = DEFAULT_COLLECTION_IDS.has(collection.id);
-  let items = [...collection.items];
-
-  if (!isDefaultCol && state.collectionFormatFilter !== 'all') {
-    items = items.filter((i) => i.mediaType === state.collectionFormatFilter);
-  }
-  if (state.collectionWatchedFilter === 'watched') {
-    items = items.filter((i) => i.watchStatus === 'completed');
-  }
-
-  items.sort((a, b) => {
-    if (state.collectionSort === 'score') return (b.communityScore || 0) - (a.communityScore || 0);
-    if (state.collectionSort === 'rating') return (b.userRating || 0) - (a.userRating || 0);
-    if (state.collectionSort === 'year') return (b.releaseYear || 0) - (a.releaseYear || 0);
-    if (state.collectionSort === 'title') return String(a.title).localeCompare(String(b.title));
-    return (b.updatedAt || 0) - (a.updatedAt || 0);
-  });
-
-  const colMorphClass = state.collectionAnimateOpen ? 'morph-emerge' : '';
-  const colMorphStyle = state.collectionAnimateOpen
-    ? `style="--morph-x:${state.morphOrigin.x}; --morph-y:${state.morphOrigin.y};"`
-    : '';
-
-  const sortOptions = [
-    { value: 'recent', label: 'Sort: Recently Updated' },
-    { value: 'score', label: 'Sort: Highest Score' },
-    { value: 'rating', label: 'Sort: My Rating' },
-    { value: 'year', label: 'Sort: Release Year' },
-    { value: 'title', label: 'Sort: Title A–Z' },
-  ];
-
-  return `
-    <div id="collectionDetailStage" class="stage-container ${colMorphClass}" ${colMorphStyle}>
-      <section class="top-header-band">
-        <div class="top-header-row">
-          <button type="button" class="pill-toggle-btn" data-action="close-collection">
-            <span class="material-symbols-rounded rtl-flip" style="font-size:18px">arrow_back</span>
-            Back
-          </button>
-          <div class="header-actions">
-            <button type="button" class="pill-toggle-btn primary" data-action="open-quick-add">
-              <span class="material-symbols-rounded" style="font-size:18px">add</span>
-              Quick Log
-            </button>
-            <div class="pill-in-pill">
-              <button type="button" class="${state.collectionViewMode === 'grid' ? 'active' : ''}" data-action="col-view-mode" data-val="grid">Grid</button>
-              <button type="button" class="${state.collectionViewMode === 'list' ? 'active' : ''}" data-action="col-view-mode" data-val="list">List</button>
-            </div>
-            ${!isDefaultCol ? `
-              <button type="button" class="pill-toggle-btn" data-action="request-delete-col" data-col-id="${esc(collection.id)}" aria-label="Delete collection">
-                <span class="material-symbols-rounded" style="font-size:18px">delete</span>
-                Delete
-              </button>
-            ` : ''}
-          </div>
-        </div>
-        <div style="display:flex; align-items:center; gap:14px;">
-          <span class="collection-emoji" style="width:54px; height:54px; background:var(--inactive-pill-bg);">${renderCollectionIconSvg(collection.emoji, { size: 28 })}</span>
-          <div>
-            <h1 style="margin:0; font-family:var(--font-wide); font-weight:700; font-size:clamp(1.5rem, 3.5vw, 2.2rem);">My Lists · ${esc(collection.name)}</h1>
-            <div class="tabular" style="font-family:var(--font-mono); font-size:12px; font-weight:700; opacity:0.85;">${formatTitlesCount(items.length)}</div>
-          </div>
-        </div>
-      </section>
-
-      <section style="display:flex; flex-wrap:wrap; justify-content:space-between; gap:12px; align-items:center;">
-        <div class="pill-strip">
-          ${!isDefaultCol ? `
-            ${['all', 'movie', 'tv', 'anime'].map((fmt) => `
-              <button type="button" class="filter-chip ${state.collectionFormatFilter === fmt ? 'active' : ''}" data-action="col-format" data-val="${fmt}" aria-pressed="${state.collectionFormatFilter === fmt}">
-                ${t('media_' + fmt)}
-              </button>
-            `).join('')}
-            <span class="pill-divider" aria-hidden="true"></span>
-          ` : ''}
-          <button type="button" class="filter-chip ${state.collectionWatchedFilter === 'all' ? 'active' : ''}" data-action="col-watched-filter" data-val="all" aria-pressed="${state.collectionWatchedFilter === 'all'}">
-            All Status
-          </button>
-          <button type="button" class="filter-chip ${state.collectionWatchedFilter === 'watched' ? 'active' : ''}" data-action="col-watched-filter" data-val="watched" aria-pressed="${state.collectionWatchedFilter === 'watched'}">
-            Watched
-          </button>
-        </div>
-        <div style="display:flex; gap:10px; flex-wrap:wrap;">
-          ${renderM3Dropdown({ id: 'colSort', value: state.collectionSort, options: sortOptions, ariaLabel: 'Sort collection' })}
-        </div>
-      </section>
-
-      ${items.length === 0 ? `
-        <div class="empty-state-box">
-          <div style="display:grid; place-items:center; color:var(--on-surface-variant);">${renderCollectionIconSvg(collection.emoji, { size: 36 })}</div>
-          <h2 style="margin:0; font-family:var(--font-wide); font-size:18px;">No matching titles in ${esc(collection.name)}</h2>
-          <p class="text-pretty" style="margin:0; color:var(--on-surface-variant); max-width:42ch;">Search TMDB, Jikan, or Gemini AI—or tap + to quick-add movies, series, and anime to this collection.</p>
-          <div style="display:flex; gap:10px; flex-wrap:wrap; justify-content:center; margin-top:6px;">
-            <button type="button" class="pill-toggle-btn primary" data-nav="search">
-              <span class="material-symbols-rounded" style="font-size:18px">search</span>
-              Browse Search &amp; AI
-            </button>
-            <button type="button" class="pill-toggle-btn" data-action="open-quick-add">
-              <span class="material-symbols-rounded" style="font-size:18px">add_circle</span>
-              Quick Log
-            </button>
-          </div>
-        </div>
-      ` : state.collectionViewMode === 'grid' ? `
-        <div class="poster-grid">
-          ${items.map((item) => renderMediaGridCard(item, {
-            showQuickProgress: true,
-            collectionId: collection.id,
-            isCustomCollection: collection.isCustom,
-          })).join('')}
-        </div>
-      ` : `
-        <div class="segmented-list">
-          ${items.map((item) => {
-            const prog = currentSeasonProgress(item);
-            const isWatched = item.watchStatus === 'completed';
-            return `
-              <article class="seg-row" data-open-item="${esc(item.id)}">
-                <button type="button" class="row-open-btn" data-open-trigger aria-label="Open details for ${esc(item.title)}">
-                  <div class="list-poster-2x3 ${cleanImageUrl(item.poster) ? '' : 'poster-fallback-active'}">
-                    ${renderPosterMedia(item.poster, item.title, { fallbackClass: 'micro', alt: '' })}
-                  </div>
-                  <div style="flex:1; min-width:0;">
-                    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                      <span style="font-weight:600; font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(item.title)}</span>
-                      ${isWatched ? '<span class="watched-pill">Watched</span>' : ''}
-                    </div>
-                    <div class="tabular" style="font-family:var(--font-mono); font-size:11.5px; color:var(--on-surface-variant);">
-                      ${esc(item.mediaType.toUpperCase())} · ${esc(item.releaseYear)}${item.communityScore ? ` · ★ ${Number(item.communityScore).toFixed(1)}` : ''}
-                      ${item.mediaType !== 'movie' && prog.total > 0 ? ` · S${String(prog.seasonNumber).padStart(2, '0')} <span class="digit-roll ${(_lastEpAnim && _lastEpAnim.id === item.id && (Date.now() - _lastEpAnim.ts < 800)) ? 'rolling' : ''}">E${String(prog.watched).padStart(2, '0')}/${String(prog.total).padStart(2, '0')}</span>` : ''}
-                    </div>
-                  </div>
-                </button>
-                <div style="display:flex; gap:6px; align-items:center;">
-                  <button type="button" class="icon-btn-48" style="background:var(--surface-container-high);" data-action="open-bento-menu" aria-label="Quick actions for ${esc(item.title)}" title="Quick actions">
-                    <span class="material-symbols-rounded" style="font-size:18px">more_horiz</span>
-                  </button>
-                  ${item.mediaType !== 'movie' && !isWatched ? `
-                    <button type="button" class="pill-toggle-btn primary" data-action="inc-ep" data-id="${esc(item.id)}">
-                      +1 Ep
-                    </button>
-                  ` : ''}
-                  <button type="button" class="pill-toggle-btn ${isWatched ? '' : 'primary'}" data-action="toggle-watched" data-id="${esc(item.id)}">
-                    ${isWatched ? 'Watched' : 'Mark Watched'}
-                  </button>
-                  ${collection.isCustom ? `
-                    <button type="button" class="icon-btn-48" style="background:var(--surface-container-high);" data-action="toggle-col-item" data-col-id="${esc(collection.id)}" data-id="${esc(item.id)}" aria-label="Remove from collection" title="Remove from collection">
-                      <span class="material-symbols-rounded" style="font-size:18px">bookmark_remove</span>
-                    </button>
-                  ` : ''}
-                </div>
-              </article>
-            `;
-          }).join('')}
-        </div>
-      `}
-    </div>
-  `;
+function getViewContext() {
+  return {
+    state,
+    adapter,
+    WORLDS,
+    COLLECTION_ACCENTS,
+    DEFAULT_COLLECTION_IDS,
+    getLastEpAnim: () => _lastEpAnim,
+    getLastRatingPop: () => _lastRatingPop,
+    getSaveNoteMorphedId: () => _saveNoteMorphedId,
+    getAllCollections,
+    computeFormatStats,
+    currentSeasonProgress,
+    renderMediaGridCard,
+    renderM3Dropdown,
+  };
 }
 
 function displayUsername(user) {
@@ -2028,761 +1890,7 @@ function renderStatModal() {
   `;
 }
 
-function renderHome() {
-  const allCollections = getAllCollections();
-  if (state.activeCollectionId) {
-    const activeCol = allCollections.find((c) => c.id === state.activeCollectionId);
-    if (activeCol) return renderCollectionDetail(activeCol);
-    state.activeCollectionId = null;
-  }
-
-  const { watchedMovies, watchedSeries, watchedAnimes, totalHours } = computeFormatStats();
-  const moviesWatched = watchedMovies.length;
-  const seriesWatched = watchedSeries.length;
-  const animeWatched = watchedAnimes.length;
-
-  const stats = [
-    { val: String(moviesWatched).padStart(2, '0'), lbl: t('stat_movies_watched', 'Movies Watched') },
-    { val: String(seriesWatched).padStart(2, '0'), lbl: t('stat_series_watched', 'Series Watched') },
-    { val: String(animeWatched).padStart(2, '0'), lbl: t('stat_anime_watched', 'Anime Watched') },
-    { val: `${totalHours}H`, lbl: t('stat_total_hours', 'Total Hours') },
-  ];
-
-  return `
-    <div class="stage-container">
-      <h1 class="sr-only">Loopa — Format Breakdown &amp; My Lists</h1>
-      <!-- 1. Format Breakdown Metrics (Top of Home) -->
-      <section aria-labelledby="formatBreakdownHeading">
-        <div class="section-heading">
-          <h2 id="formatBreakdownHeading">${t('home_format_breakdown', 'Format Breakdown')}</h2>
-        </div>
-        <div class="stats-2x2">
-          ${stats.map((st, idx) => `
-            <button type="button" class="morph-stat-tile ${state.activeStat === idx ? 'active' : ''}" data-action="stat-tile" data-idx="${idx}" aria-pressed="${state.activeStat === idx}">
-              <div class="num tabular">${esc(st.val)}</div>
-              <div class="lbl">${esc(st.lbl)}</div>
-            </button>
-          `).join('')}
-        </div>
-      </section>
-
-      <!-- 2. Visual Collections + New Collection -->
-      <section aria-labelledby="collectionsHeading">
-        <div class="section-heading">
-          <h2 id="collectionsHeading">${t('home_collections')}</h2>
-          <button type="button" class="pill-toggle-btn primary" data-action="toggle-new-col">
-            ${state.newColOpen ? '<span class="material-symbols-rounded" style="font-size:18px">close</span> Cancel' : esc(t('home_new_collection'))}
-          </button>
-        </div>
-
-        ${state.newColOpen ? `
-          <div class="new-collection-creator" id="newColCreator">
-            <div class="detail-label">Create Custom Visual Collection</div>
-            <div class="emoji-picker-row">
-              ${COLLECTION_ICON_IDS.map((iconId) => `
-                <button type="button" class="emoji-opt ${normalizeCollectionIcon(state.newColEmoji) === iconId ? 'active' : ''}" data-action="pick-col-emoji" data-val="${iconId}" aria-label="Select ${esc(getCollectionIconLabel(iconId))} icon" aria-pressed="${normalizeCollectionIcon(state.newColEmoji) === iconId}" title="${esc(getCollectionIconLabel(iconId))}">${renderCollectionIconSvg(iconId, { size: 22 })}</button>
-              `).join('')}
-            </div>
-            <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
-              <label for="newColNameInput" class="sr-only">Collection name</label>
-              <input id="newColNameInput" class="m3-input" style="flex:1; min-width:220px;" type="text" placeholder="Collection name (e.g. Cyberpunk Weekend, Studio Ghibli)" value="${esc(state.newColName)}" ${state.newColError ? 'aria-invalid="true" aria-describedby="newColErrorMsg"' : ''} />
-              <div class="pill-strip">
-                ${COLLECTION_ACCENTS.map((acc, idx) => `
-                  <button type="button" class="icon-btn-48" style="background:${acc.bg}; border:${state.newColAccent === idx ? '3px solid var(--focus-ring)' : '1px solid var(--outline)'};" data-action="pick-col-accent" data-idx="${idx}" aria-label="Accent ${idx + 1}" aria-pressed="${state.newColAccent === idx}"></button>
-                `).join('')}
-              </div>
-              <button type="button" class="pill-toggle-btn primary" data-action="create-col">Create Collection</button>
-            </div>
-            ${state.newColError ? `<p id="newColErrorMsg" class="inline-error" role="alert">${esc(state.newColError)}</p>` : ''}
-          </div>
-        ` : ''}
-
-        ${allCollections.length === 0 ? `
-          <div class="empty-state-box">
-            <div style="display:grid; place-items:center; color:var(--on-surface-variant);">${renderCollectionIconSvg(DEFAULT_COLLECTION_ICON, { size: 34 })}</div>
-            <h2 style="margin:0; font-family:var(--font-wide); font-size:18px;">No collections yet</h2>
-            <p class="text-pretty" style="margin:0; color:var(--on-surface-variant); max-width:42ch;">Create a visual collection to organize your movies, series, and anime.</p>
-            <button type="button" class="pill-toggle-btn primary" data-action="toggle-new-col" style="margin-top:6px;">
-              ${esc(t('home_new_collection'))}
-            </button>
-          </div>
-        ` : `
-          <div class="collections-grid ${state.primaryAnimate ? 'stagger-in' : ''}">
-            ${allCollections.map((col) => {
-              const acc = COLLECTION_ACCENTS[col.accentIndex % COLLECTION_ACCENTS.length];
-              const deckLayers = [2, 1, 0];
-              return `
-                <button type="button" class="collection-card" style="--col-accent:${acc.bg}; --col-on-accent:${acc.fg};" data-action="open-collection" data-col-id="${esc(col.id)}">
-                  ${col.items.length === 0 ? `
-                    <div class="collection-empty-collage">
-                      <span class="material-symbols-rounded collection-empty-icon" aria-hidden="true">movie_filter</span>
-                      <span class="collection-empty-cta">Add your first title</span>
-                    </div>
-                  ` : `
-                    <div class="collection-stack" aria-hidden="true">
-                      ${deckLayers.map((layerIdx) => {
-                        const it = col.items[layerIdx] || null;
-                        if (it) {
-                          const hasPoster = Boolean(cleanImageUrl(it.poster));
-                          return `
-                            <div class="stack-card layer-${layerIdx} ${hasPoster ? 'has-poster' : 'poster-fallback-active'}">
-                              ${renderPosterMedia(it.poster, it.title, { fallbackClass: 'compact', loadingAttr: 'lazy', alt: '' })}
-                            </div>
-                          `;
-                        }
-                        return `<div class="stack-card layer-${layerIdx} stack-empty-slot"></div>`;
-                      }).join('')}
-                    </div>
-                  `}
-                  <div class="collection-footer">
-                    <div class="collection-title-row">
-                      <span class="collection-emoji">${renderCollectionIconSvg(col.emoji, { size: 22 })}</span>
-                      <div style="min-width:0;">
-                        <div class="collection-name">${esc(col.name)}</div>
-                        <div class="collection-count tabular">${formatTitlesCount(col.items.length)}</div>
-                      </div>
-                    </div>
-                    <span class="material-symbols-rounded rtl-flip" style="color:var(--on-surface-variant);">chevron_right</span>
-                  </div>
-                </button>
-              `;
-            }).join('')}
-          </div>
-        `}
-      </section>
-    </div>
-  `;
-}
-
-// ============================================================================
-// View 2: Search & AI Discovery Hub
-// ============================================================================
-
-function renderSearchResultsBody() {
-  const q = state.searchQuery.trim();
-  const isAi = state.searchMode === 'ai';
-  const hasExecutedCurrentQuery = q && (
-    state.searchLoading ||
-    Boolean(state.searchError) ||
-    state.searchExecutedQuery === q ||
-    state.searchResults.length > 0
-  );
-
-  if (q && hasExecutedCurrentQuery) {
-    if (state.searchLoading) {
-      return `
-        <div class="poster-grid" aria-busy="true" aria-label="Loading search results">
-          ${Array.from({ length: 8 }, () => '<div class="skeleton-poster"></div>').join('')}
-        </div>
-      `;
-    }
-
-    if (state.searchError) {
-      return `
-        <div class="empty-state-box">
-          <span class="material-symbols-rounded" style="font-size:34px;">wifi_off</span>
-          <h2 style="margin:0; font-family:var(--font-wide);">Search Error</h2>
-          <p class="inline-error" role="alert">${esc(state.searchError)}</p>
-          <button type="button" class="pill-toggle-btn primary" data-action="run-search">Retry Search</button>
-        </div>
-      `;
-    }
-
-    const filtered = state.searchFilter === 'all'
-      ? state.searchResults
-      : state.searchResults.filter((i) => i.mediaType === state.searchFilter);
-
-    if (filtered.length === 0) {
-      const displayQuery = q.length > 60 ? `${q.slice(0, 60)}…` : q;
-      return `
-        <div class="empty-state-box">
-          <span class="material-symbols-rounded" style="font-size:36px;">search_off</span>
-          <h2 style="margin:0; font-family:var(--font-wide);">No matches for "${esc(displayQuery)}"</h2>
-          <p class="text-pretty" style="margin:0; color:var(--on-surface-variant); max-width:46ch;">
-            ${isAi
-              ? 'Try broader vibe keywords or switch the format filter to All.'
-              : 'Try another title or switch to Gemini AI Vibe search for natural-language discovery.'}
-          </p>
-          <div style="display:flex; gap:10px; flex-wrap:wrap; justify-content:center; margin-top:6px;">
-            ${!isAi ? `<button type="button" class="pill-toggle-btn primary" data-action="switch-to-ai-search">Try Gemini AI Vibe</button>` : ''}
-            <button type="button" class="pill-toggle-btn" data-action="clear-search">Clear Search</button>
-          </div>
-        </div>
-      `;
-    }
-
-    const matchWord = filtered.length === 1 ? 'match' : 'matches';
-    return `
-      <div>
-        <div class="section-heading">
-          <h2>${isAi ? 'Gemini AI Vibe Matches' : 'Live Search Results'}</h2>
-          <span class="tabular" style="font-family:var(--font-mono); font-size:12px; font-weight:700; color:var(--on-surface-variant);">${filtered.length} ${matchWord} · ${isAi ? 'Vibe' : 'Exact'}</span>
-        </div>
-        <div class="poster-grid">
-          ${filtered.map((item) => renderMediaGridCard(item, { showAiReason: false })).join('')}
-        </div>
-      </div>
-    `;
-  }
-
-  // Empty Query (or pending Vibe prompt draft): Personalized For You + Trending
-  const filteredRecs = state.searchFilter === 'all'
-    ? state.personalizedRecs
-    : state.personalizedRecs.filter((i) => i.mediaType === state.searchFilter);
-
-  const filteredTrending = state.searchFilter === 'all'
-    ? state.trendingFeed
-    : state.trendingFeed.filter((i) => i.mediaType === state.searchFilter);
-
-  return `
-    <div style="display:flex; flex-direction:column; gap:26px;">
-      <!-- Personalized For You (Live POST CONFIG.RECOMMENDATIONS_URL) -->
-      <section aria-labelledby="personalizedHeading">
-        <div class="section-heading">
-          <div>
-            <h2 id="personalizedHeading">${t('search_for_you')}</h2>
-            <p style="margin:3px 0 0; font-family:var(--font-mono); font-size:12px; color:var(--on-surface-variant);">Tailored to your watch history and ratings</p>
-          </div>
-          <button type="button" class="pill-toggle-btn" data-action="refresh-recs">
-            <span class="material-symbols-rounded" style="font-size:18px;">refresh</span>
-            Refresh Picks
-          </button>
-        </div>
-
-        ${state.personalizedLoading ? `
-          <div class="poster-grid" aria-busy="true">
-            ${Array.from({ length: 4 }, () => '<div class="skeleton-poster"></div>').join('')}
-          </div>
-        ` : state.personalizedError ? `
-          <div class="empty-state-box">
-            <p class="inline-error" role="alert">${esc(state.personalizedError)}</p>
-            <button type="button" class="pill-toggle-btn primary" data-action="refresh-recs">Retry AI Recommendations</button>
-          </div>
-        ` : filteredRecs.length === 0 ? `
-          <div class="empty-state-box">
-            <p style="margin:0; color:var(--on-surface-variant);">No personalized picks match the current format filter.</p>
-            <button type="button" class="pill-toggle-btn primary" data-action="refresh-recs">Generate Picks</button>
-          </div>
-        ` : `
-          <div class="poster-grid">
-            ${filteredRecs.map((item) => renderMediaGridCard(item, { showAiReason: false, showLikeDislike: true })).join('')}
-          </div>
-        `}
-      </section>
-
-      <!-- Trending Now -->
-      ${filteredTrending.length > 0 ? `
-        <section aria-labelledby="trendingHeading">
-          <div class="section-heading">
-            <h2 id="trendingHeading">${t('search_trending')}</h2>
-          </div>
-          <div class="poster-grid">
-            ${filteredTrending.map((item) => renderMediaGridCard(item, { showAiReason: false })).join('')}
-          </div>
-        </section>
-      ` : ''}
-    </div>
-  `;
-}
-
-function renderSearch() {
-  const isAi = state.searchMode === 'ai';
-  const hasQuery = Boolean(state.searchQuery.trim());
-
-  return `
-    <div class="stage-container">
-      <section class="page-header-open">
-        <div class="top-header-row">
-          <div>
-            <h1 class="brand-title">${t('search_title')}</h1>
-          </div>
-        </div>
-
-        <!-- Android-Matching M3 Tonal Search Capsule -->
-        <div class="vivid-search-capsule ${isAi ? 'vibe-active' : ''}">
-          <button
-            type="button"
-            class="icon-btn-48"
-            data-action="toggle-search-mode"
-            aria-pressed="${isAi}"
-            aria-label="${isAi ? 'Vibe AI search mode (click for Fast search)' : 'Fast search mode (click for Vibe AI search)'}"
-            title="${isAi ? 'Vibe AI Mode — click to switch to Fast' : 'Fast Mode — click to switch to Gemini AI Vibe'}"
-          >
-            <span class="material-symbols-rounded" style="font-size:22px;">${isAi ? 'auto_awesome' : 'search'}</span>
-          </button>
-          <div class="white-inner-input">
-            <input id="searchInput" type="text" value="${esc(state.searchQuery)}" placeholder="${isAi ? 'Describe a mood, vibe, or era...' : 'Search title, genre, or vibe...'}" aria-label="Search movies, series, and anime" />
-            <button id="searchClearBtn" type="button" class="icon-btn-48" style="color:var(--on-surface); display:${state.searchQuery ? 'inline-flex' : 'none'};" data-action="clear-search" aria-label="Clear search">
-              <span class="material-symbols-rounded" style="font-size:20px">close</span>
-            </button>
-          </div>
-          ${isAi ? `
-            <button type="button" class="icon-btn-48" data-action="run-search" aria-label="Submit AI vibe search">
-              <span class="material-symbols-rounded rtl-flip" style="font-size:22px;">send</span>
-            </button>
-          ` : ''}
-        </div>
-      </section>
-
-      <div class="pill-strip search-filter-strip">
-        ${['all', 'movie', 'tv', 'anime'].map((fmt) => `
-          <button type="button" class="filter-chip ${state.searchFilter === fmt ? 'active' : ''}" data-action="search-filter" data-val="${fmt}" aria-pressed="${state.searchFilter === fmt}">
-            ${esc(t('media_' + fmt).toUpperCase())}
-          </button>
-        `).join('')}
-      </div>
-
-      <!-- Clickable Vibe Prompt Chips (Hidden whenever searchQuery is non-empty) -->
-      <div id="vibePromptsContainer" style="display:${hasQuery ? 'none' : 'flex'}; flex-direction:column; gap:10px;">
-        <div style="font-family:var(--font-body); font-size:15.5px; font-weight:600; color:var(--on-surface);">Try a Mood Prompt</div>
-        <div id="vibePromptsStrip" class="pill-strip" aria-label="Suggested Gemini vibe prompts">
-          ${adapter.suggestedVibePrompts.map((p) => `
-            <button type="button" class="vibe-chip" data-action="vibe-chip" data-val="${esc(p)}">
-              <span class="material-symbols-rounded" style="font-size:18px;">auto_awesome</span>
-              <span>${esc(p)}</span>
-            </button>
-          `).join('')}
-        </div>
-      </div>
-
-      <div id="searchLiveStatus" class="sr-only" aria-live="polite" aria-atomic="true"></div>
-      <div id="searchResultsRegion" aria-live="polite">
-        ${renderSearchResultsBody()}
-      </div>
-    </div>
-  `;
-}
-
-// ============================================================================
-// View 3: Full-Fidelity Media Detail Sheet (Modal / Slide-over Drawer)
-// ============================================================================
-
-function renderDetailSheet() {
-  const item = state.detailItem;
-  if (!item) return '';
-
-  const inLib = item.watchStatus && item.watchStatus !== 'none';
-  const isWatched = item.watchStatus === 'completed';
-  const isEpisodic = item.mediaType !== 'movie';
-  const seasonCount = isEpisodic ? Math.max(1, Number(item.totalSeasons) || item.seasons?.length || 1) : 0;
-  const activeSeasonObj = (item.seasons || []).find((s) => s.seasonNumber === state.detailSeason);
-  const seasonEps = activeSeasonObj?.episodes || [];
-  const seasonWatchedCount = seasonEps.filter((e) => e.watched).length;
-  const visibleEps = state.detailEpisodesExpanded ? seasonEps : seasonEps.slice(0, 5);
-  const includedCollectionsCount = (state.customCollections || []).filter(
-    (c) => Array.isArray(c.mediaIds) && c.mediaIds.includes(item.id)
-  ).length;
-  const sliderVal = Number(item.userRating || 5);
-  const sliderPct = Math.round(((sliderVal - 1) / 9) * 100);
-
-  const animClass = state.detailAnimateOpen ? 'animate-in' : '';
-  const backdropUrl = cleanImageUrl(item.backdrop || item.poster);
-  const typeLabel = item.mediaType === 'tv' ? 'SERIES' : String(item.mediaType || 'movie').toUpperCase();
-  const genreChipColors = [
-    { bg: 'var(--col-0-bg)', fg: 'var(--col-0-fg)' },
-    { bg: 'var(--col-1-bg)', fg: 'var(--col-1-fg)' },
-    { bg: 'var(--col-2-bg)', fg: 'var(--col-2-fg)' },
-  ];
-  const rawProviders = new Set(['tmdb', 'anilist', 'jikan', 'kitsu', 'mal']);
-  const tags = Array.from(new Set([...(Array.isArray(item.genres) ? item.genres : []), ...(Array.isArray(item.vibeTags) ? item.vibeTags : [])].filter((t) => {
-    const clean = String(t || '').trim();
-    return clean && !rawProviders.has(clean.toLowerCase());
-  }))).slice(0, 6);
-
-  return `
-    <div class="detail-scrim ${animClass}" data-action="close-detail" aria-hidden="true"></div>
-    <aside class="detail-drawer ${animClass}" role="dialog" aria-modal="true" aria-labelledby="detailTitleHeading">
-      <div class="detail-hero">
-        ${backdropUrl ? `<img class="detail-backdrop ${state.duotone ? 'duotone' : ''}" src="${esc(backdropUrl)}" alt="" decoding="async" />` : ''}
-        <div class="detail-hero-scrim" aria-hidden="true"></div>
-
-        <div class="detail-hero-top">
-          <div class="detail-hero-top-left">
-            <button type="button" class="pill-toggle-btn" style="background:var(--inactive-pill-bg); color:var(--on-inactive-pill);" data-action="close-detail">
-              <span class="material-symbols-rounded rtl-flip" style="font-size:18px">arrow_back</span>
-              Close
-            </button>
-            <span class="detail-type-pill desktop-only-pill">${esc(typeLabel)} · ${esc(item.releaseYear || '—')}</span>
-          </div>
-          <div class="detail-hero-top-right">
-            <button type="button" class="pill-toggle-btn" style="background:var(--surface-container-high); color:var(--on-surface);" data-action="detail-sync" aria-label="Sync metadata">
-              <span class="material-symbols-rounded" style="font-size:18px;">sync</span>
-              Sync
-            </button>
-            ${inLib ? `
-              <button type="button" class="icon-btn-48" style="background:var(--error-container); color:var(--on-error-container);" data-action="remove-lib" data-id="${esc(item.id)}" aria-label="Remove from Library" title="Remove from Library">
-                <span class="material-symbols-rounded" style="font-size:20px;">delete_outline</span>
-              </button>
-            ` : ''}
-          </div>
-        </div>
-
-        <div class="detail-hero-main">
-          <div class="detail-title-block">
-            <span class="detail-type-pill mobile-only-pill">${esc(typeLabel)} · ${esc(item.releaseYear || '—')}</span>
-            <h2 id="detailTitleHeading">${esc(item.title)}</h2>
-            <div class="detail-meta-row">
-              <div class="detail-mono-grid">
-                ${(() => {
-                  const cleanCreator = String(item.creator || '').trim();
-                  const isRawProvider = ['tmdb', 'anilist', 'jikan', 'kitsu', 'mal'].includes(cleanCreator.toLowerCase());
-                  const displayCreator = (!cleanCreator || isRawProvider) ? 'Unknown' : cleanCreator;
-                  return `<div class="detail-mono-cell">
-                    <span class="detail-mono-label">${item.mediaType === 'anime' ? 'Studio' : 'Creator'}</span>
-                    <span class="detail-mono-value">${esc(displayCreator)}</span>
-                  </div>`;
-                })()}
-                <div class="detail-mono-cell">
-                  <span class="detail-mono-label">Release</span>
-                  <span class="detail-mono-value">${esc(item.releaseYear || '—')}${item.mediaType === 'movie' && item.runtimeMinutes ? ` · ${item.runtimeMinutes}m` : (isEpisodic && seasonCount ? ` · ${seasonCount}S` : '')}</span>
-                </div>
-                <div class="detail-mono-cell">
-                  <span class="detail-mono-label">Format</span>
-                  <span class="detail-mono-value">${esc(typeLabel)}${item.communityScore ? ` · ★ ${Number(item.communityScore).toFixed(1)}` : ''}</span>
-                </div>
-              </div>
-              <button type="button" class="pill-toggle-btn primary" style="min-height:44px; padding:0 14px; font-size:var(--type-body-small);" data-action="open-detail-collection-picker" data-id="${esc(item.id)}">
-                <span class="material-symbols-rounded" style="font-size:18px;">${includedCollectionsCount > 0 ? 'bookmark_added' : 'playlist_add'}</span>
-                ${includedCollectionsCount > 0 ? `In ${includedCollectionsCount} ${includedCollectionsCount === 1 ? 'List' : 'Lists'}` : 'Add to Collection'}
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div class="detail-body">
-        ${state.detailHydrating ? `<div class="detail-label">Hydrating live metadata via TMDB / AniList…</div>` : ''}
-
-        <!-- 1. Watched (Yes / No) Card -->
-        <div class="detail-section-card">
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
-            <div>
-              <span class="detail-label">Watched</span>
-              <div style="font-size:13px; color:var(--on-surface-variant); margin-top:2px;">
-                ${isWatched ? 'Marked as Watched' : 'Not marked as watched'}
-              </div>
-            </div>
-            <div class="pill-in-pill" role="group" aria-label="Watched">
-              <button type="button" class="${isWatched ? 'active' : ''}" data-action="set-watched" data-id="${esc(item.id)}" data-val="yes" aria-pressed="${isWatched}">Yes</button>
-              <button type="button" class="${!isWatched ? 'active' : ''}" data-action="set-watched" data-id="${esc(item.id)}" data-val="no" aria-pressed="${!isWatched}">No</button>
-            </div>
-          </div>
-        </div>
-
-        <!-- 2. Your Rating (1–10) Slider -->
-        <div class="detail-section-card">
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
-            <span class="detail-label">Your Rating (1–10)</span>
-            <div style="display:flex; align-items:center; gap:8px;">
-              <span id="detailRatingValueLabel" class="tabular ${(_lastRatingPop && _lastRatingPop.id === item.id && (Date.now() - _lastRatingPop.ts < 600)) ? 'rating-pop' : ''}" style="font-family:var(--font-mono); font-weight:700; font-size:13px; color:var(--accent-ink);">
-                ${item.userRating ? `★ ${item.userRating} / 10` : 'Unrated'}
-              </span>
-              ${item.userRating ? `
-                <button type="button" class="pill-toggle-btn" style="min-height:44px; padding:0 14px; font-size:12px; background:var(--surface-container-high); color:var(--on-surface);" data-action="clear-rating" data-id="${esc(item.id)}">Clear</button>
-              ` : ''}
-            </div>
-          </div>
-          <div class="rating-slider-wrap">
-            <input
-              id="detailRatingSlider"
-              class="m3-rating-slider"
-              type="range"
-              min="1"
-              max="10"
-              step="1"
-              value="${sliderVal}"
-              style="--slider-pct:${item.userRating ? sliderPct : 0}%;"
-              aria-label="Rate 1 to 10"
-            />
-            <div class="rating-slider-ticks tabular" aria-hidden="true">
-              ${Array.from({ length: 10 }, (_, idx) => `<span>${idx + 1}</span>`).join('')}
-            </div>
-          </div>
-        </div>
-
-        <!-- 3. SYNOPSIS Card (Instrument Serif) + Colorful Tonal Genre/Source Chips -->
-        <div class="detail-synopsis-card">
-          <div class="detail-label">${t('detail_synopsis').toUpperCase()}</div>
-          <p class="detail-synopsis-text text-pretty">${esc(item.synopsis || 'No synopsis available.')}</p>
-          ${tags.length ? `
-            <div class="pill-strip">
-              ${tags.map((g, idx) => {
-                const c = genreChipColors[idx % genreChipColors.length];
-                return `<span class="detail-genre-chip" style="background:${c.bg}; color:${c.fg};">${esc(g)}</span>`;
-              }).join('')}
-            </div>
-          ` : ''}
-        </div>
-
-        <!-- 4. Watch Diary & Personal Notes (Matching Android) -->
-        <div class="detail-section-card">
-          <div style="font-weight:600; font-size:16px;">Watch Diary</div>
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
-            <div style="display:flex; align-items:center; gap:8px; min-width:0;">
-              <span class="material-symbols-rounded" style="font-size:20px; color:var(--accent-ink);">calendar_month</span>
-              <span style="font-size:13.5px; color:var(--on-surface-variant);">${item.diaryDate ? esc(formatDiaryDisplayDate(item.diaryDate)) : 'No watched date logged'}</span>
-            </div>
-            <div style="display:flex; align-items:center; gap:8px;">
-              ${item.diaryDate ? `
-                <button type="button" class="pill-toggle-btn" style="min-height:44px; padding:0 12px; font-size:12px; background:transparent; color:var(--on-surface-variant);" data-action="clear-diary-date" data-id="${esc(item.id)}">Clear</button>
-              ` : ''}
-              <label class="diary-date-pill">
-                <span>Set Date</span>
-                <input id="detailDiaryDate" type="date" value="${esc(item.diaryDate || '')}" aria-label="Set watched date" />
-              </label>
-            </div>
-          </div>
-
-          <label for="detailNotesInput" style="font-weight:600; font-size:16px; margin-top:4px;">Personal Notes</label>
-          <textarea id="detailNotesInput" class="m3-input" rows="3" style="min-height:86px; resize:vertical;" placeholder="Jot down favorite scenes, timestamps, or thoughts...">${esc(item.personalNotes || '')}</textarea>
-          <div style="display:flex; justify-content:flex-end; align-items:center; gap:10px;">
-            <button type="button" class="pill-toggle-btn primary" data-action="save-notes-diary" data-id="${esc(item.id)}">
-              ${_saveNoteMorphedId === item.id ? '✓ Saved' : 'Save Note'}
-            </button>
-          </div>
-        </div>
-
-        <!-- 5. Episodes (if episodic, initially 5 with expandable Show all) -->
-        ${isEpisodic ? `
-          <div class="detail-section-card">
-            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-              <div>
-                <div class="detail-label">${t('detail_episodes')}</div>
-                ${state.detailSeasonLoading ? '' : `
-                  <div class="tabular" style="font-family:var(--font-mono); font-size:12px; font-weight:700; margin-top:2px;">
-                    Season ${state.detailSeason}: ${seasonWatchedCount} / ${seasonEps.length} watched
-                  </div>
-                `}
-              </div>
-              <button type="button" class="pill-toggle-btn primary" data-action="mark-season-watched" data-id="${esc(item.id)}" data-season="${state.detailSeason}" ${seasonEps.length === 0 ? 'disabled' : ''}>
-                <span class="material-symbols-rounded" style="font-size:18px;">done_all</span>
-                ${t('detail_mark_season')}
-              </button>
-            </div>
-
-            <div class="pill-strip" role="tablist" aria-label="Seasons">
-              ${Array.from({ length: seasonCount }, (_, i) => i + 1).map((sNum) => `
-                <button type="button" role="tab" aria-selected="${state.detailSeason === sNum}" class="filter-chip ${state.detailSeason === sNum ? 'active' : ''}" data-action="select-season" data-season="${sNum}">
-                  Season ${sNum}
-                </button>
-              `).join('')}
-            </div>
-
-            ${state.detailSeasonLoading ? `
-              <div style="padding:16px 0; font-family:var(--font-mono); font-size:12px; color:var(--on-surface-variant);">Loading Season ${state.detailSeason} episodes…</div>
-            ` : seasonEps.length === 0 ? `
-              <div style="padding:12px 0; font-size:13px; color:var(--on-surface-variant);">No episode data available for this season yet.</div>
-            ` : `
-              <div class="segmented-list">
-                ${visibleEps.map((ep) => `
-                  <button type="button" class="seg-row ep-row-btn" data-action="toggle-ep" data-id="${esc(item.id)}" data-season="${state.detailSeason}" data-ep="${ep.number}" aria-pressed="${Boolean(ep.watched)}" aria-label="Episode ${ep.number}: ${esc(ep.title)}${ep.watched ? ', watched' : ', not watched'}">
-                    <span class="ep-check-btn ${ep.watched ? 'watched' : ''}" aria-hidden="true">
-                      ${ep.watched ? '✓' : `E${String(ep.number).padStart(2, '0')}`}
-                    </span>
-                    <div style="flex:1; min-width:0;">
-                      <div style="font-weight:700; font-size:14px;">${esc(ep.title)}</div>
-                      <div class="text-pretty" style="font-size:12px; color:var(--on-surface-variant); display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;">${esc(ep.synopsis || '')}</div>
-                    </div>
-                    <span class="tabular" style="font-family:var(--font-mono); font-size:11px; color:var(--on-surface-variant);">${ep.runtime || 24}m</span>
-                  </button>
-                `).join('')}
-              </div>
-              ${seasonEps.length > 5 ? `
-                <button type="button" class="pill-toggle-btn" style="align-self:center; margin-top:4px; background:var(--surface-container-high); color:var(--on-surface);" data-action="toggle-episodes-expand">
-                  <span class="material-symbols-rounded" style="font-size:18px;">${state.detailEpisodesExpanded ? 'expand_less' : 'expand_more'}</span>
-                  ${state.detailEpisodesExpanded ? 'Show less' : `Show all ${seasonEps.length} episodes`}
-                </button>
-              ` : ''}
-            `}
-          </div>
-        ` : ''}
-
-        <!-- 6. Cast Strip (at the bottom) -->
-        ${state.detailCast.length > 0 ? `
-          <div class="detail-section-card">
-            <div class="detail-label">Cast</div>
-            <div class="cast-rail no-scrollbar" style="padding-block:4px;">
-              ${state.detailCast.map((c) => {
-                const initials = String(c.name || '?').trim().split(/\s+/).slice(0, 2).map((p) => p[0] || '').join('').toUpperCase() || '?';
-                return `
-                <div style="flex:0 0 84px; text-align:center;">
-                  <div class="cast-avatar-box">
-                    <span class="cast-avatar-initial" aria-hidden="true">${esc(initials)}</span>
-                    ${renderPosterMedia(c.profileUrl, c.name, { fallbackClass: 'micro', loadingAttr: 'lazy', imgStyle: 'width:100%; height:100%; object-fit:cover;', alt: '' })}
-                  </div>
-                  <div style="font-size:11.5px; font-weight:700; margin-top:6px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(c.name)}</div>
-                  <div style="font-size:10px; color:var(--on-surface-variant); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(c.character || '')}</div>
-                </div>
-              `;
-              }).join('')}
-            </div>
-          </div>
-        ` : ''}
-      </div>
-    </aside>
-  `;
-}
-
-// ============================================================================
-// View 4: Settings — Studio, Auth, Live Sync, Color Worlds, RTL, Portability
-// ============================================================================
-
-function renderSettings() {
-  const dir = getDirection();
-  const syncSt = state.syncStatus || adapter.getSyncStatus();
-  const lastSyncStr = syncSt.lastSyncTime
-    ? new Date(syncSt.lastSyncTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-    : 'Not yet synced';
-
-  return `
-    <div class="stage-container">
-      <section class="page-header-open">
-        <div class="top-header-row">
-          <div>
-            <h1 class="brand-title">${t('settings_title', 'Settings')}</h1>
-          </div>
-        </div>
-      </section>
-
-      <!-- Live Supabase Auth & Sync -->
-      <section class="settings-group" aria-labelledby="authHeading">
-        <h2 class="detail-label" id="authHeading" style="margin:0;">Supabase Cloud Account &amp; LWW Sync</h2>
-        ${state.user ? `
-          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
-            <div>
-              <div style="font-weight:700; font-size:16px;">${esc(state.user.email)}</div>
-              <div class="tabular" style="font-family:var(--font-mono); font-size:12px; color:var(--on-surface-variant); margin-top:3px;">
-                ${syncSt.isSyncing ? 'Syncing…' : `${syncSt.pendingCount} pending ops`} · Last synced: ${esc(lastSyncStr)}
-              </div>
-              ${syncSt.lastError ? `<p class="inline-error" role="alert" style="margin-top:6px;">${esc(syncSt.lastError)}</p>` : ''}
-            </div>
-            <div style="display:flex; gap:10px; flex-wrap:wrap;">
-              <button type="button" class="pill-toggle-btn primary" data-action="sync-now">
-                <span class="material-symbols-rounded" style="font-size:18px;">sync</span>
-                Sync Now
-              </button>
-              <button type="button" class="pill-toggle-btn" data-action="sign-out">
-                <span class="material-symbols-rounded" style="font-size:18px;">logout</span>
-                Sign Out
-              </button>
-            </div>
-          </div>
-        ` : `
-          <p class="text-pretty" style="margin:0; font-size:13.5px; color:var(--on-surface-variant);">Sign in or create an account to sync your watchlist, episode checkmarks, custom collections, and Color World across Web &amp; Android.</p>
-          <div class="auth-form-grid">
-            <div>
-              <label for="authEmailInput" class="sr-only">Email address</label>
-              <input id="authEmailInput" class="m3-input" type="email" placeholder="you@example.com" autocomplete="email" value="${esc(state.authEmailInput)}" ${state.authError ? 'aria-invalid="true" aria-describedby="authErrorMsg"' : ''} />
-            </div>
-            <div class="password-input-wrap">
-              <label for="authPassInput" class="sr-only">Password</label>
-              <input id="authPassInput" class="m3-input password-input" type="${state.authPassVisible ? 'text' : 'password'}" placeholder="Password (6+ chars)" autocomplete="current-password" value="${esc(state.authPassInput)}" ${state.authError ? 'aria-invalid="true" aria-describedby="authErrorMsg"' : ''} />
-              <button
-                type="button"
-                id="authPassToggleBtn"
-                class="password-toggle-btn"
-                data-action="toggle-auth-pass"
-                aria-label="${state.authPassVisible ? 'Hide password' : 'Show password'}"
-                aria-pressed="${state.authPassVisible ? 'true' : 'false'}"
-              >
-                <span class="material-symbols-rounded" style="font-size:20px;">${state.authPassVisible ? 'visibility_off' : 'visibility'}</span>
-              </button>
-            </div>
-          </div>
-          ${state.authError ? `<p id="authErrorMsg" class="inline-error" role="alert">${esc(state.authError)}</p>` : ''}
-          ${state.authMessage ? `<p role="status" style="margin:0; font-size:13px; font-weight:700; color:var(--accent-ink);">${esc(state.authMessage)}</p>` : ''}
-          <div class="auth-actions-row" style="display:flex; gap:10px; flex-wrap:wrap;">
-            <button type="button" class="pill-toggle-btn primary" data-action="sign-in" ${state.authLoading ? 'disabled' : ''}>
-              <span class="material-symbols-rounded" style="font-size:18px;">login</span>
-              ${state.authLoading ? 'Signing in…' : 'Sign In'}
-            </button>
-            <button type="button" class="pill-toggle-btn outlined" data-action="sign-up" ${state.authLoading ? 'disabled' : ''}>
-              <span class="material-symbols-rounded" style="font-size:18px;">person_add</span>
-              Sign Up
-            </button>
-          </div>
-        `}
-      </section>
-
-      <!-- 5 Expressive Color Worlds -->
-      <section class="settings-group" aria-labelledby="worldsHeading">
-        <h2 class="detail-label" id="worldsHeading" style="margin:0;">${t('settings_worlds')}</h2>
-        <div class="world-studio-row">
-          ${WORLDS.map((w) => `
-            <button type="button" class="mini-phone-card ${state.palette === w.id ? 'active' : ''}" data-action="set-palette" data-val="${w.id}" aria-pressed="${state.palette === w.id ? 'true' : 'false'}">
-              <div class="mini-phone-screen" style="background:${w.stage};">
-                <div style="display:flex; gap:4px;">
-                  <span style="width:32px; height:10px; border-radius:99px; background:${w.pill};"></span>
-                  <span style="width:22px; height:10px; border-radius:99px; background:#fff;"></span>
-                </div>
-                <div style="height:40px; border-radius:10px; background:${w.accent};"></div>
-                <div style="width:48px; height:12px; border-radius:99px; background:${w.pill};"></div>
-                <span class="mini-phone-check" aria-hidden="true">
-                  <span class="material-symbols-rounded">check</span>
-                </span>
-              </div>
-              <div style="font-weight:700; font-size:12.5px; color:var(--on-surface);">${esc(w.name)}</div>
-            </button>
-          `).join('')}
-        </div>
-
-        <div class="pill-strip theme-pill-strip">
-          <button type="button" class="filter-chip ${state.theme === 'system' ? 'active' : ''}" data-action="set-theme" data-val="system" aria-pressed="${state.theme === 'system' ? 'true' : 'false'}">
-            <span class="material-symbols-rounded" style="font-size:18px;">brightness_auto</span>
-            System
-          </button>
-          <button type="button" class="filter-chip ${state.theme === 'light' ? 'active' : ''}" data-action="set-theme" data-val="light" aria-pressed="${state.theme === 'light' ? 'true' : 'false'}">
-            <span class="material-symbols-rounded" style="font-size:18px;">light_mode</span>
-            Light
-          </button>
-          <button type="button" class="filter-chip ${state.theme === 'dark' ? 'active' : ''}" data-action="set-theme" data-val="dark" aria-pressed="${state.theme === 'dark' ? 'true' : 'false'}">
-            <span class="material-symbols-rounded" style="font-size:18px;">dark_mode</span>
-            Dark
-          </button>
-        </div>
-
-        <div class="settings-switch-row">
-          <div>
-            <div style="font-weight:700; font-size:14.5px;">${t('settings_duotone_posters', 'Duotone Posters')}</div>
-            <div style="font-size:12.5px; color:var(--on-surface-variant);">Apply your active Color World tint over posters (Off = Vivid full color)</div>
-          </div>
-          <button
-            type="button"
-            role="switch"
-            id="duotonePostersSwitch"
-            aria-checked="${state.duotone}"
-            aria-label="Duotone Posters"
-            class="m3-switch ${state.duotone ? 'on' : ''}"
-            data-action="toggle-duotone"
-          >
-            <span class="m3-switch-thumb"></span>
-          </button>
-        </div>
-      </section>
-
-      <!-- Data Portability -->
-      <section class="settings-group" aria-labelledby="portabilityHeading">
-        <h2 class="detail-label" id="portabilityHeading" style="margin:0;">${t('settings_portability')}</h2>
-        <div class="segmented-list">
-          <button type="button" class="seg-row" style="text-align:start; font:inherit;" data-action="export-json">
-            <span class="material-symbols-rounded">download</span>
-            <strong>${t('settings_export_json')}</strong>
-          </button>
-          <button type="button" class="seg-row" style="text-align:start; font:inherit;" data-action="export-csv">
-            <span class="material-symbols-rounded">download</span>
-            <strong>${t('settings_export_csv')}</strong>
-          </button>
-          <button type="button" class="seg-row" style="text-align:start; font:inherit;" data-action="trigger-import">
-            <span class="material-symbols-rounded">upload_file</span>
-            <strong>${t('settings_import')}</strong>
-          </button>
-          <input type="file" id="importInput" hidden accept=".json,.csv,.xml,text/*" />
-        </div>
-        ${state.importError ? `<div class="inline-error" role="alert" id="importErrorBox">${esc(state.importError)}</div>` : ''}
-      </section>
-    </div>
-  `;
-}
+// Views extracted to ./views/{home,search,collection,detail,settings}.js
 
 // ============================================================================
 // Floating + Quick-Add FAB & Custom Media Modal
@@ -3281,18 +2389,19 @@ function render() {
   const authAria = state.user ? `Account: ${esc(displayUsername(state.user))}` : 'Sign In to Loopa';
   const authIcon = state.user ? 'account_circle' : 'login';
 
+  const viewCtx = getViewContext();
   const mainHtml = state.tab === 'search'
-    ? renderSearch()
+    ? renderSearchView(viewCtx)
     : state.tab === 'settings'
-      ? renderSettings()
-      : renderHome();
+      ? renderSettingsView(viewCtx)
+      : renderHomeView(viewCtx);
 
   const shouldAnimatePrimary = Boolean(state.primaryAnimate);
   const overlaysHtml = `
     ${renderQuickAddFab()}
     ${state.tab === 'home' && state.activeStat !== null ? renderStatModal() : ''}
     ${state.quickAddType ? renderQuickAddModal() : ''}
-    ${state.detailItem ? renderDetailSheet() : ''}
+    ${state.detailItem ? renderDetailSheetView(viewCtx) : ''}
     ${state.collectionPickerItem ? renderCollectionPickerModal() : ''}
     ${state.confirmDeleteColId ? renderConfirmDeleteColModal() : ''}
     <div id="loopaToast" class="toast ${state.toast ? 'visible' : ''}" role="status" aria-live="polite">${esc(state.toast)}</div>

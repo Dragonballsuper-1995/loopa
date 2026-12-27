@@ -1,4 +1,10 @@
-import { getCorsHeaders, handleOptions, authorizeClient } from './utils/cors.js';
+import { getCorsHeaders, handleOptions } from './utils/cors.js';
+import {
+  authorizeRequest,
+  checkRateLimit,
+  createRateLimitResponse,
+  handleTurnstileExchange,
+} from './utils/auth.js';
 import { handleFastSearch } from './routes/search.js';
 import { handleSemanticSearch } from './routes/semantic.js';
 import { handleMediaDetails } from './routes/details.js';
@@ -9,17 +15,30 @@ export default {
     try {
       const url = new URL(request.url);
       const isTmdbImage = url.pathname.startsWith('/tmdb/t/p/') || url.pathname.startsWith('/api/image');
+      const isTurnstileExchange = url.pathname === '/api/auth/turnstile';
 
       // 1. Handle OPTIONS preflight requests for CORS
       if (request.method === 'OPTIONS') {
         return handleOptions(request);
       }
 
-      // 2. Client Authorization check (bypassed for public image endpoints)
+      // 1b. Public Cloudflare Turnstile → short-lived HMAC session token exchange
+      if (isTurnstileExchange) {
+        const corsHeaders = getCorsHeaders(request);
+        const rl = checkRateLimit(request, env, 'turnstile');
+        if (!rl.allowed) {
+          return createRateLimitResponse(rl, corsHeaders);
+        }
+        return await handleTurnstileExchange(request, env, corsHeaders);
+      }
+
+      // 2. Dual-mode Authorization check (JWT / Turnstile session / legacy X-Loopa-Client-Key)
+      //    Bypassed for public TMDB image endpoints.
       if (!isTmdbImage) {
-        if (!authorizeClient(request, env)) {
-          return new Response(JSON.stringify({ error: 'Unauthorized Client Request' }), {
-            status: 403,
+        const auth = await authorizeRequest(request, env);
+        if (!auth.ok) {
+          return new Response(JSON.stringify({ error: auth.error || 'Unauthorized Client Request' }), {
+            status: auth.status || 403,
             headers: { 'Content-Type': 'application/json', ...getCorsHeaders(request) },
           });
         }
@@ -28,6 +47,10 @@ export default {
       // 3. API Router
       // ── AI Semantic Smart Search Endpoint ───────────────────────────────────
       if (url.pathname === '/api/search/semantic') {
+        const rl = checkRateLimit(request, env, 'semantic');
+        if (!rl.allowed) {
+          return createRateLimitResponse(rl, getCorsHeaders(request));
+        }
         return await handleSemanticSearch(request, env, ctx);
       }
 
@@ -38,6 +61,10 @@ export default {
             status: 405,
             headers: { 'Content-Type': 'application/json', ...getCorsHeaders(request) },
           });
+        }
+        const rl = checkRateLimit(request, env, 'fast');
+        if (!rl.allowed) {
+          return createRateLimitResponse(rl, getCorsHeaders(request));
         }
         return await handleFastSearch(request, env, ctx);
       }
@@ -55,6 +82,10 @@ export default {
 
       // ── Unified AI Recommendations Endpoint ─────────────────────────────────
       if (url.pathname === '/api/recommendations') {
+        const rl = checkRateLimit(request, env, 'recommendations');
+        if (!rl.allowed) {
+          return createRateLimitResponse(rl, getCorsHeaders(request));
+        }
         return await handleAiRecommendations(request, env);
       }
 
@@ -120,6 +151,10 @@ export default {
 
       // ── Root Endpoint (Legacy AI Recommendation Proxy for backward compatibility) ─
       if (url.pathname === '/' || url.pathname === '') {
+        const rl = checkRateLimit(request, env, 'recommendations');
+        if (!rl.allowed) {
+          return createRateLimitResponse(rl, getCorsHeaders(request));
+        }
         return await handleAiRecommendations(request, env);
       }
 

@@ -14,6 +14,7 @@
 .externalNativeBuild
 .cxx
 local.properties
+keystore.properties
 .env
 debug.keystore
 **/*.keystore
@@ -25,12 +26,14 @@ app/build/
 # Design References and Screenshots
 platform_references/
 references/ 
+.system_generated/
 node_modules/
 *.apk
 build_output.txt
 
 Screenshots/
 screenshots/
+Loopa_Audit/
 lumen-os-2/
 scripts/
 RULES.md

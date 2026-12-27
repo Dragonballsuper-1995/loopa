@@ -4,6 +4,7 @@ import android.content.Context
 import com.loopa.app.BuildConfig
 import com.squareup.moshi.Moshi
 import io.github.jan.supabase.auth.Auth
+import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.postgrest.Postgrest
 import io.github.jan.supabase.realtime.Realtime
@@ -65,6 +66,48 @@ object NetworkModule {
         return raw.takeIf { it.isNotEmpty() && it != "MY_LOOPA_CLIENT_KEY" }
     }
 
+    @Volatile
+    private var supabaseInitialized: Boolean = false
+
+    @Volatile
+    internal var cachedAccessToken: String? = null
+
+    @Volatile
+    internal var accessTokenProvider: (() -> String?)? = null
+
+    internal fun resolveAccessToken(): String? {
+        accessTokenProvider?.invoke()?.trim()?.takeIf { it.isNotEmpty() }?.let { return it }
+        cachedAccessToken?.trim()?.takeIf { it.isNotEmpty() }?.let { return it }
+        if (supabaseInitialized && isSupabaseConfigured) {
+            return runCatching { supabase.auth.currentAccessTokenOrNull()?.trim()?.takeIf { it.isNotEmpty() } }
+                .getOrNull()
+        }
+        return null
+    }
+
+    internal fun isProxyHost(requestHost: String, proxyHost: String?): Boolean =
+        proxyHost == null || requestHost.equals(proxyHost, ignoreCase = true)
+
+    internal fun attachProxyAuthHeaders(
+        request: okhttp3.Request,
+        proxyHost: String?,
+        clientKey: String? = resolveClientKey(),
+        accessToken: String? = resolveAccessToken(),
+    ): okhttp3.Request {
+        if (!isProxyHost(request.url.host, proxyHost)) return request
+        val builder = request.newBuilder()
+        var modified = false
+        if (!clientKey.isNullOrBlank()) {
+            builder.header("X-Loopa-Client-Key", clientKey)
+            modified = true
+        }
+        if (!accessToken.isNullOrBlank() && request.header("Authorization") == null) {
+            builder.header("Authorization", "Bearer $accessToken")
+            modified = true
+        }
+        return if (modified) builder.build() else request
+    }
+
     val supabase by lazy {
         val url = BuildConfig.SUPABASE_URL.trim()
         val key = BuildConfig.SUPABASE_KEY.trim()
@@ -82,28 +125,36 @@ object NetworkModule {
             }
             install(Postgrest)
             install(Realtime)
+        }.also {
+            supabaseInitialized = true
         }
     }
 
     internal val moshi: Moshi = Moshi.Builder().build()
 
-    private fun createOkHttpClient(cache: Cache? = null): OkHttpClient {
-        val proxyHost = resolveAiProxyBaseUrl().toHttpUrlOrNull()?.host
+    internal fun createOkHttpClient(
+        cache: Cache? = null,
+        proxyHostOverride: String? = resolveAiProxyBaseUrl().toHttpUrlOrNull()?.host,
+        clientKeyProvider: () -> String? = ::resolveClientKey,
+        tokenProvider: () -> String? = ::resolveAccessToken,
+    ): OkHttpClient {
         val builder = OkHttpClient.Builder()
             .connectionPool(ConnectionPool(8, 5, TimeUnit.MINUTES))
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(25, TimeUnit.SECONDS)
             .addInterceptor { chain ->
                 val original = chain.request()
-                val clientKey = resolveClientKey()
-                val requestBuilder = original.newBuilder()
-                // Only attach X-Loopa-Client-Key when calling our Cloudflare proxy
-                if (clientKey != null && (proxyHost == null || original.url.host.equals(proxyHost, ignoreCase = true))) {
-                    requestBuilder.header("X-Loopa-Client-Key", clientKey)
-                }
-                chain.proceed(requestBuilder.build())
+                val updated = attachProxyAuthHeaders(
+                    request = original,
+                    proxyHost = proxyHostOverride,
+                    clientKey = clientKeyProvider(),
+                    accessToken = tokenProvider(),
+                )
+                chain.proceed(updated)
             }
             .addInterceptor(HttpLoggingInterceptor().apply {
+                redactHeader("Authorization")
+                redactHeader("X-Loopa-Client-Key")
                 level = if (BuildConfig.DEBUG)
                     HttpLoggingInterceptor.Level.BODY
                 else
