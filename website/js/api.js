@@ -71,17 +71,125 @@ const API = {
 
     // ── Private fetch helpers ────────────────────────────────────────────────
 
+    // ── Turnstile guest session helper (lazy, non-blocking fallback) ────────
+    _turnstileSessionToken: null,
+    _turnstileSessionExpMs: 0,
+    _turnstilePromise: null,
+    _turnstileScriptPromise: null,
+
+    _loadTurnstileScript() {
+        if (typeof window === 'undefined' || typeof document === 'undefined') {
+            return Promise.resolve(null);
+        }
+        if (window.turnstile) return Promise.resolve(window.turnstile);
+        if (this._turnstileScriptPromise) return this._turnstileScriptPromise;
+        this._turnstileScriptPromise = new Promise((resolve) => {
+            const script = document.createElement('script');
+            script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+            script.async = true;
+            script.defer = true;
+            const timer = setTimeout(() => resolve(null), 5000);
+            script.onload = () => {
+                clearTimeout(timer);
+                resolve(window.turnstile || null);
+            };
+            script.onerror = () => {
+                clearTimeout(timer);
+                resolve(null);
+            };
+            document.head.appendChild(script);
+        });
+        return this._turnstileScriptPromise;
+    },
+
+    async _getGuestTurnstileSession() {
+        if (!CONFIG.TURNSTILE_SITE_KEY || typeof window === 'undefined' || typeof document === 'undefined') {
+            return null;
+        }
+        if (this._turnstileSessionToken && Date.now() < this._turnstileSessionExpMs - 60_000) {
+            return this._turnstileSessionToken;
+        }
+        if (this._turnstilePromise) return this._turnstilePromise;
+
+        this._turnstilePromise = (async () => {
+            try {
+                const ts = await this._loadTurnstileScript();
+                if (!ts) return null;
+
+                let container = document.getElementById('loopaTurnstileHost');
+                if (!container) {
+                    container = document.createElement('div');
+                    container.id = 'loopaTurnstileHost';
+                    container.setAttribute('aria-hidden', 'true');
+                    container.style.cssText = 'position:fixed;bottom:16px;right:16px;z-index:500;';
+                    document.body.appendChild(container);
+                }
+
+                const challengeToken = await new Promise((resolve) => {
+                    let settled = false;
+                    const finish = (val) => {
+                        if (settled) return;
+                        settled = true;
+                        clearTimeout(timeout);
+                        resolve(val);
+                    };
+                    const timeout = setTimeout(() => finish(null), 8000);
+                    try {
+                        ts.render(container, {
+                            sitekey: CONFIG.TURNSTILE_SITE_KEY,
+                            appearance: 'interaction-only',
+                            callback: (t) => finish(t),
+                            'error-callback': () => finish(null),
+                            'timeout-callback': () => finish(null),
+                        });
+                    } catch {
+                        finish(null);
+                    }
+                });
+
+                if (!challengeToken) return null;
+                const res = await fetch(`${CONFIG.AI_PROXY_URL}/api/auth/turnstile`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ token: challengeToken }),
+                });
+                if (!res.ok) return null;
+                const data = await res.json();
+                if (data?.token) {
+                    this._turnstileSessionToken = data.token;
+                    this._turnstileSessionExpMs = Date.now() + (Number(data.expiresIn) || 3600) * 1000;
+                    return this._turnstileSessionToken;
+                }
+                return null;
+            } catch {
+                return null;
+            } finally {
+                this._turnstilePromise = null;
+            }
+        })();
+
+        return this._turnstilePromise;
+    },
+
     async _proxyHeaders(extra = {}) {
         const headers = { ...extra };
+        let hasUserJwt = false;
         if (typeof window !== 'undefined' && window.SBAuth?.getAccessToken) {
             try {
                 const token = await window.SBAuth.getAccessToken();
                 if (token) {
                     headers['Authorization'] = `Bearer ${token}`;
+                    hasUserJwt = true;
                 }
             } catch {}
         }
-        // Keep legacy X-Loopa-Client-Key for guest mode & zero-downtime JWT rollout
+        if (!hasUserJwt && this._turnstileSessionToken && Date.now() < this._turnstileSessionExpMs - 60_000) {
+            headers['X-Loopa-Session'] = this._turnstileSessionToken;
+        } else if (!hasUserJwt && CONFIG.TURNSTILE_SITE_KEY && !this._turnstilePromise && typeof window !== 'undefined') {
+            // Warm up guest Turnstile session in background without blocking first search
+            this._getGuestTurnstileSession().catch(() => {});
+        }
+        // Keep legacy X-Loopa-Client-Key for guest fallback & zero-downtime JWT/Turnstile rollout
         if (CONFIG.CLIENT_KEY) {
             headers['X-Loopa-Client-Key'] = CONFIG.CLIENT_KEY;
         }

@@ -3,9 +3,11 @@ import assert from 'node:assert/strict';
 import {
   authorizeRequest,
   checkRateLimit,
+  clearJwksCache,
   createRateLimitResponse,
   handleTurnstileExchange,
   signHs256Jwt,
+  verifyEs256JwtWithJwks,
 } from '../src/utils/auth.js';
 
 const JWT_SECRET = 'test-supabase-jwt-secret-value-123456';
@@ -240,4 +242,101 @@ test('burst rate limiter allows up to limit and returns 429 with Retry-After', a
   const reset = checkRateLimit(req, env, 'semantic', { nowMs: nowMs + 61_000, store });
   assert.equal(reset.allowed, true);
   assert.equal(reset.remaining, 2);
+});
+
+async function generateEs256Pair(kid) {
+  const pair = await crypto.subtle.generateKey(
+    { name: 'ECDSA', namedCurve: 'P-256' },
+    true,
+    ['sign', 'verify']
+  );
+  const pubJwk = await crypto.subtle.exportKey('jwk', pair.publicKey);
+  return {
+    privateKey: pair.privateKey,
+    pubJwk: { ...pubJwk, kid, alg: 'ES256', use: 'sig' },
+  };
+}
+
+function b64Url(input) {
+  const bytes = input instanceof Uint8Array ? input : new TextEncoder().encode(input);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+}
+
+async function signEs256Jwt(payload, privateKey, kid) {
+  const headerB64 = b64Url(JSON.stringify({ alg: 'ES256', typ: 'JWT', kid }));
+  const payloadB64 = b64Url(JSON.stringify(payload));
+  const input = `${headerB64}.${payloadB64}`;
+  const sig = await crypto.subtle.sign(
+    { name: 'ECDSA', hash: 'SHA-256' },
+    privateKey,
+    new TextEncoder().encode(input)
+  );
+  return `${input}.${b64Url(new Uint8Array(sig))}`;
+}
+
+test('ES256 JWKS verifies valid token, rejects expired/wrong-iss/bad-sig, and refreshes on kid rotation', async () => {
+  clearJwksCache();
+  const jwksUrl = 'https://jwks.example/auth/v1/.well-known/jwks.json';
+  const issuer = 'https://jwks.example/auth/v1';
+  const nowMs = 1_700_000_000_000;
+  const nowSec = Math.floor(nowMs / 1000);
+
+  const key1 = await generateEs256Pair('kid-1');
+  const key2 = await generateEs256Pair('kid-2');
+  let activeKeys = [key1.pubJwk];
+  let fetchCount = 0;
+  const mockFetch = async () => {
+    fetchCount += 1;
+    return new Response(JSON.stringify({ keys: activeKeys }), { status: 200 });
+  };
+  const env = {
+    SUPABASE_JWKS_URL: jwksUrl,
+    SUPABASE_JWT_ISSUER: issuer,
+    ALLOW_LEGACY_CLIENT_KEY: 'false',
+  };
+
+  // Valid token
+  const validJwt = await signEs256Jwt({ iss: issuer, sub: 'user-es256', exp: nowSec + 300 }, key1.privateKey, 'kid-1');
+  const ok = await authorizeRequest(
+    makeRequest('https://worker.example/api/search/fast?q=dune', { Authorization: `Bearer ${validJwt}` }),
+    env,
+    { nowMs, fetchImpl: mockFetch }
+  );
+  assert.equal(ok.ok, true);
+  assert.equal(ok.mode, 'supabase_jwt_es256');
+  assert.equal(ok.sub, 'user-es256');
+  assert.equal(fetchCount, 1);
+
+  // Cached hit does not refetch
+  const okCached = await verifyEs256JwtWithJwks(validJwt, jwksUrl, { nowMs, issuer, fetchImpl: mockFetch });
+  assert.equal(okCached.ok, true);
+  assert.equal(fetchCount, 1);
+
+  // Expired rejected 401
+  const expiredJwt = await signEs256Jwt({ iss: issuer, sub: 'u', exp: nowSec - 120 }, key1.privateKey, 'kid-1');
+  const expRes = await verifyEs256JwtWithJwks(expiredJwt, jwksUrl, { nowMs, issuer, fetchImpl: mockFetch });
+  assert.equal(expRes.ok, false);
+  assert.equal(expRes.status, 401);
+
+  // Wrong issuer rejected 401
+  const wrongIssJwt = await signEs256Jwt({ iss: 'https://evil.example', sub: 'u', exp: nowSec + 300 }, key1.privateKey, 'kid-1');
+  const issRes = await verifyEs256JwtWithJwks(wrongIssJwt, jwksUrl, { nowMs, issuer, fetchImpl: mockFetch });
+  assert.equal(issRes.ok, false);
+  assert.equal(issRes.status, 401);
+
+  // Bad signature (signed with key2 claiming kid-1) rejected 401
+  const badSigJwt = await signEs256Jwt({ iss: issuer, sub: 'u', exp: nowSec + 300 }, key2.privateKey, 'kid-1');
+  const badRes = await verifyEs256JwtWithJwks(badSigJwt, jwksUrl, { nowMs, issuer, fetchImpl: mockFetch });
+  assert.equal(badRes.ok, false);
+  assert.equal(badRes.status, 401);
+
+  // Key rotation triggers forced JWKS refresh on unknown kid-2 and succeeds
+  activeKeys = [key2.pubJwk];
+  const rotatedJwt = await signEs256Jwt({ iss: issuer, sub: 'user-rotated', exp: nowSec + 300 }, key2.privateKey, 'kid-2');
+  const rotRes = await verifyEs256JwtWithJwks(rotatedJwt, jwksUrl, { nowMs, issuer, fetchImpl: mockFetch });
+  assert.equal(rotRes.ok, true);
+  assert.equal(rotRes.payload.sub, 'user-rotated');
+  assert.equal(fetchCount, 2);
 });

@@ -1,13 +1,13 @@
-import { loadLocale, t, toggleDirection, setDirection, getDirection } from './i18n.js?v=34';
-import { exportToJson, exportToCsv, parseImportPayload, downloadFile } from './portability.js?v=34';
-import { LoopaBackendAdapter, DefaultLoopaBackendAdapter, DEFAULT_CUSTOM_COLLECTIONS } from './backend-adapter.js?v=34';
+import { loadLocale, t, toggleDirection, setDirection, getDirection } from './i18n.js?v=35';
+import { exportToJson, exportToCsv, parseImportPayload, downloadFile } from './portability.js?v=35';
+import { LoopaBackendAdapter, DefaultLoopaBackendAdapter, DEFAULT_CUSTOM_COLLECTIONS } from './backend-adapter.js?v=35';
 import {
   COLLECTION_ICON_IDS,
   DEFAULT_COLLECTION_ICON,
   normalizeCollectionIcon,
   getCollectionIconLabel,
   renderCollectionIconSvg,
-} from './collection-icons.js?v=34';
+} from './collection-icons.js?v=35';
 import {
   esc,
   formatTitlesCount,
@@ -18,13 +18,13 @@ import {
   todayIsoDate,
   formatDiaryDisplayDate,
   renderLoopaBrandMark,
-} from './dom-utils.js?v=34';
+} from './dom-utils.js?v=35';
 import {
   pushOrReplaceHistory,
   popHistoryIfMatching,
   runWithViewTransition,
   parseLocationHash,
-} from './router.js?v=34';
+} from './router.js?v=35';
 import {
   cssEscapeVal,
   captureFocusDescriptor,
@@ -32,11 +32,11 @@ import {
   getFocusableElements,
   setAppShellInert,
   releaseInertIfNoOpenModal,
-} from './modals.js?v=34';
-import { renderHome as renderHomeView } from './views/home.js?v=34';
-import { renderSearch as renderSearchView, renderSearchResultsBody as renderSearchResultsBodyView } from './views/search.js?v=34';
-import { renderDetailSheet as renderDetailSheetView } from './views/detail.js?v=34';
-import { renderSettings as renderSettingsView } from './views/settings.js?v=34';
+} from './modals.js?v=35';
+import { renderHome as renderHomeView } from './views/home.js?v=35';
+import { renderSearch as renderSearchView, renderSearchResultsBody as renderSearchResultsBodyView } from './views/search.js?v=35';
+import { renderDetailSheet as renderDetailSheetView } from './views/detail.js?v=35';
+import { renderSettings as renderSettingsView } from './views/settings.js?v=35';
 
 const root = typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : {});
 const storage = (() => {
@@ -1409,14 +1409,14 @@ async function loadSeasonForDetail(item, seasonNumber) {
 }
 
 const BUILTIN_CURATED_PICKS = [
-  { id: 'curated_dune2', provider: 'tmdb', numericId: 693134, mediaType: 'movie', title: 'Dune: Part Two', releaseYear: 2024, communityScore: 8.3, poster: './assets/fallback-odyssey.webp?v=34', aiReasoning: 'Grand desert sci-fi epic with sweeping cinematography.' },
-  { id: 'curated_severance', provider: 'tmdb', numericId: 95396, mediaType: 'tv', title: 'Severance', releaseYear: 2022, communityScore: 8.7, poster: './assets/fallback-thriller.webp?v=34', aiReasoning: 'Mind-bending workplace mystery thriller.' },
-  { id: 'curated_frieren', provider: 'anilist', numericId: 154587, mediaType: 'anime', title: 'Frieren: Beyond Journey\'s End', releaseYear: 2023, communityScore: 9.1, poster: './assets/fallback-anime.webp?v=34', aiReasoning: 'Cozy bittersweet fantasy journey.' },
-  { id: 'curated_bladerunner', provider: 'tmdb', numericId: 335984, mediaType: 'movie', title: 'Blade Runner 2049', releaseYear: 2017, communityScore: 8.0, poster: './assets/fallback-synthwave.webp?v=34', aiReasoning: 'Dystopian neon city with synthwave rain.' },
-  { id: 'curated_aot', provider: 'anilist', numericId: 16498, mediaType: 'anime', title: 'Attack on Titan', releaseYear: 2013, communityScore: 8.9, poster: './assets/fallback-anime.webp?v=34', aiReasoning: 'High-stakes dark fantasy action epic.' },
-  { id: 'curated_dark', provider: 'tmdb', numericId: 70523, mediaType: 'tv', title: 'Dark', releaseYear: 2017, communityScore: 8.7, poster: './assets/fallback-thriller.webp?v=34', aiReasoning: 'Atmospheric time-looping mystery series.' },
-  { id: 'curated_spirited', provider: 'anilist', numericId: 199, mediaType: 'anime', title: 'Spirited Away', releaseYear: 2001, communityScore: 8.6, poster: './assets/fallback-anime.webp?v=34', aiReasoning: 'Dreamlike animated masterpiece.' },
-  { id: 'curated_interstellar', provider: 'tmdb', numericId: 157336, mediaType: 'movie', title: 'Interstellar', releaseYear: 2014, communityScore: 8.4, poster: './assets/fallback-odyssey.webp?v=34', aiReasoning: 'Emotional deep-space odyssey.' },
+  { id: 'curated_dune2', provider: 'tmdb', numericId: 693134, mediaType: 'movie', title: 'Dune: Part Two', releaseYear: 2024, communityScore: 8.3, poster: './assets/fallback-odyssey.webp?v=35', aiReasoning: 'Grand desert sci-fi epic with sweeping cinematography.' },
+  { id: 'curated_severance', provider: 'tmdb', numericId: 95396, mediaType: 'tv', title: 'Severance', releaseYear: 2022, communityScore: 8.7, poster: './assets/fallback-thriller.webp?v=35', aiReasoning: 'Mind-bending workplace mystery thriller.' },
+  { id: 'curated_frieren', provider: 'anilist', numericId: 154587, mediaType: 'anime', title: 'Frieren: Beyond Journey\'s End', releaseYear: 2023, communityScore: 9.1, poster: './assets/fallback-anime.webp?v=35', aiReasoning: 'Cozy bittersweet fantasy journey.' },
+  { id: 'curated_bladerunner', provider: 'tmdb', numericId: 335984, mediaType: 'movie', title: 'Blade Runner 2049', releaseYear: 2017, communityScore: 8.0, poster: './assets/fallback-synthwave.webp?v=35', aiReasoning: 'Dystopian neon city with synthwave rain.' },
+  { id: 'curated_aot', provider: 'anilist', numericId: 16498, mediaType: 'anime', title: 'Attack on Titan', releaseYear: 2013, communityScore: 8.9, poster: './assets/fallback-anime.webp?v=35', aiReasoning: 'High-stakes dark fantasy action epic.' },
+  { id: 'curated_dark', provider: 'tmdb', numericId: 70523, mediaType: 'tv', title: 'Dark', releaseYear: 2017, communityScore: 8.7, poster: './assets/fallback-thriller.webp?v=35', aiReasoning: 'Atmospheric time-looping mystery series.' },
+  { id: 'curated_spirited', provider: 'anilist', numericId: 199, mediaType: 'anime', title: 'Spirited Away', releaseYear: 2001, communityScore: 8.6, poster: './assets/fallback-anime.webp?v=35', aiReasoning: 'Dreamlike animated masterpiece.' },
+  { id: 'curated_interstellar', provider: 'tmdb', numericId: 157336, mediaType: 'movie', title: 'Interstellar', releaseYear: 2014, communityScore: 8.4, poster: './assets/fallback-odyssey.webp?v=35', aiReasoning: 'Emotional deep-space odyssey.' },
 ];
 
 function getLocalFallbackRecommendations() {

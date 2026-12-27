@@ -6,7 +6,158 @@ const TURNSTILE_ISSUER = 'loopa-turnstile';
 const DEFAULT_CLOCK_SKEW_SEC = 30;
 const DEFAULT_SESSION_TTL_SEC = 3600;
 const DEFAULT_WINDOW_SEC = 60;
+const DEFAULT_JWKS_TTL_MS = 60 * 60 * 1000;
 const MAX_RATE_LIMIT_KEYS = 2000;
+
+const jwksCache = new Map();
+
+function peekUnverifiedHeader(token) {
+  try {
+    const parts = String(token || '').split('.');
+    if (parts.length !== 3) return null;
+    return decodeJsonSegment(parts[0]);
+  } catch {
+    return null;
+  }
+}
+
+async function fetchJwksKeys(jwksUrl, { forceRefresh = false, nowMs = Date.now(), fetchImpl = fetch } = {}) {
+  const cached = jwksCache.get(jwksUrl);
+  if (!forceRefresh && cached && nowMs - cached.fetchedAt < DEFAULT_JWKS_TTL_MS) {
+    return cached.keys;
+  }
+  const res = await fetchImpl(jwksUrl, { headers: { Accept: 'application/json' } });
+  if (!res.ok) {
+    if (cached) return cached.keys;
+    throw new Error(`JWKS fetch failed (${res.status})`);
+  }
+  const data = await res.json();
+  const keys = Array.isArray(data?.keys) ? data.keys : [];
+  jwksCache.set(jwksUrl, { keys, fetchedAt: nowMs });
+  return keys;
+}
+
+export function clearJwksCache() {
+  jwksCache.clear();
+}
+
+export async function verifyEs256JwtWithJwks(token, jwksUrl, options = {}) {
+  const {
+    nowMs = Date.now(),
+    issuer = null,
+    clockSkewSec = DEFAULT_CLOCK_SKEW_SEC,
+    fetchImpl = fetch,
+  } = options;
+
+  if (!token || typeof token !== 'string') {
+    return { ok: false, status: 401, error: 'Missing JWT token' };
+  }
+  if (!jwksUrl || typeof jwksUrl !== 'string') {
+    return { ok: false, status: 401, error: 'JWKS URL not configured' };
+  }
+
+  const parts = token.trim().split('.');
+  if (parts.length !== 3 || parts.some((p) => !p)) {
+    return { ok: false, status: 401, error: 'Malformed JWT token' };
+  }
+
+  const [headerB64, payloadB64, sigB64] = parts;
+  let header;
+  let payload;
+  let sigBytes;
+  try {
+    header = decodeJsonSegment(headerB64);
+    payload = decodeJsonSegment(payloadB64);
+    sigBytes = base64UrlDecodeToBytes(sigB64);
+  } catch {
+    return { ok: false, status: 401, error: 'Invalid JWT encoding' };
+  }
+
+  if (!header || header.alg !== 'ES256') {
+    return { ok: false, status: 401, error: 'Unsupported JWT algorithm' };
+  }
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+    return { ok: false, status: 401, error: 'Invalid JWT payload' };
+  }
+
+  let keys;
+  try {
+    keys = await fetchJwksKeys(jwksUrl, { nowMs, fetchImpl });
+  } catch {
+    return { ok: false, status: 401, error: 'Unable to load JWKS keys' };
+  }
+
+  const findMatchingJwk = (list) =>
+    list.find(
+      (k) =>
+        k &&
+        k.kty === 'EC' &&
+        k.crv === 'P-256' &&
+        (!header.kid || k.kid === header.kid)
+    );
+
+  let jwk = findMatchingJwk(keys);
+  if (!jwk && header.kid) {
+    try {
+      keys = await fetchJwksKeys(jwksUrl, { forceRefresh: true, nowMs, fetchImpl });
+      jwk = findMatchingJwk(keys);
+    } catch {
+      return { ok: false, status: 401, error: 'Unable to refresh JWKS keys' };
+    }
+  }
+  if (!jwk) {
+    return { ok: false, status: 401, error: 'Signing key not found in JWKS' };
+  }
+
+  try {
+    const publicKey = await crypto.subtle.importKey(
+      'jwk',
+      jwk,
+      { name: 'ECDSA', namedCurve: 'P-256' },
+      false,
+      ['verify']
+    );
+    const signingInput = encoder.encode(`${headerB64}.${payloadB64}`);
+    const valid = await crypto.subtle.verify(
+      { name: 'ECDSA', hash: 'SHA-256' },
+      publicKey,
+      sigBytes,
+      signingInput
+    );
+    if (!valid) {
+      return { ok: false, status: 401, error: 'Invalid JWT signature' };
+    }
+  } catch {
+    return { ok: false, status: 401, error: 'JWT signature verification failed' };
+  }
+
+  const nowSec = Math.floor(nowMs / 1000);
+  if (payload.exp !== undefined) {
+    if (typeof payload.exp !== 'number' || !Number.isFinite(payload.exp)) {
+      return { ok: false, status: 401, error: 'Invalid JWT exp claim' };
+    }
+    if (nowSec - clockSkewSec >= payload.exp) {
+      return { ok: false, status: 401, error: 'JWT token expired' };
+    }
+  }
+  if (payload.nbf !== undefined) {
+    if (typeof payload.nbf !== 'number' || !Number.isFinite(payload.nbf)) {
+      return { ok: false, status: 401, error: 'Invalid JWT nbf claim' };
+    }
+    if (nowSec + clockSkewSec < payload.nbf) {
+      return { ok: false, status: 401, error: 'JWT token not yet valid' };
+    }
+  }
+  if (issuer) {
+    const expectedIss = String(issuer).replace(/\/+$/, '');
+    const actualIss = typeof payload.iss === 'string' ? payload.iss.replace(/\/+$/, '') : '';
+    if (actualIss !== expectedIss) {
+      return { ok: false, status: 401, error: 'Invalid JWT issuer' };
+    }
+  }
+
+  return { ok: true, payload };
+}
 
 const DEFAULT_BUCKET_LIMITS = {
   semantic: 12,
@@ -326,7 +477,21 @@ export async function authorizeRequest(request, env = {}, options = {}) {
       return { ok: false, status: 401, error: res.error };
     }
 
-    // If Supabase JWT verification secret is configured, enforce strict verification (no silent fallback)
+    // If token uses ES256 and Supabase JWKS URL is configured, verify strictly via public JWKS
+    const claimedHeader = peekUnverifiedHeader(token);
+    if (claimedHeader?.alg === 'ES256' && env.SUPABASE_JWKS_URL) {
+      const res = await verifyEs256JwtWithJwks(token, env.SUPABASE_JWKS_URL, {
+        nowMs,
+        issuer: env.SUPABASE_JWT_ISSUER || null,
+        fetchImpl,
+      });
+      if (res.ok) {
+        return { ok: true, mode: 'supabase_jwt_es256', sub: res.payload.sub || null, claims: res.payload };
+      }
+      return { ok: false, status: 401, error: res.error };
+    }
+
+    // If Supabase HS256 JWT verification secret is configured, enforce strict verification (no silent fallback)
     if (env.SUPABASE_JWT_SECRET) {
       const res = await verifyHs256Jwt(token, env.SUPABASE_JWT_SECRET, {
         nowMs,
@@ -336,6 +501,11 @@ export async function authorizeRequest(request, env = {}, options = {}) {
         return { ok: true, mode: 'supabase_jwt', sub: res.payload.sub || null, claims: res.payload };
       }
       return { ok: false, status: 401, error: res.error };
+    }
+
+    // If JWKS URL is configured but token alg is neither ES256 nor HS256 (with secret), reject strictly
+    if (env.SUPABASE_JWKS_URL) {
+      return { ok: false, status: 401, error: 'Unsupported JWT algorithm' };
     }
 
     // Zero-downtime transition: SUPABASE_JWT_SECRET is not configured yet in Cloudflare secrets,
@@ -381,7 +551,7 @@ export async function authorizeRequest(request, env = {}, options = {}) {
 
   const expectedKey = env.LOOPA_CLIENT_KEY;
   if (!expectedKey) {
-    if (env.SUPABASE_JWT_SECRET || env.TURNSTILE_SECRET_KEY) {
+    if (env.SUPABASE_JWKS_URL || env.SUPABASE_JWT_SECRET || env.TURNSTILE_SECRET_KEY) {
       return { ok: false, status: 403, error: 'Unauthorized Client Request' };
     }
     return { ok: true, mode: 'open' };

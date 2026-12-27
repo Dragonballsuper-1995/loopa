@@ -17,9 +17,12 @@ const CONFIG = {
     // Jikan (MyAnimeList) — no key required
     JIKAN_BASE: 'https://api.jikan.moe/v4',
 
-    // Supabase
+    // Supabase (publishable key — legacy anon JWT already migrated)
     SUPABASE_URL: 'https://utkqrfdheofuepeuzutg.supabase.co',
     SUPABASE_KEY: 'sb_publishable_OFJE4wCeLAUAw3ufKHlA1Q_4oE4Ap5g',
+
+    // Cloudflare Turnstile (public sitekey — secret lives in Worker TURNSTILE_SECRET_KEY)
+    TURNSTILE_SITE_KEY: '0x4AAAAAAHD25LvLRVLWKLD9',
 
     // AI Proxy & Edge API (Cloudflare Worker)
     AI_PROXY_URL: 'https://loopa-ai-proxy.sujalsanjay-chhajed2023.workers.dev',

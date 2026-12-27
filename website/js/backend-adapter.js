@@ -5,7 +5,7 @@
  * and IndexedDB/localStorage offline persistence with a clean empty guest catalog start.
  */
 
-import { DEFAULT_COLLECTION_ICON, normalizeCollectionIcon } from './collection-icons.js?v=34';
+import { DEFAULT_COLLECTION_ICON, normalizeCollectionIcon } from './collection-icons.js?v=35';
 
 const root = typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : {});
 
