@@ -1,6 +1,6 @@
 <div align="center">
   <br>
-  <img src="website/assets/logo.svg" width="210" alt="Loopa Logo">
+  <img src="assets/logo.svg" width="210" alt="Loopa Logo">
 
   <h3>Track every movie, TV series, and anime you watch across Android and Web, with AI vibe search and real-time cloud sync.</h3>
 
@@ -100,7 +100,7 @@ Explore side-by-side Web & Android screenshots across **Home**, **Search (Fast &
 ---
 
 <div align="center">
-  <img src="website/assets/logo.svg" width="120" alt="Loopa">
+  <img src="assets/logo.svg" width="120" alt="Loopa">
   <br>
   <sub>Maintained by <a href="https://github.com/Dragonballsuper-1995"><b>Dragonballsuper-1995</b></a></sub>
 </div>
