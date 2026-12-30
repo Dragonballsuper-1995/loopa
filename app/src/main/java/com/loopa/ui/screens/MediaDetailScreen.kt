@@ -22,6 +22,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -61,11 +63,13 @@ import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -127,7 +131,10 @@ import com.loopa.model.CastMember
 import com.loopa.model.CustomCollection
 import com.loopa.model.MediaItem
 import com.loopa.model.MediaType
+import com.loopa.model.WatchProvider
+import com.loopa.model.WatchProvidersResponse
 import com.loopa.model.WatchStatus
+import com.loopa.util.WatchProviderHelper
 import com.loopa.ui.components.EditorialItalicWordmark
 import com.loopa.ui.components.LoopaCollectionIcon
 import com.loopa.ui.components.PillInPillToggle
@@ -145,7 +152,7 @@ import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun MediaDetailScreen(
     media: MediaItem,
@@ -165,6 +172,10 @@ fun MediaDetailScreen(
     onRemoveFromLibrary: () -> Unit = {},
     onCreateAndAddCollection: (name: String) -> Unit = {},
     topHeaderOffset: Dp = 0.dp,
+    watchProvidersResponse: WatchProvidersResponse? = null,
+    isWatchProvidersLoading: Boolean = false,
+    isWatchProvidersFallback: Boolean = false,
+    onLaunchWatchProvider: (WatchProvider) -> Unit = {},
 ) {
     val expressive = LoopaThemeTokens.expressive
 
@@ -565,6 +576,188 @@ fun MediaDetailScreen(
                         leftTestTag = "detail_watched_yes",
                         rightTestTag = "detail_watched_no",
                     )
+                }
+            }
+        }
+
+        // ═══════════════════════════════════════════════════════════════════════
+        // 2B. WHERE TO WATCH (Streaming Providers + Regional Search Fallback)
+        // ═══════════════════════════════════════════════════════════════════════
+        item(key = "detail_where_to_watch") {
+            val resolvedRegion = watchProvidersResponse?.region?.takeIf { it.isNotBlank() }
+                ?: WatchProviderHelper.detectRegion()
+            val showFallbackLabel = isWatchProvidersFallback || watchProvidersResponse == null
+            val displayEntries = remember(watchProvidersResponse, safeTitle, resolvedRegion, showFallbackLabel) {
+                buildWhereToWatchEntries(
+                    response = watchProvidersResponse,
+                    title = safeTitle,
+                    region = resolvedRegion,
+                    isFallback = showFallbackLabel,
+                )
+            }
+
+            Surface(
+                shape = RoundedCornerShape(26.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 20.dp, end = 20.dp, top = 20.dp)
+                    .testTag("detail_where_to_watch_section"),
+            ) {
+                Column(
+                    modifier = Modifier.padding(vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 18.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.detail_where_to_watch_title),
+                            style = LoopaExpressiveText.MonoMetaLabel,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.semantics { heading() },
+                        )
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.detail_where_to_watch_region, resolvedRegion),
+                                style = LoopaExpressiveText.MonoMetaLabel,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            )
+                        }
+                    }
+
+                    if (isWatchProvidersLoading && watchProvidersResponse == null) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp,
+                            )
+                            Text(
+                                text = stringResource(R.string.detail_where_to_watch_loading),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    } else {
+                        if (showFallbackLabel) {
+                            Text(
+                                text = stringResource(R.string.detail_where_to_watch_fallback_note),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 18.dp),
+                            )
+                        }
+
+                        FlowRow(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 18.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            displayEntries.forEach { entry ->
+                                val chipLabel = if (showFallbackLabel) {
+                                    stringResource(R.string.detail_where_to_watch_search_on, entry.provider.name)
+                                } else {
+                                    entry.provider.name
+                                }
+                                val tierLabel = when {
+                                    showFallbackLabel -> null
+                                    entry.tier == "flatrate" -> stringResource(R.string.detail_where_to_watch_type_stream)
+                                    entry.tier == "free" -> stringResource(R.string.detail_where_to_watch_type_free)
+                                    entry.tier == "rent" -> stringResource(R.string.detail_where_to_watch_type_rent)
+                                    entry.tier == "buy" -> stringResource(R.string.detail_where_to_watch_type_buy)
+                                    else -> null
+                                }
+                                val chipInteraction = remember { MutableInteractionSource() }
+                                Surface(
+                                    onClick = { onLaunchWatchProvider(entry.provider) },
+                                    interactionSource = chipInteraction,
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = if (entry.tier == "flatrate" && !showFallbackLabel) {
+                                        expressive.activePillBg
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceContainerLowest
+                                    },
+                                    contentColor = if (entry.tier == "flatrate" && !showFallbackLabel) {
+                                        expressive.onActivePill
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    },
+                                    modifier = Modifier
+                                        .expressivePressBounce(chipInteraction, pressedScale = 0.94f)
+                                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                        .testTag("watch_provider_${entry.provider.name.lowercase(Locale.ROOT).replace(Regex("[^a-z0-9]+"), "_")}"),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        var logoError by remember(entry.provider.logoUrl) { mutableStateOf(false) }
+                                        if (!entry.provider.logoUrl.isNullOrBlank() && !logoError) {
+                                            AsyncImage(
+                                                model = entry.provider.logoUrl,
+                                                contentDescription = null,
+                                                contentScale = ContentScale.Crop,
+                                                onError = { logoError = true },
+                                                modifier = Modifier
+                                                    .size(24.dp)
+                                                    .clip(RoundedCornerShape(6.dp)),
+                                            )
+                                        } else {
+                                            Icon(
+                                                imageVector = Icons.Default.PlayArrow,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(18.dp),
+                                            )
+                                        }
+                                        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                            Text(
+                                                text = chipLabel,
+                                                style = MaterialTheme.typography.labelLarge,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                            if (tierLabel != null) {
+                                                Text(
+                                                    text = tierLabel.uppercase(Locale.ROOT),
+                                                    style = LoopaExpressiveText.MonoMetaLabel.copy(fontSize = 10.sp),
+                                                    color = if (entry.tier == "flatrate" && !showFallbackLabel) {
+                                                        expressive.onActivePill.copy(alpha = 0.78f)
+                                                    } else {
+                                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                                    },
+                                                    maxLines = 1,
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        if (!showFallbackLabel) {
+                            Text(
+                                text = stringResource(R.string.detail_where_to_watch_attribution),
+                                style = LoopaExpressiveText.MonoMetaLabel.copy(fontSize = 10.sp),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+                                modifier = Modifier.padding(horizontal = 18.dp),
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -1505,6 +1698,39 @@ fun MediaDetailScreen(
             DatePicker(state = datePickerState)
         }
     }
+}
+
+private data class WhereToWatchEntry(
+    val provider: WatchProvider,
+    val tier: String,
+)
+
+private fun buildWhereToWatchEntries(
+    response: WatchProvidersResponse?,
+    title: String,
+    region: String,
+    isFallback: Boolean,
+): List<WhereToWatchEntry> {
+    if (isFallback || response == null || !response.hasAnyProvider) {
+        return WatchProviderHelper.fallbackSearchProviders(title, region).map {
+            WhereToWatchEntry(provider = it, tier = "search")
+        }
+    }
+    val seen = mutableSetOf<String>()
+    val ordered = mutableListOf<WhereToWatchEntry>()
+    fun append(list: List<WatchProvider>?, tier: String) {
+        list.orEmpty().forEach { provider ->
+            val key = provider.name.trim().lowercase(Locale.ROOT)
+            if (key.isNotEmpty() && seen.add(key)) {
+                ordered += WhereToWatchEntry(provider = provider, tier = tier)
+            }
+        }
+    }
+    append(response.flatrate, "flatrate")
+    append(response.free, "free")
+    append(response.rent, "rent")
+    append(response.buy, "buy")
+    return ordered.take(12)
 }
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {

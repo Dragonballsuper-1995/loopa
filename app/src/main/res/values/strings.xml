@@ -240,12 +240,62 @@
     <string name="settings_sync_complete">Synced %1$d queued operations via LWW reconciliation</string>
 
     <!-- Data Portability -->
+    <string name="settings_portability_formats_hint">Supports Netflix ViewingActivity.csv, TV Time GDPR CSV, Letterboxd CSV, IMDb CSV, MAL XML, Trakt JSON, and Loopa JSON/CSV.</string>
+    <string name="settings_portability_netflix_tip">Tip: On Netflix.com go to Account → Profiles → Viewing Activity → Download all to grab ViewingActivity.csv.</string>
     <string name="settings_export_json">Export Loopa JSON</string>
     <string name="settings_export_csv">Export RFC 4180 CSV</string>
     <string name="settings_import_file">Import Watchlist File</string>
     <string name="settings_export_success">Exported %1$d titles successfully</string>
     <string name="settings_import_success">Imported %1$d titles from %2$s</string>
     <string name="settings_portability_error">Could not process file: %1$s</string>
+
+    <!-- Where to Watch & Return-to-Track -->
+    <string name="detail_where_to_watch_title">WHERE TO WATCH</string>
+    <string name="detail_where_to_watch_region">%1$s</string>
+    <string name="detail_where_to_watch_fallback_note">Live availability unavailable — quick search links:</string>
+    <string name="detail_where_to_watch_search_on">Search on %1$s</string>
+    <string name="detail_where_to_watch_loading">Checking streaming availability…</string>
+    <string name="detail_where_to_watch_type_stream">Stream</string>
+    <string name="detail_where_to_watch_type_free">Free</string>
+    <string name="detail_where_to_watch_type_rent">Rent</string>
+    <string name="detail_where_to_watch_type_buy">Buy</string>
+    <string name="detail_where_to_watch_attribution">Availability via TMDB</string>
+    <string name="return_track_dialog_title">Finished watching?</string>
+    <string name="return_track_dialog_message_movie">Finished watching \"%1$s\" on %2$s? Mark it watched.</string>
+    <string name="return_track_dialog_message_episode">Finished watching \"%1$s\" S%2$d E%3$d on %4$s? Mark it watched.</string>
+    <string name="return_track_mark_watched">Mark Watched</string>
+    <string name="return_track_not_yet">Not Yet</string>
+    <string name="return_track_marked_movie">Marked %1$s as watched</string>
+    <string name="return_track_marked_episode">Marked %1$s S%2$d E%3$d watched</string>
+
+    <!-- Connected Trackers & Media Servers -->
+    <string name="settings_trackers_heading">CONNECTED TRACKERS &amp; ANIME APIS</string>
+    <string name="settings_trackers_subtitle">Link official trackers for two-way sync or paste a personal access token directly.</string>
+    <string name="settings_tracker_status_connected">Connected</string>
+    <string name="settings_tracker_status_not_connected">Not Connected</string>
+    <string name="settings_tracker_status_webhook_ready">Webhook Ready</string>
+    <string name="settings_tracker_connect">Connect</string>
+    <string name="settings_tracker_sync_now">Sync Now</string>
+    <string name="settings_tracker_syncing">Syncing…</string>
+    <string name="settings_tracker_disconnect">Disconnect</string>
+    <string name="settings_tracker_copy_webhook">Copy Webhook URL</string>
+    <string name="settings_tracker_webhook_copied">Webhook URL copied to clipboard</string>
+    <string name="settings_tracker_dialog_title">Connect %1$s</string>
+    <string name="settings_tracker_oauth_btn">Authorize in Browser (OAuth)</string>
+    <string name="settings_tracker_oauth_unconfigured">OAuth Client ID not configured in this build — paste a personal access token below.</string>
+    <string name="settings_tracker_token_label">Personal Access Token</string>
+    <string name="settings_tracker_username_label">Username / Account ID (optional)</string>
+    <string name="settings_tracker_save_token">Save Token</string>
+    <string name="settings_tracker_connected_toast">Connected %1$s</string>
+    <string name="settings_tracker_disconnected_toast">Disconnected %1$s</string>
+    <string name="settings_tracker_trakt_note_title">Why is Trakt file-import only?</string>
+    <string name="settings_tracker_trakt_note_body">Due to Trakt\'s 2025–2026 API limits and paid Developer tier, Loopa keeps Trakt JSON file import above instead of forcing live OAuth.</string>
+    <string name="settings_tracker_anilist_desc">GraphQL OAuth or personal token sync</string>
+    <string name="settings_tracker_mal_desc">v2 OAuth2 PKCE anime list sync</string>
+    <string name="settings_tracker_kitsu_desc">Library entries via OAuth or token</string>
+    <string name="settings_tracker_simkl_desc">Movies, TV &amp; anime OAuth2 sync</string>
+    <string name="settings_tracker_tmdb_desc">Account watchlist &amp; v4/v3 token</string>
+    <string name="settings_tracker_webhook_desc">Jellyfin, Kodi, Plex &amp; Stremio webhooks</string>
 
     <!-- Accessibility & Localization -->
 

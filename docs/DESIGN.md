@@ -5,7 +5,7 @@
 
 ## 1. Executive Summary & Design Vision
 
-Loopa is a pure, hyper-focused media tracker for Movies, TV Series, and Anime (zero streaming or playback chrome). The v3.5 design system elevates Loopa into a vibrant, tactile, editorial **Material 3 Expressive** experience specifically tailored for media tracking.
+Loopa is a pure, hyper-focused media tracker for Movies, TV Series, and Anime (zero embedded video playback chrome, with lightweight outbound **Where to Watch** deep-link handoffs and Return-to-Track prompts). The v3.5 design system elevates Loopa into a vibrant, tactile, editorial **Material 3 Expressive** experience specifically tailored for media tracking.
 
 Taking inspiration from Material 3 Expressive's design foundation:
 - **Cinematic Spotlight Marquee**: Full-bleed hero stage with dramatic editorial typography, duotone color glazing, and technical monospace metadata dossiers.
@@ -129,7 +129,7 @@ All geometry is implemented natively on Android via Compose `GenericShape` / vec
 
 ---
 
-## 5. Screen-by-Screen Architecture & Verification (V3.0 Unified Model)
+## 5. Screen-by-Screen Architecture & Verification (V3.5 Unified Model)
 
 Both Android (`app/`) and Web (`website/`) share an identical **3-Primary + 2-Secondary** layout:
 
@@ -143,12 +143,13 @@ Both Android (`app/`) and Web (`website/`) share an identical **3-Primary + 2-Se
    - `Personalized For You` recommendation rail with `Like` / `Dislike` / `+ List` actions.
 3. **Settings (`SettingsScreen` / `renderSettings`)**:
    - `Supabase Cloud Account & LWW Sync` card with email/password inputs, **Show/Hide Password** eye toggle, `Sign In` / `Sign Up`, `Sync Now`, and `Sign Out`.
+   - `Connected Trackers & Media Servers` studio (AniList, MyAnimeList PKCE, Kitsu, SIMKL, TMDB Account, plus expandable Jellyfin/Kodi/Plex/Stremio `Media Server Webhook` URLs and Trakt 2025–2026 file-import note).
    - `Expressive Color Worlds` studio (5 palettes + `System` / `Light` / `Dark` + Android Dynamic Color + Duotone Posters).
-   - Accessibility (`RTL Layout Direction`, keyboard focus traps, `prefers-contrast: more` borders) & `Data Portability` (JSON with strict validation, RFC 4180 CSV, Letterboxd, IMDb, MAL XML, Trakt).
+   - Accessibility (`RTL Layout Direction`, keyboard focus traps, `prefers-contrast: more` borders) & `Data Portability` (JSON with strict validation, RFC 4180 CSV, **Netflix `ViewingActivity.csv`**, **TV Time GDPR CSV**, Letterboxd, IMDb, MAL XML, Trakt JSON).
 4. **My Lists (Morph-Emerging Secondary)**:
    - Collection detail view with format/watch-status/genre filters, grid/list toggle, and inline `+1 Ep` steppers.
 5. **Media Detail (Morph-Emerging Secondary)**:
-   - Backdrop header, 2-column metadata dossier, `Watched` Yes/No toggle, `1–10` rating slider, personal notes & diary date, collection membership picker, and season/episode checklist.
+   - Backdrop header, 2-column metadata dossier, **Where to Watch** section (wrapping `FlowRow` chips on Android; safe external chips + JustWatch/TMDB link on Web; `ON_RESUME` / `visibilitychange` Return-to-Track confirmation dialog after ≥3s), `Watched` Yes/No toggle, `1–10` rating slider, personal notes & diary date, collection membership picker, and season/episode checklist.
 
 ---
 

@@ -1,6 +1,6 @@
-import { t } from '../i18n.js?v=34';
-import { renderCollectionIconSvg } from '../collection-icons.js?v=34';
-import { esc, formatTitlesCount, cleanImageUrl, renderPosterMedia } from '../dom-utils.js?v=34';
+import { t } from '../i18n.js?v=37';
+import { renderCollectionIconSvg } from '../collection-icons.js?v=35';
+import { esc, formatTitlesCount, cleanImageUrl, renderPosterMedia } from '../dom-utils.js?v=36';
 
 export function renderCollectionDetail(collection, ctx) {
   const {

@@ -28,7 +28,11 @@ const CONFIG = {
     AI_PROXY_URL: 'https://loopa-ai-proxy.sujalsanjay-chhajed2023.workers.dev',
     SEARCH_FAST_URL: 'https://loopa-ai-proxy.sujalsanjay-chhajed2023.workers.dev/api/search/fast',
     MEDIA_DETAILS_URL: 'https://loopa-ai-proxy.sujalsanjay-chhajed2023.workers.dev/api/media/details',
+    MEDIA_PROVIDERS_URL: 'https://loopa-ai-proxy.sujalsanjay-chhajed2023.workers.dev/api/media/providers',
     RECOMMENDATIONS_URL: 'https://loopa-ai-proxy.sujalsanjay-chhajed2023.workers.dev/api/recommendations',
+    SYNC_PROVIDERS_URL: 'https://loopa-ai-proxy.sujalsanjay-chhajed2023.workers.dev/api/sync/providers',
+    SYNC_OAUTH_EXCHANGE_URL: 'https://loopa-ai-proxy.sujalsanjay-chhajed2023.workers.dev/api/sync/oauth/exchange',
+    WEBHOOK_SCROBBLE_URL: 'https://loopa-ai-proxy.sujalsanjay-chhajed2023.workers.dev/api/webhook/scrobble',
 
     // Database table — same table used by the Android app
     DB_TABLE: 'media_items',

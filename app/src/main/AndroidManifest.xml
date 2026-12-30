@@ -4,6 +4,26 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- Scoped package visibility for Where to Watch app detection (no QUERY_ALL_PACKAGES) -->
+    <queries>
+        <package android:name="com.netflix.mediaclient" />
+        <package android:name="com.amazon.avod.thirdpartyclient" />
+        <package android:name="in.startv.hotstar" />
+        <package android:name="com.disney.disneyplus" />
+        <package android:name="com.crunchyroll.crunchyroid" />
+        <package android:name="com.apple.atve.androidtv.appletv" />
+        <package android:name="com.hbo.hbonow" />
+        <package android:name="com.wbd.stream" />
+        <package android:name="com.hulu.plus" />
+        <package android:name="com.google.android.youtube" />
+        <package android:name="com.sonyliv" />
+        <package android:name="com.graymatrix.did" />
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="https" />
+        </intent>
+    </queries>
+
     <application
         android:name="com.loopa.LoopaApplication"
         android:allowBackup="true"
@@ -30,6 +50,15 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="app" android:host="supabase.com" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="app"
+                    android:host="loopa.sync"
+                    android:pathPrefix="/callback" />
             </intent-filter>
         </activity>
     </application>

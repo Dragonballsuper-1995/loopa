@@ -20,9 +20,21 @@ const DEFAULT_STRINGS = {
   stat_series_watched: 'Series Watched',
   stat_anime_watched: 'Anime Watched',
   stat_total_hours: 'Total Hours',
-  home_collections: 'Visual Collections',
+  home_collections: 'My Lists',
   home_new_collection: '+ New Collection',
   settings_duotone_posters: 'Duotone Posters',
+  search_title: 'Search',
+  search_for_you: 'Personalized For You',
+  search_trending: 'Trending Now',
+  detail_synopsis: 'Synopsis',
+  detail_episodes: 'Seasons & Episodes',
+  detail_mark_season: 'Mark Season Watched',
+  settings_title: 'Settings',
+  settings_worlds: 'Expressive Color Worlds',
+  settings_portability: 'Data Portability (Import & Export)',
+  settings_export_json: 'Export Loopa JSON',
+  settings_export_csv: 'Export RFC 4180 CSV',
+  settings_import: 'Import Watchlist File',
 };
 
 let dictionary = { ...DEFAULT_STRINGS };

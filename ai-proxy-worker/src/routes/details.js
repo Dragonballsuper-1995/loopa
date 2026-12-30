@@ -1,18 +1,21 @@
 import { getCorsHeaders } from '../utils/cors.js';
 import { normalizeForDetails } from '../utils/normalizer.js';
 import { getCachedResponse, setCachedResponse } from '../utils/cache.js';
-import { getTmdbDetails } from '../services/tmdb.js';
+import { getTmdbDetails, getTmdbWatchProviders } from '../services/tmdb.js';
 import { getAniListDetails } from '../services/anilist.js';
 import { getKitsuDetails } from '../services/kitsu.js';
 import { getJikanDetails } from '../services/jikan.js';
+import { normalizeWatchProviders } from './providers.js';
 
-export async function handleMediaDetails(request, env, ctx) {
+export async function handleMediaDetails(request, env, ctx, options = {}) {
+  const { fetchImpl = fetch } = options;
   const corsHeaders = getCorsHeaders(request);
   const url = new URL(request.url);
   
   const id = url.searchParams.get('id');
   const type = url.searchParams.get('type') || url.searchParams.get('mediaType') || 'movie';
   const provider = url.searchParams.get('provider') || 'tmdb';
+  const region = url.searchParams.get('region') || 'IN';
 
   if (!id) {
     return new Response(JSON.stringify({ error: 'Missing id parameter' }), {
@@ -33,6 +36,7 @@ export async function handleMediaDetails(request, env, ctx) {
 
   // 2. Fetch full metadata from specified provider
   let rawItem = null;
+  let rawWatchProviders = null;
   if (provider === 'anilist') {
     rawItem = await getAniListDetails(id);
   } else if (provider === 'kitsu') {
@@ -40,7 +44,15 @@ export async function handleMediaDetails(request, env, ctx) {
   } else if (provider === 'jikan') {
     rawItem = await getJikanDetails(id);
   } else {
-    rawItem = await getTmdbDetails(id, type, env);
+    const isNumericTmdbId = /^\d+$/.test(String(id).trim());
+    if (isNumericTmdbId) {
+      [rawItem, rawWatchProviders] = await Promise.all([
+        getTmdbDetails(id, type, env, fetchImpl),
+        getTmdbWatchProviders(id, type, env, fetchImpl).catch(() => null),
+      ]);
+    } else {
+      rawItem = await getTmdbDetails(id, type, env, fetchImpl);
+    }
   }
 
   if (!rawItem) {
@@ -51,6 +63,14 @@ export async function handleMediaDetails(request, env, ctx) {
   }
 
   const normalized = normalizeForDetails(rawItem, provider, type);
+  if (provider === 'tmdb' && rawWatchProviders && typeof rawWatchProviders === 'object') {
+    normalized.watchProviders = normalizeWatchProviders(rawWatchProviders, {
+      mediaType: normalized.mediaType || type,
+      tmdbId: normalized.id,
+      region,
+      title: normalized.title || '',
+    });
+  }
   const jsonString = JSON.stringify(normalized);
 
   const response = new Response(jsonString, {

@@ -4,6 +4,7 @@ import com.loopa.model.AiRecommendationResult
 import com.loopa.model.FastSearchResult
 import com.loopa.model.MediaDetailsResponse
 import com.loopa.model.RecommendationsRequest
+import com.loopa.model.WatchProvidersResponse
 import okhttp3.ResponseBody
 import retrofit2.http.Body
 import retrofit2.http.GET
@@ -27,6 +28,14 @@ interface LoopaApiService {
         @Query("type") type: String?,
         @Query("provider") provider: String?
     ): MediaDetailsResponse
+
+    @GET("api/media/providers")
+    suspend fun getWatchProviders(
+        @Query("type") type: String,
+        @Query("id") id: Int,
+        @Query("region") region: String? = null,
+        @Query("title") title: String? = null
+    ): WatchProvidersResponse
 
     @POST("api/recommendations")
     suspend fun getRecommendations(

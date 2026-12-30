@@ -1,5 +1,5 @@
-import { t } from '../i18n.js?v=34';
-import { esc } from '../dom-utils.js?v=34';
+import { t } from '../i18n.js?v=37';
+import { esc } from '../dom-utils.js?v=36';
 
 export function renderSearchResultsBody(ctx) {
   const { state, renderMediaGridCard } = ctx;

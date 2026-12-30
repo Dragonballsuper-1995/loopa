@@ -54,6 +54,10 @@ export function bindPosterErrorFallback(rootRef) {
   document.addEventListener('error', (ev) => {
     const target = ev.target;
     if (!(target instanceof HTMLImageElement)) return;
+    if (target.classList.contains('watch-provider-logo')) {
+      target.style.display = 'none';
+      return;
+    }
     if (!target.classList.contains('loopa-poster-img') && !target.classList.contains('detail-backdrop')) return;
     if (!target.dataset.proxyTried && rootRef.API?.proxyPosterFallback) {
       const proxyUrl = rootRef.API.proxyPosterFallback(target.src);

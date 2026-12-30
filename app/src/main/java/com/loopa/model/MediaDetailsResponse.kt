@@ -5,6 +5,48 @@ import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
 import kotlin.math.absoluteValue
 
+@JsonClass(generateAdapter = true)
+data class WatchProvider(
+    @param:Json(name = "providerId") val providerId: Int = 0,
+    @param:Json(name = "name") val name: String = "",
+    @param:Json(name = "logoUrl") val logoUrl: String? = null,
+    @param:Json(name = "webUrl") val webUrl: String? = null,
+    @param:Json(name = "androidPackage") val androidPackage: String? = null,
+)
+
+@JsonClass(generateAdapter = true)
+data class WatchProvidersResponse(
+    @param:Json(name = "provider") val provider: String? = "tmdb",
+    @param:Json(name = "mediaType") val mediaType: String? = null,
+    @param:Json(name = "tmdbId") val tmdbId: Int? = null,
+    @param:Json(name = "region") val region: String? = null,
+    @param:Json(name = "requestedRegion") val requestedRegion: String? = null,
+    @param:Json(name = "fallbackUsed") val fallbackUsed: Boolean? = false,
+    @param:Json(name = "link") val link: String? = null,
+    @param:Json(name = "flatrate") val flatrate: List<WatchProvider>? = emptyList(),
+    @param:Json(name = "rent") val rent: List<WatchProvider>? = emptyList(),
+    @param:Json(name = "buy") val buy: List<WatchProvider>? = emptyList(),
+    @param:Json(name = "free") val free: List<WatchProvider>? = emptyList(),
+) {
+    val hasAnyProvider: Boolean
+        get() = !flatrate.isNullOrEmpty() || !free.isNullOrEmpty() || !rent.isNullOrEmpty() || !buy.isNullOrEmpty()
+
+    /**
+     * Returns deduplicated providers ordered flatrate -> free -> rent -> buy.
+     */
+    fun allOrdered(maxCount: Int = 12): List<WatchProvider> {
+        val seen = mutableSetOf<String>()
+        val ordered = mutableListOf<WatchProvider>()
+        (flatrate.orEmpty() + free.orEmpty() + rent.orEmpty() + buy.orEmpty()).forEach { entry ->
+            val key = entry.name.trim().lowercase()
+            if (key.isNotEmpty() && seen.add(key)) {
+                ordered.add(entry)
+            }
+        }
+        return ordered.take(maxCount)
+    }
+}
+
 /**
  * Normalized media details payload returned by Cloudflare Worker `/api/media/details`.
  * Mirrors `ai-proxy-worker/src/utils/normalizer.js` -> `normalizeForDetails()`.
@@ -26,6 +68,7 @@ data class MediaDetailsResponse(
     @param:Json(name = "status") val status: String? = null,
     @param:Json(name = "tagline") val tagline: String? = null,
     @param:Json(name = "runtime") val runtime: String? = null,
+    @param:Json(name = "watchProviders") val watchProviders: WatchProvidersResponse? = null,
 ) {
     fun parsedRuntimeMinutes(defaultMinutes: Int): Int {
         val digits = runtime?.replace(Regex("\\D+"), "")?.toIntOrNull()

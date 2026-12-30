@@ -1,10 +1,100 @@
-import { t } from '../i18n.js?v=34';
+import { t } from '../i18n.js?v=37';
 import {
   esc,
   cleanImageUrl,
   renderPosterMedia,
   formatDiaryDisplayDate,
-} from '../dom-utils.js?v=34';
+} from '../dom-utils.js?v=36';
+
+function safeExternalUrl(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  try {
+    const u = new URL(s);
+    if (u.protocol === 'https:' || u.protocol === 'http:') return u.toString();
+  } catch {}
+  return '';
+}
+
+function renderWhereToWatchSection(item, providersData, loading) {
+  if (loading && !providersData) {
+    return `
+      <div class="detail-section-card watch-providers-card">
+        <div class="detail-label">Where to Watch</div>
+        <div style="font-size:12.5px; color:var(--on-surface-variant);">Checking streaming availability…</div>
+      </div>
+    `;
+  }
+
+  const data = providersData || null;
+  if (!data) return '';
+
+  const isFallback = Boolean(data.isFallback);
+  const buckets = [
+    { key: 'flatrate', label: 'Stream', items: Array.isArray(data.flatrate) ? data.flatrate : [] },
+    { key: 'free', label: 'Free', items: Array.isArray(data.free) ? data.free : [] },
+    { key: 'rent', label: 'Rent', items: Array.isArray(data.rent) ? data.rent : [] },
+    { key: 'buy', label: 'Buy', items: Array.isArray(data.buy) ? data.buy : [] },
+  ];
+
+  const flatrate = buckets[0].items;
+  const free = buckets[1].items;
+  const rent = buckets[2].items;
+  const buy = buckets[3].items;
+
+  // Show flatrate first; fall back gracefully to free/rent/buy so the row stays compact
+  const chosen = flatrate.length > 0
+    ? [...flatrate.slice(0, 6), ...free.slice(0, 2)]
+    : (free.length > 0 ? [...free.slice(0, 4), ...rent.slice(0, 2)] : [...rent.slice(0, 3), ...buy.slice(0, 3)]);
+
+  const validChips = chosen
+    .map((p) => ({ ...p, safeUrl: safeExternalUrl(p.webUrl) }))
+    .filter((p) => Boolean(p.safeUrl));
+
+  if (!validChips.length) return '';
+
+  const regionLabel = data.region ? String(data.region).toUpperCase() : '';
+  const tmdbLink = safeExternalUrl(data.link);
+
+  return `
+    <div class="detail-section-card watch-providers-card">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+        <div style="display:flex; align-items:center; gap:8px;">
+          <span class="detail-label">Where to Watch</span>
+          ${regionLabel ? `<span class="watch-region-pill tabular">${esc(regionLabel)}</span>` : ''}
+        </div>
+        ${tmdbLink && !isFallback ? `
+          <a class="watch-tmdb-link" href="${esc(tmdbLink)}" target="_blank" rel="noopener noreferrer">
+            JustWatch / TMDB
+            <span class="material-symbols-rounded" style="font-size:14px;" aria-hidden="true">open_in_new</span>
+          </a>
+        ` : ''}
+      </div>
+      <div class="watch-providers-row">
+        ${validChips.map((p) => {
+          const logoUrl = safeExternalUrl(p.logoUrl);
+          const chipLabel = isFallback ? `Search on ${p.name}` : p.name;
+          return `
+            <a
+              class="watch-provider-chip ${isFallback ? 'is-fallback' : ''}"
+              href="${esc(p.safeUrl)}"
+              target="_blank"
+              rel="noopener noreferrer"
+              data-action="open-watch-provider"
+              data-provider-name="${esc(p.name)}"
+              data-id="${esc(item.id)}"
+            >
+              ${logoUrl ? `<img class="watch-provider-logo" src="${esc(logoUrl)}" alt="" loading="lazy" decoding="async" />` : `<span class="material-symbols-rounded" style="font-size:16px;" aria-hidden="true">play_arrow</span>`}
+              <span>${esc(chipLabel)}</span>
+              <span class="material-symbols-rounded" style="font-size:14px; opacity:0.7;" aria-hidden="true">open_in_new</span>
+            </a>
+          `;
+        }).join('')}
+      </div>
+      ${isFallback ? `<div style="font-size:11.5px; color:var(--on-surface-variant);">Quick regional search links — live availability updates when the provider route is reachable.</div>` : ''}
+    </div>
+  `;
+}
 
 export function renderDetailSheet(ctx) {
   const {
@@ -158,7 +248,10 @@ export function renderDetailSheet(ctx) {
           </div>
         </div>
 
-        <!-- 3. SYNOPSIS Card (Instrument Serif) + Colorful Tonal Genre/Source Chips -->
+        <!-- 3. Where to Watch (TMDB Providers + Return-to-Track) -->
+        ${renderWhereToWatchSection(item, state.detailProviders, state.detailProvidersLoading)}
+
+        <!-- 4. SYNOPSIS Card (Instrument Serif) + Colorful Tonal Genre/Source Chips -->
         <div class="detail-synopsis-card">
           <div class="detail-label">${t('detail_synopsis').toUpperCase()}</div>
           <p class="detail-synopsis-text text-pretty">${esc(item.synopsis || 'No synopsis available.')}</p>

@@ -1,7 +1,9 @@
 package com.loopa
 
+import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color as AndroidColor
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -28,6 +30,17 @@ import com.loopa.ui.theme.LoopaThemeTokens
 import com.loopa.viewmodel.LoopaViewModel
 
 class MainActivity : ComponentActivity() {
+    private val pendingOAuthCallbackUri = mutableStateOf<Uri?>(null)
+
+    private fun captureOAuthCallbackIfPresent(intent: Intent?) {
+        val uri = intent?.data ?: return
+        if (uri.scheme.equals("app", ignoreCase = true) &&
+            uri.host.equals("loopa.sync", ignoreCase = true)
+        ) {
+            pendingOAuthCallbackUri.value = uri
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         val systemDark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
             Configuration.UI_MODE_NIGHT_YES
@@ -41,9 +54,16 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = initialBarStyle,
         )
         super.onCreate(savedInstanceState)
+        captureOAuthCallbackIfPresent(intent)
         setContent {
             val loopaViewModel: LoopaViewModel = viewModel()
             val uiState by loopaViewModel.uiState.collectAsStateWithLifecycle()
+            val oauthCallbackUri by pendingOAuthCallbackUri
+            LaunchedEffect(oauthCallbackUri) {
+                val uri = oauthCallbackUri ?: return@LaunchedEffect
+                pendingOAuthCallbackUri.value = null
+                loopaViewModel.handleOAuthCallback(uri)
+            }
             var showSplash by rememberSaveable { mutableStateOf(true) }
             val view = LocalView.current
             LoopaTheme(preferences = uiState.themePreferences) {
@@ -72,5 +92,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        captureOAuthCallbackIfPresent(intent)
     }
 }

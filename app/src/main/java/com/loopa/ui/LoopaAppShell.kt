@@ -68,6 +68,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -110,6 +111,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
@@ -122,6 +126,8 @@ import com.loopa.app.R
 import com.loopa.model.MediaType
 import com.loopa.model.ThemeMode
 import com.loopa.model.WatchStatus
+import com.loopa.util.PendingWatchCheckIn
+import com.loopa.util.WatchProviderHelper
 import com.loopa.ui.components.BentoMediaMenuController
 import com.loopa.ui.components.BentoMediaMenuOverlay
 import com.loopa.ui.components.ExpandableCoralPillFabOverlay
@@ -197,6 +203,27 @@ fun LoopaAppShell(
 
     var fabExpanded by remember { mutableStateOf(false) }
     var quickLogType by remember { mutableStateOf<MediaType?>(null) }
+    var activeReturnCheckIn by remember { mutableStateOf<PendingWatchCheckIn?>(null) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val latestPendingCheckIn by androidx.compose.runtime.rememberUpdatedState(uiState.pendingWatchCheckIn)
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                val pending = latestPendingCheckIn
+                if (pending != null) {
+                    val elapsed = System.currentTimeMillis() - pending.launchedAtMillis
+                    if (elapsed in 3_000L..86_400_000L) {
+                        activeReturnCheckIn = pending
+                    } else if (elapsed > 86_400_000L) {
+                        viewModel.clearPendingWatchCheckIn()
+                    }
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     var selectedCollectionId by rememberSaveable { mutableStateOf<String?>(null) }
     var collectionMorphOrigin by remember { mutableStateOf(TransformOrigin.Center) }
     var selectedTypeFilterName by rememberSaveable { mutableStateOf<String?>(null) }
@@ -606,6 +633,80 @@ fun LoopaAppShell(
             },
         )
     }
+
+    activeReturnCheckIn?.let { checkIn ->
+        val isEpisode = checkIn.mediaType != MediaType.MOVIE &&
+            checkIn.seasonNumber != null &&
+            checkIn.episodeNumber != null
+        val promptMessage = if (isEpisode) {
+            stringResource(
+                R.string.return_track_dialog_message_episode,
+                checkIn.title,
+                checkIn.seasonNumber ?: 1,
+                checkIn.episodeNumber ?: 1,
+                checkIn.providerName,
+            )
+        } else {
+            stringResource(
+                R.string.return_track_dialog_message_movie,
+                checkIn.title,
+                checkIn.providerName,
+            )
+        }
+        AlertDialog(
+            onDismissRequest = {
+                activeReturnCheckIn = null
+                viewModel.clearPendingWatchCheckIn()
+            },
+            shape = RoundedCornerShape(28.dp),
+            title = {
+                Text(
+                    text = stringResource(R.string.return_track_dialog_title),
+                    style = MaterialTheme.typography.headlineSmall,
+                )
+            },
+            text = {
+                Text(
+                    text = promptMessage,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val movieMsg = context.getString(R.string.return_track_marked_movie, checkIn.title)
+                        val epMsg = context.getString(
+                            R.string.return_track_marked_episode,
+                            checkIn.title,
+                            checkIn.seasonNumber ?: 1,
+                            checkIn.episodeNumber ?: 1,
+                        )
+                        viewModel.confirmPendingWatchCheckIn(movieMessage = movieMsg, episodeMessage = epMsg)
+                        activeReturnCheckIn = null
+                    },
+                    shape = CircleShape,
+                    modifier = Modifier
+                        .defaultMinSize(minHeight = 48.dp)
+                        .testTag("return_track_mark_watched"),
+                ) {
+                    Text(stringResource(R.string.return_track_mark_watched))
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        activeReturnCheckIn = null
+                        viewModel.clearPendingWatchCheckIn()
+                    },
+                    modifier = Modifier
+                        .defaultMinSize(minHeight = 48.dp)
+                        .testTag("return_track_not_yet"),
+                ) {
+                    Text(stringResource(R.string.return_track_not_yet))
+                }
+            },
+        )
+    }
 }
 
 @OptIn(ExperimentalSharedTransitionApi::class)
@@ -747,6 +848,18 @@ private fun LoopaNavHost(
                 },
                 onStatusMessage = viewModel::emitMessage,
                 contentPadding = innerPadding,
+                connectedAccounts = uiState.connectedAccounts,
+                syncingTrackerProviders = uiState.syncingTrackerProviders,
+                onConnectTrackerToken = viewModel::connectTrackerWithToken,
+                onPrepareTrackerOAuthUrl = viewModel::prepareTrackerOAuthUrl,
+                onSyncTracker = viewModel::syncTrackerProvider,
+                onDisconnectTracker = { provider ->
+                    viewModel.disconnectTrackerProvider(
+                        provider = provider,
+                        feedbackMessage = context.getString(R.string.settings_tracker_disconnected_toast, provider.displayName),
+                    )
+                },
+                onBuildWebhookEndpoints = viewModel::buildWebhookEndpoints,
             )
         }
 
@@ -893,6 +1006,10 @@ private fun DetailPaneHost(
         return
     }
 
+    LaunchedEffect(media.id) {
+        viewModel.fetchWatchProviders(media)
+    }
+
     MediaDetailScreen(
         media = media,
         customCollections = uiState.customCollections,
@@ -947,6 +1064,21 @@ private fun DetailPaneHost(
             }
         },
         topHeaderOffset = topHeaderOffset,
+        watchProvidersResponse = uiState.watchProvidersByMediaId[media.id],
+        isWatchProvidersLoading = uiState.watchProvidersLoadingMediaId == media.id,
+        isWatchProvidersFallback = media.id in uiState.watchProvidersFallbackMediaIds,
+        onLaunchWatchProvider = { provider ->
+            val result = WatchProviderHelper.launchProvider(
+                context = context,
+                provider = provider,
+                media = media,
+            )
+            if (result.launched) {
+                viewModel.recordPendingWatchCheckIn(result.pendingCheckIn)
+            } else {
+                viewModel.emitMessage("Could not open ${provider.name}")
+            }
+        },
     )
 }
 

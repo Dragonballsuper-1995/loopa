@@ -8,6 +8,12 @@ import {
 import { handleFastSearch } from './routes/search.js';
 import { handleSemanticSearch } from './routes/semantic.js';
 import { handleMediaDetails } from './routes/details.js';
+import { handleWatchProviders } from './routes/providers.js';
+import {
+  handleOAuthExchange,
+  handleSyncProviders,
+  handleWebhookScrobble,
+} from './routes/sync.js';
 import { handleAiRecommendations } from './routes/recommendations.js';
 
 export default {
@@ -78,6 +84,42 @@ export default {
           });
         }
         return await handleMediaDetails(request, env, ctx);
+      }
+
+      // ── Where to Watch (TMDB Watch Providers) Endpoint ──────────────────────
+      if (url.pathname === '/api/media/providers') {
+        if (request.method !== 'GET') {
+          return new Response(JSON.stringify({ error: 'Method Not Allowed' }), {
+            status: 405,
+            headers: { 'Content-Type': 'application/json', ...getCorsHeaders(request) },
+          });
+        }
+        const rl = checkRateLimit(request, env, 'fast');
+        if (!rl.allowed) {
+          return createRateLimitResponse(rl, getCorsHeaders(request));
+        }
+        return await handleWatchProviders(request, env, ctx);
+      }
+
+      // ── Connected Tracker Sync & Media-Server Webhook Endpoints ─────────────
+      if (url.pathname === '/api/sync/providers') {
+        return await handleSyncProviders(request, env);
+      }
+
+      if (url.pathname === '/api/sync/oauth/exchange') {
+        const rl = checkRateLimit(request, env, 'fast');
+        if (!rl.allowed) {
+          return createRateLimitResponse(rl, getCorsHeaders(request));
+        }
+        return await handleOAuthExchange(request, env);
+      }
+
+      if (url.pathname === '/api/webhook/scrobble') {
+        const rl = checkRateLimit(request, env, 'fast');
+        if (!rl.allowed) {
+          return createRateLimitResponse(rl, getCorsHeaders(request));
+        }
+        return await handleWebhookScrobble(request, env);
       }
 
       // ── Unified AI Recommendations Endpoint ─────────────────────────────────

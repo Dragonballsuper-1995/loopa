@@ -775,6 +775,152 @@ const API = {
         ];
     },
 
+    // ── Where to Watch (TMDB Watch Providers + Safe Fallback) ─────────────────
+
+    detectWatchRegion() {
+        try {
+            const lang = (typeof navigator !== 'undefined' && (navigator.languages?.[0] || navigator.language)) || '';
+            if (lang && typeof Intl !== 'undefined' && typeof Intl.Locale === 'function') {
+                const region = new Intl.Locale(lang).region;
+                if (region && /^[A-Z]{2}$/i.test(region)) return region.toUpperCase();
+            }
+            const m = String(lang).match(/[-_]([A-Z]{2})\b/i);
+            if (m) return m[1].toUpperCase();
+        } catch {}
+        return 'US';
+    },
+
+    buildFallbackWatchProviders(title, mediaType = 'movie', region = null) {
+        const reg = (region || this.detectWatchRegion() || 'US').toUpperCase();
+        const q = encodeURIComponent(String(title || '').trim() || 'watch');
+        const isAnime = String(mediaType || '').toLowerCase() === 'anime';
+
+        const netflix = {
+            providerId: 8,
+            name: 'Netflix',
+            logoUrl: null,
+            webUrl: `https://www.netflix.com/search?q=${q}`,
+            androidPackage: 'com.netflix.mediaclient',
+            isFallback: true,
+        };
+        const prime = {
+            providerId: 119,
+            name: 'Prime Video',
+            logoUrl: null,
+            webUrl: reg === 'IN'
+                ? `https://www.primevideo.com/search/ref=atv_nb_sr?phrase=${q}`
+                : `https://www.amazon.com/s?k=${q}&i=instant-video`,
+            androidPackage: 'com.amazon.avod.thirdpartyclient',
+            isFallback: true,
+        };
+        const jioHotstar = {
+            providerId: 2336,
+            name: 'JioHotstar',
+            logoUrl: null,
+            webUrl: `https://www.hotstar.com/in/explore?search_query=${q}`,
+            androidPackage: 'in.startv.hotstar',
+            isFallback: true,
+        };
+        const disneyPlus = {
+            providerId: 337,
+            name: 'Disney+',
+            logoUrl: null,
+            webUrl: `https://www.disneyplus.com/search?q=${q}`,
+            androidPackage: 'com.disney.disneyplus',
+            isFallback: true,
+        };
+        const crunchyroll = {
+            providerId: 283,
+            name: 'Crunchyroll',
+            logoUrl: null,
+            webUrl: `https://www.crunchyroll.com/search?q=${q}`,
+            androidPackage: 'com.crunchyroll.crunchyroid',
+            isFallback: true,
+        };
+
+        const regionalList = reg === 'IN'
+            ? (isAnime ? [crunchyroll, netflix, prime, jioHotstar] : [netflix, prime, jioHotstar, crunchyroll])
+            : (isAnime ? [crunchyroll, netflix, prime, disneyPlus] : [netflix, prime, disneyPlus, crunchyroll]);
+
+        return {
+            provider: 'fallback',
+            region: reg,
+            link: '',
+            flatrate: regionalList,
+            rent: [],
+            buy: [],
+            free: [],
+            isFallback: true,
+        };
+    },
+
+    async fetchWatchProviders(mediaType, tmdbId, region = null, title = '', provider = null) {
+        const reg = (region || this.detectWatchRegion() || 'US').toUpperCase();
+        const rawType = String(mediaType || 'movie').toLowerCase();
+        const tmdbType = rawType === 'movie' ? 'movie' : 'tv';
+        const numId = Number(tmdbId);
+
+        // If item comes strictly from AniList/Jikan/Kitsu without a TMDB ID, provide safe regional search links
+        if (!numId || !Number.isFinite(numId) || (provider && provider !== 'tmdb' && rawType === 'anime')) {
+            return this.buildFallbackWatchProviders(title, rawType, reg);
+        }
+
+        const cacheKey = `providers:${tmdbType}:${numId}:${reg}`;
+        const cached = this._cacheGet(cacheKey);
+        if (cached) return cached;
+
+        try {
+            const base = CONFIG.MEDIA_PROVIDERS_URL || `${CONFIG.AI_PROXY_URL}/api/media/providers`;
+            const url = new URL(base);
+            url.searchParams.set('type', tmdbType);
+            url.searchParams.set('id', String(numId));
+            url.searchParams.set('region', reg);
+            if (title) url.searchParams.set('title', String(title).trim());
+            const res = await fetch(url.toString(), {
+                headers: await this._proxyHeaders(),
+                signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(4000) : undefined,
+            });
+            if (res.ok) {
+                const data = await res.json();
+                const normalizeList = (arr) => (Array.isArray(arr) ? arr : [])
+                    .filter((p) => p && p.name && (p.webUrl || p.url || data.link))
+                    .map((p) => ({
+                        providerId: p.providerId ?? p.provider_id ?? null,
+                        name: String(p.name),
+                        logoUrl: p.logoUrl || p.logo_url || null,
+                        webUrl: String(p.webUrl || p.url || data.link || ''),
+                        androidPackage: p.androidPackage || p.android_package || null,
+                        isFallback: false,
+                    }));
+                const normalized = {
+                    provider: data.provider || 'tmdb',
+                    mediaType: data.mediaType || tmdbType,
+                    tmdbId: data.tmdbId ?? numId,
+                    region: String(data.region || reg).toUpperCase(),
+                    requestedRegion: String(data.requestedRegion || reg).toUpperCase(),
+                    fallbackUsed: Boolean(data.fallbackUsed),
+                    link: String(data.link || ''),
+                    flatrate: normalizeList(data.flatrate),
+                    free: normalizeList(data.free),
+                    rent: normalizeList(data.rent),
+                    buy: normalizeList(data.buy),
+                    isFallback: false,
+                };
+                const totalCount = normalized.flatrate.length + normalized.free.length + normalized.rent.length + normalized.buy.length;
+                if (totalCount > 0) {
+                    this._cacheSet(cacheKey, normalized);
+                    return normalized;
+                }
+            }
+        } catch (e) {
+            console.warn('[fetchWatchProviders] Worker unavailable, using regional fallback links:', e?.message || e);
+        }
+
+        const fallback = this.buildFallbackWatchProviders(title, rawType, reg);
+        this._cacheSet(cacheKey, fallback);
+        return fallback;
+    },
+
     // ── Details ───────────────────────────────────────────────────────────────
 
     async fetchMovieDetails(id) {

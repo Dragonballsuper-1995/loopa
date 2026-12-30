@@ -1,5 +1,5 @@
-import { loadLocale, t, toggleDirection, setDirection, getDirection } from './i18n.js?v=35';
-import { exportToJson, exportToCsv, parseImportPayload, downloadFile } from './portability.js?v=35';
+import { loadLocale, t, toggleDirection, setDirection, getDirection } from './i18n.js?v=37';
+import { exportToJson, exportToCsv, parseImportPayload, downloadFile } from './portability.js?v=36';
 import { LoopaBackendAdapter, DefaultLoopaBackendAdapter, DEFAULT_CUSTOM_COLLECTIONS } from './backend-adapter.js?v=35';
 import {
   COLLECTION_ICON_IDS,
@@ -18,7 +18,7 @@ import {
   todayIsoDate,
   formatDiaryDisplayDate,
   renderLoopaBrandMark,
-} from './dom-utils.js?v=35';
+} from './dom-utils.js?v=36';
 import {
   pushOrReplaceHistory,
   popHistoryIfMatching,
@@ -33,10 +33,21 @@ import {
   setAppShellInert,
   releaseInertIfNoOpenModal,
 } from './modals.js?v=35';
-import { renderHome as renderHomeView } from './views/home.js?v=35';
-import { renderSearch as renderSearchView, renderSearchResultsBody as renderSearchResultsBodyView } from './views/search.js?v=35';
-import { renderDetailSheet as renderDetailSheetView } from './views/detail.js?v=35';
-import { renderSettings as renderSettingsView } from './views/settings.js?v=35';
+import { renderHome as renderHomeView } from './views/home.js?v=37';
+import { renderSearch as renderSearchView, renderSearchResultsBody as renderSearchResultsBodyView } from './views/search.js?v=37';
+import { renderDetailSheet as renderDetailSheetView } from './views/detail.js?v=37';
+import { renderSettings as renderSettingsView, renderTrackerModal as renderTrackerModalView } from './views/settings.js?v=37';
+import {
+  loadTrackerConnections,
+  setTrackerConnection,
+  disconnectTracker,
+  buildOAuthAuthorizeUrl,
+  detectAndHandleOAuthCallback,
+  fetchServerSyncProviders,
+  syncTrackerProvider,
+  buildWebhookUrls,
+  getProviderMeta,
+} from './tracker-sync.js?v=36';
 
 const root = typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : {});
 const storage = (() => {
@@ -136,6 +147,24 @@ export const state = {
   detailCast: [],
   detailNewColName: '',
   detailPickerOpen: false,
+  detailProviders: null,
+  detailProvidersLoading: false,
+
+  // Return-to-Track Watch Check-In
+  pendingWatchCheckIn: null,
+  returnCheckInVisible: false,
+
+  // Connected Trackers & Media Server Webhooks
+  trackerConnections: loadTrackerConnections(),
+  trackerServerStatus: null,
+  trackerServerStatusLoaded: false,
+  trackerModalProvider: null,
+  trackerModalToken: '',
+  trackerModalClientId: '',
+  trackerModalError: '',
+  trackerSyncingId: null,
+  webhookPanelOpen: false,
+  webhookCopiedKey: '',
 
   // Auth & Sync
   user: typeof adapter.getCachedSessionUser === 'function' ? adapter.getCachedSessionUser() : null,
@@ -572,6 +601,10 @@ function getTopmostDialogInfo() {
   if (typeof document === 'undefined') return null;
   const bento = document.querySelector('#loopaBentoOverlay .loopa-bento-menu');
   if (bento) return { id: 'bento', el: bento };
+  if (state.trackerModalProvider) {
+    const el = document.querySelector('[aria-labelledby="trackerModalHeading"]');
+    if (el) return { id: 'tracker-modal', el };
+  }
   if (state.confirmDeleteColId) {
     const el = document.querySelector('[aria-labelledby="confirmDeleteColHeading"]');
     if (el) return { id: 'confirm-delete', el };
@@ -1295,6 +1328,236 @@ function createCustomCollection(name, emoji = DEFAULT_COLLECTION_ICON, accentInd
 // Async Data Loaders (Detail Sheet, Search, Personalized AI Recs, Trending)
 // ============================================================================
 
+const PENDING_WATCH_CHECKIN_KEY = 'loopa_pending_watch_checkin_v1';
+const CHECKIN_MIN_ELAPSED_MS = 3000;
+const CHECKIN_MAX_AGE_MS = 6 * 60 * 60 * 1000;
+
+function readPendingWatchCheckIn() {
+  try {
+    const raw = typeof sessionStorage !== 'undefined' ? sessionStorage.getItem(PENDING_WATCH_CHECKIN_KEY) : null;
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || !parsed.mediaId || !parsed.launchedAt) return null;
+    if (Date.now() - Number(parsed.launchedAt) > CHECKIN_MAX_AGE_MS) {
+      clearPendingWatchCheckIn();
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function clearPendingWatchCheckIn() {
+  state.pendingWatchCheckIn = null;
+  state.returnCheckInVisible = false;
+  try {
+    if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem(PENDING_WATCH_CHECKIN_KEY);
+  } catch {}
+}
+
+function computeNextWatchTarget(item) {
+  if (!item || item.mediaType === 'movie') {
+    return { seasonNumber: 0, episodeNumber: 0 };
+  }
+  for (const s of (item.seasons || [])) {
+    const nextUnwatched = (s.episodes || []).find((ep) => !ep.watched);
+    if (nextUnwatched) {
+      return { seasonNumber: Number(s.seasonNumber) || 1, episodeNumber: Number(nextUnwatched.number) || 1 };
+    }
+  }
+  const done = watchedEps(item);
+  return { seasonNumber: 1, episodeNumber: done + 1 };
+}
+
+function recordPendingWatchCheckIn(item, providerName = 'Streaming') {
+  if (!item) return;
+  const target = computeNextWatchTarget(item);
+  const record = {
+    mediaId: item.id,
+    numericId: item.numericId || null,
+    provider: item.provider || null,
+    title: item.title || 'Untitled',
+    mediaType: item.mediaType || 'movie',
+    seasonNumber: target.seasonNumber,
+    episodeNumber: target.episodeNumber,
+    providerName: String(providerName || 'Streaming'),
+    launchedAt: Date.now(),
+    itemSnapshot: {
+      id: item.id,
+      numericId: item.numericId,
+      provider: item.provider,
+      title: item.title,
+      mediaType: item.mediaType,
+      releaseYear: item.releaseYear,
+      poster: cleanImageUrl(item.poster),
+      backdrop: cleanImageUrl(item.backdrop),
+      totalEpisodes: item.totalEpisodes,
+      totalSeasons: item.totalSeasons,
+      runtimeMinutes: item.runtimeMinutes,
+      communityScore: item.communityScore,
+      genres: item.genres,
+    },
+  };
+  state.pendingWatchCheckIn = record;
+  state.returnCheckInVisible = false;
+  try {
+    if (typeof sessionStorage !== 'undefined') {
+      sessionStorage.setItem(PENDING_WATCH_CHECKIN_KEY, JSON.stringify(record));
+    }
+  } catch {}
+}
+
+function maybeShowReturnCheckIn() {
+  const pending = state.pendingWatchCheckIn || readPendingWatchCheckIn();
+  if (!pending) return;
+  state.pendingWatchCheckIn = pending;
+  const elapsed = Date.now() - Number(pending.launchedAt || 0);
+  if (elapsed > CHECKIN_MAX_AGE_MS) {
+    clearPendingWatchCheckIn();
+    render();
+    return;
+  }
+  if (elapsed >= CHECKIN_MIN_ELAPSED_MS && !state.returnCheckInVisible) {
+    state.returnCheckInVisible = true;
+    render();
+  }
+}
+
+function markPendingCheckInWatched() {
+  const pending = state.pendingWatchCheckIn;
+  if (!pending) return;
+  const raw = findCatalogMatch(pending.mediaId)
+    || (state.detailItem?.id === pending.mediaId ? state.detailItem : null)
+    || pending.itemSnapshot;
+  clearPendingWatchCheckIn();
+  if (!raw) {
+    render();
+    return;
+  }
+
+  if (pending.mediaType === 'movie') {
+    setItemWatched(raw, true);
+    render();
+    return;
+  }
+
+  const item = ensureInCatalog(raw, 'watching');
+  const sNum = Math.max(1, Number(pending.seasonNumber) || 1);
+  const eNum = Math.max(1, Number(pending.episodeNumber) || 1);
+  if (!Array.isArray(item.seasons)) item.seasons = [];
+  let season = item.seasons.find((s) => Number(s.seasonNumber) === sNum);
+  if (!season) {
+    const count = Math.max(eNum, Number(item.totalEpisodes) || 12);
+    season = {
+      seasonNumber: sNum,
+      episodes: Array.from({ length: count }, (_, idx) => ({
+        number: idx + 1,
+        title: `Episode ${idx + 1}`,
+        runtime: item.runtimeMinutes || (item.mediaType === 'anime' ? 24 : 45),
+        synopsis: `Season ${sNum} · Episode ${idx + 1}`,
+        watched: false,
+      })),
+    };
+    item.seasons.push(season);
+    item.seasons.sort((a, b) => a.seasonNumber - b.seasonNumber);
+  }
+  let ep = (season.episodes || []).find((x) => Number(x.number) === eNum);
+  if (!ep) {
+    ep = {
+      number: eNum,
+      title: `Episode ${eNum}`,
+      runtime: item.runtimeMinutes || (item.mediaType === 'anime' ? 24 : 45),
+      synopsis: `Season ${sNum} · Episode ${eNum}`,
+      watched: true,
+    };
+    season.episodes.push(ep);
+    season.episodes.sort((a, b) => a.number - b.number);
+  } else {
+    ep.watched = true;
+  }
+
+  if (totalEps(item) > 0 && watchedEps(item) >= totalEps(item)) {
+    item.watchStatus = 'completed';
+    if (!item.diaryDate) item.diaryDate = todayIsoDate();
+  } else if (item.watchStatus === 'none' || item.watchStatus === 'plan_to_watch') {
+    item.watchStatus = 'watching';
+  }
+  item.updatedAt = Date.now();
+  if (state.detailItem?.id === item.id) state.detailItem = item;
+  adapter.syncEpisodeToggle(item, sNum, eNum, true);
+  adapter.saveCatalog(state.catalog, item);
+  showToast(`Marked ${item.title} S${sNum} E${eNum} watched`);
+  render();
+}
+
+function renderReturnCheckInBanner() {
+  const pending = state.pendingWatchCheckIn;
+  if (!pending || !state.returnCheckInVisible) return '';
+  const epLabel = pending.mediaType !== 'movie' && pending.episodeNumber
+    ? ` Ep ${pending.episodeNumber}`
+    : '';
+  return `
+    <div id="returnWatchCheckInBanner" class="return-checkin-banner" role="region" aria-live="polite" aria-label="Return to track prompt">
+      <div class="return-checkin-text">
+        <span class="material-symbols-rounded" style="font-size:20px; color:var(--accent-ink); flex-shrink:0;" aria-hidden="true">task_alt</span>
+        <div class="text-pretty">
+          Finished watching <strong>${esc(pending.title)}${esc(epLabel)}</strong>? Mark it watched
+        </div>
+      </div>
+      <div class="return-checkin-actions">
+        <button type="button" class="pill-toggle-btn" style="min-height:40px; padding:0 14px;" data-action="dismiss-return-checkin">Dismiss</button>
+        <button type="button" class="pill-toggle-btn primary" style="min-height:40px; padding:0 14px;" data-action="confirm-return-checkin">Mark Watched</button>
+      </div>
+    </div>
+  `;
+}
+
+async function loadWatchProvidersForDetail(item) {
+  if (!item || !root.API?.fetchWatchProviders) return;
+  const targetId = item.id;
+  state.detailProviders = null;
+  state.detailProvidersLoading = true;
+  render();
+  try {
+    const data = await root.API.fetchWatchProviders(
+      item.mediaType,
+      item.numericId,
+      root.API.detectWatchRegion ? root.API.detectWatchRegion() : null,
+      item.title,
+      item.provider
+    );
+    if (state.detailItem?.id !== targetId) return;
+    state.detailProviders = data;
+  } catch {
+    if (state.detailItem?.id !== targetId) return;
+    state.detailProviders = root.API.buildFallbackWatchProviders?.(item.title, item.mediaType) || null;
+  } finally {
+    if (state.detailItem?.id === targetId) {
+      state.detailProvidersLoading = false;
+      render();
+    }
+  }
+}
+
+async function loadServerSyncStatusIfNeeded() {
+  if (state.trackerServerStatusLoaded) return;
+  state.trackerServerStatusLoaded = true;
+  const data = await fetchServerSyncProviders();
+  if (data) {
+    state.trackerServerStatus = data;
+    if (state.tab === 'settings') render();
+  }
+}
+
+function closeTrackerModal() {
+  state.trackerModalProvider = null;
+  state.trackerModalToken = '';
+  state.trackerModalClientId = '';
+  state.trackerModalError = '';
+  render();
+}
+
 async function openDetailSheet(rawItem) {
   const existing = findCatalogMatch(rawItem);
   const item = existing ? { ...existing, ...rawItem, id: existing.id, watchStatus: existing.watchStatus, userRating: existing.userRating, personalNotes: existing.personalNotes, diaryDate: existing.diaryDate, seasons: existing.seasons?.length ? existing.seasons : (rawItem.seasons || []) } : normalizeToCatalogItem(rawItem, 'none');
@@ -1304,6 +1567,8 @@ async function openDetailSheet(rawItem) {
   state.detailSeason = item.seasons?.[0]?.seasonNumber || 1;
   state.detailEpisodesExpanded = false;
   state.detailCast = [];
+  state.detailProviders = null;
+  state.detailProvidersLoading = Boolean(root.API?.fetchWatchProviders);
   state.detailHydrating = Boolean(item.numericId && item.provider !== 'ai' && item.provider !== 'custom');
   state.detailPickerOpen = false;
   cancelCloseTimer('detail');
@@ -1311,6 +1576,9 @@ async function openDetailSheet(rawItem) {
   syncHistoryState('push');
   render();
   state.detailAnimateOpen = false;
+
+  // Fetch watch providers in parallel (never blocks core detail rendering)
+  loadWatchProvidersForDetail(item);
 
   const numId = item.numericId;
   if (!numId || !root.API || item.provider === 'custom') return;
@@ -2404,6 +2672,8 @@ function render() {
     ${state.detailItem ? renderDetailSheetView(viewCtx) : ''}
     ${state.collectionPickerItem ? renderCollectionPickerModal() : ''}
     ${state.confirmDeleteColId ? renderConfirmDeleteColModal() : ''}
+    ${state.trackerModalProvider ? renderTrackerModalView(viewCtx) : ''}
+    ${renderReturnCheckInBanner()}
     <div id="loopaToast" class="toast ${state.toast ? 'visible' : ''}" role="status" aria-live="polite">${esc(state.toast)}</div>
   `;
 
@@ -2591,6 +2861,8 @@ function bindActionEvents(scope = document) {
       if (next === 'search') {
         fetchPersonalizedRecommendations(false);
         fetchTrendingIfNeeded();
+      } else if (next === 'settings') {
+        loadServerSyncStatusIfNeeded();
       }
     };
   });
@@ -3250,6 +3522,123 @@ function bindActionEvents(scope = document) {
         showToast('Exported RFC 4180 CSV');
       } else if (act === 'trigger-import') {
         document.getElementById('importInput')?.click();
+      } else if (act === 'open-watch-provider') {
+        const providerName = el.dataset.providerName || 'Streaming';
+        const targetItem = state.detailItem || findCatalogMatch(el.dataset.id);
+        if (targetItem) {
+          recordPendingWatchCheckIn(targetItem, providerName);
+        }
+      } else if (act === 'confirm-return-checkin') {
+        markPendingCheckInWatched();
+      } else if (act === 'dismiss-return-checkin') {
+        clearPendingWatchCheckIn();
+        render();
+      } else if (act === 'open-tracker-modal') {
+        const pId = el.dataset.provider;
+        if (pId) {
+          const existing = (state.trackerConnections || {})[pId] || {};
+          state.trackerModalProvider = pId;
+          state.trackerModalToken = '';
+          state.trackerModalClientId = existing.clientId || '';
+          state.trackerModalError = '';
+          render();
+          setTimeout(() => document.getElementById('trackerTokenInput')?.focus(), 20);
+        }
+      } else if (act === 'close-tracker-modal') {
+        closeTrackerModal();
+      } else if (act === 'close-tracker-modal-scrim') {
+        if (e.target === el) closeTrackerModal();
+      } else if (act === 'tracker-save-token') {
+        const pId = el.dataset.provider || state.trackerModalProvider;
+        const tok = (document.getElementById('trackerTokenInput')?.value || '').trim();
+        const cid = (document.getElementById('trackerClientIdInput')?.value || '').trim();
+        if (!pId) return;
+        const existing = (state.trackerConnections || {})[pId] || {};
+        const finalToken = tok || existing.accessToken || '';
+        if (!finalToken) {
+          state.trackerModalError = 'Paste a personal access token (or launch OAuth with a Client ID).';
+          render();
+          return;
+        }
+        setTrackerConnection(pId, {
+          connected: true,
+          accessToken: finalToken,
+          clientId: cid || existing.clientId || '',
+          lastStatus: 'Token saved locally',
+        });
+        state.trackerConnections = loadTrackerConnections();
+        closeTrackerModal();
+        showToast(`Connected ${getProviderMeta(pId)?.name || pId}`);
+      } else if (act === 'tracker-start-oauth') {
+        const pId = el.dataset.provider || state.trackerModalProvider;
+        const cid = (document.getElementById('trackerClientIdInput')?.value || state.trackerModalClientId || '').trim();
+        const built = await buildOAuthAuthorizeUrl(pId, { clientId: cid });
+        if (built.error || !built.url) {
+          state.trackerModalError = built.error || 'Could not build OAuth URL.';
+          render();
+          return;
+        }
+        window.location.assign(built.url);
+      } else if (act === 'tracker-sync-now') {
+        const pId = el.dataset.provider;
+        if (!pId || state.trackerSyncingId) return;
+        state.trackerSyncingId = pId;
+        render();
+        const res = await syncTrackerProvider(pId);
+        state.trackerSyncingId = null;
+        state.trackerConnections = loadTrackerConnections();
+        if (res.ok && Array.isArray(res.importedItems) && res.importedItems.length > 0) {
+          const added = [];
+          res.importedItems.forEach((imp) => {
+            added.push(ensureInCatalog(imp, imp.watchStatus || 'plan_to_watch'));
+          });
+          adapter.saveCatalogLocalOnly(state.catalog);
+          added.forEach((it) => adapter.upsertMediaItem(it));
+        }
+        showToast(res.message || (res.ok ? 'Sync complete' : 'Sync failed'));
+        render();
+      } else if (act === 'tracker-disconnect') {
+        const pId = el.dataset.provider;
+        if (!pId) return;
+        disconnectTracker(pId);
+        state.trackerConnections = loadTrackerConnections();
+        showToast(`Disconnected ${getProviderMeta(pId)?.name || pId}`);
+        render();
+      } else if (act === 'toggle-webhook-panel') {
+        state.webhookPanelOpen = !state.webhookPanelOpen;
+        render();
+      } else if (act === 'copy-webhook-url') {
+        const key = el.dataset.webhookKey || 'generic';
+        const urls = buildWebhookUrls({ userId: state.user?.id || null });
+        const targetUrl = urls[key] || urls.generic;
+        try {
+          if (navigator.clipboard?.writeText) {
+            await navigator.clipboard.writeText(targetUrl);
+          } else {
+            const tmp = document.createElement('textarea');
+            tmp.value = targetUrl;
+            tmp.setAttribute('readonly', '');
+            tmp.style.position = 'fixed';
+            tmp.style.opacity = '0';
+            document.body.appendChild(tmp);
+            tmp.select();
+            document.execCommand('copy');
+            tmp.remove();
+          }
+          setTrackerConnection('webhook', { connected: true, lastStatus: 'Webhook URL copied' });
+          state.trackerConnections = loadTrackerConnections();
+          state.webhookCopiedKey = key;
+          showToast('Webhook URL copied to clipboard');
+          render();
+          setTimeout(() => {
+            if (state.webhookCopiedKey === key) {
+              state.webhookCopiedKey = '';
+              if (state.tab === 'settings') render();
+            }
+          }, 1800);
+        } catch {
+          showToast('Could not copy automatically — expand Client URLs to copy manually.');
+        }
       }
     };
   });
@@ -3428,6 +3817,16 @@ function bindAllEvents() {
         document.querySelector('[data-action="sign-in"]')?.click();
       }
     };
+  }
+
+  const trackerClientIdInput = document.getElementById('trackerClientIdInput');
+  if (trackerClientIdInput) {
+    trackerClientIdInput.oninput = (e) => { state.trackerModalClientId = e.target.value; };
+  }
+
+  const trackerTokenInput = document.getElementById('trackerTokenInput');
+  if (trackerTokenInput) {
+    trackerTokenInput.oninput = (e) => { state.trackerModalToken = e.target.value; };
   }
 
   const importInput = document.getElementById('importInput');
@@ -3882,6 +4281,8 @@ export async function boot() {
       if (e.key === 'Escape') {
         if (document.getElementById('loopaBentoOverlay')) {
           closeBentoContextMenu();
+        } else if (state.trackerModalProvider) {
+          closeTrackerModal();
         } else if (state.confirmDeleteColId) {
           closeConfirmDeleteColAnimated();
         } else if (state.collectionPickerItem) {
@@ -3984,6 +4385,32 @@ export async function boot() {
         hydrateFromSupabase().then(() => render()).catch(() => {});
       }
     });
+
+    if (!window._loopaCheckInListenersBound) {
+      window._loopaCheckInListenersBound = true;
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') maybeShowReturnCheckIn();
+      });
+      window.addEventListener('focus', () => maybeShowReturnCheckIn());
+    }
+
+    // Restore pending Watch Check-In across reloads/redirects within same tab
+    state.pendingWatchCheckIn = readPendingWatchCheckIn();
+    if (state.pendingWatchCheckIn) {
+      maybeShowReturnCheckIn();
+    }
+
+    // Safely detect OAuth callbacks for Loopa tracker sync (never intercepts Supabase Auth or router hashes)
+    detectAndHandleOAuthCallback().then((oauthRes) => {
+      if (!oauthRes) return;
+      state.trackerConnections = loadTrackerConnections();
+      if (oauthRes.message) showToast(oauthRes.message);
+      render();
+    }).catch(() => {});
+
+    if (state.tab === 'settings') {
+      loadServerSyncStatusIfNeeded();
+    }
     const mq = window.matchMedia?.('(prefers-color-scheme: dark)');
     if (mq?.addEventListener) {
       mq.addEventListener('change', () => {

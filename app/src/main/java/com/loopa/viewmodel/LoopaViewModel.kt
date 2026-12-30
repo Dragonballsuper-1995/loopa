@@ -1,15 +1,21 @@
 package com.loopa.viewmodel
 
 import android.app.Application
+import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.loopa.data.AiDiscoveryGateway
+import com.loopa.data.ConnectedAccount
+import com.loopa.data.ConnectedAccountsStore
 import com.loopa.data.LocalPreviewLoopaRepository
 import com.loopa.data.LoopaPortabilityCodecImpl
 import com.loopa.data.LoopaProductionRepository
 import com.loopa.data.MediaCatalogGateway
 import com.loopa.data.PortabilityCodec
 import com.loopa.data.ThemePreferencesStore
+import com.loopa.data.TrackerProvider
+import com.loopa.data.TrackerSyncManager
+import com.loopa.data.WebhookEndpoints
 import com.loopa.data.WatchlistSyncRepository
 import com.loopa.model.AiSearchMatch
 import com.loopa.model.ArtworkKey
@@ -25,7 +31,11 @@ import com.loopa.model.SyncQueueState
 import com.loopa.model.ThemeMode
 import com.loopa.model.ThemePreferences
 import com.loopa.model.UserStats
+import com.loopa.model.WatchProvidersResponse
 import com.loopa.model.WatchStatus
+import com.loopa.network.NetworkModule
+import com.loopa.util.PendingWatchCheckIn
+import com.loopa.util.WatchProviderHelper
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -69,6 +79,12 @@ data class LoopaUiState(
     val isAuthLoading: Boolean = false,
     val authError: String? = null,
     val externalPreviewMedia: MediaItem? = null,
+    val pendingWatchCheckIn: PendingWatchCheckIn? = null,
+    val watchProvidersByMediaId: Map<String, WatchProvidersResponse> = emptyMap(),
+    val watchProvidersLoadingMediaId: String? = null,
+    val watchProvidersFallbackMediaIds: Set<String> = emptySet(),
+    val connectedAccounts: Map<TrackerProvider, ConnectedAccount> = emptyMap(),
+    val syncingTrackerProviders: Set<TrackerProvider> = emptySet(),
 ) {
     val spotlightItem: MediaItem?
         get() = filteredDiscoverCatalog.firstOrNull() ?: catalog.firstOrNull()
@@ -136,6 +152,14 @@ class LoopaViewModel(application: Application) : AndroidViewModel(application) {
 
     private val portabilityCodec: PortabilityCodec = LoopaPortabilityCodecImpl()
     private val themeStore = ThemePreferencesStore(application.applicationContext)
+    private val connectedAccountsStore = ConnectedAccountsStore(application.applicationContext)
+    private val trackerSyncManager = TrackerSyncManager(connectedAccountsStore)
+
+    private val _pendingWatchCheckIn = MutableStateFlow<PendingWatchCheckIn?>(null)
+    private val _watchProvidersByMediaId = MutableStateFlow<Map<String, WatchProvidersResponse>>(emptyMap())
+    private val _watchProvidersLoadingMediaId = MutableStateFlow<String?>(null)
+    private val _watchProvidersFallbackMediaIds = MutableStateFlow<Set<String>>(emptySet())
+    private val _syncingTrackerProviders = MutableStateFlow<Set<TrackerProvider>>(emptySet())
 
     private val _discoverFilter = MutableStateFlow<MediaType?>(null)
     private val _listStatusFilter = MutableStateFlow(WatchStatus.WATCHING)
@@ -247,12 +271,30 @@ class LoopaViewModel(application: Application) : AndroidViewModel(application) {
         CoreDataBundle(catalog, sync, prefs, account, computeUserStats(catalog))
     }
 
+    private val integrationsBundle = combine(
+        _pendingWatchCheckIn,
+        _watchProvidersByMediaId,
+        _watchProvidersLoadingMediaId,
+        _watchProvidersFallbackMediaIds,
+        connectedAccountsStore.accountsFlow,
+    ) { pendingCheckIn, providersMap, loadingId, fallbackIds, accounts ->
+        IntegrationsBundle(pendingCheckIn, providersMap, loadingId, fallbackIds, accounts)
+    }
+
+    private val integrationsStateFlow = combine(
+        integrationsBundle,
+        _syncingTrackerProviders,
+    ) { bundle, syncingSet ->
+        bundle.copy(syncingProviders = syncingSet)
+    }
+
     val uiState: StateFlow<LoopaUiState> = combine(
         coreDataBundle,
         navBundle,
         searchBundle,
         liveSearchBundle,
-    ) { core, nav, search, liveAndRecs ->
+        integrationsStateFlow,
+    ) { core, nav, search, liveAndRecs, integrations ->
         val currentMode = _repositoryMode.value
         val activeAi = if (currentMode == RepositoryMode.PRODUCTION) productionRepo else previewRepo
         LoopaUiState(
@@ -282,6 +324,12 @@ class LoopaViewModel(application: Application) : AndroidViewModel(application) {
             isAuthLoading = core.account.isAuthLoading,
             authError = core.account.authError,
             externalPreviewMedia = core.account.externalPreviewMedia,
+            pendingWatchCheckIn = integrations.pendingCheckIn,
+            watchProvidersByMediaId = integrations.providersMap,
+            watchProvidersLoadingMediaId = integrations.loadingMediaId,
+            watchProvidersFallbackMediaIds = integrations.fallbackMediaIds,
+            connectedAccounts = integrations.connectedAccounts,
+            syncingTrackerProviders = integrations.syncingProviders,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -849,6 +897,154 @@ class LoopaViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { _events.emit(LoopaUiEvent.ShowMessage(message)) }
     }
 
+    // ── Where to Watch & Return-to-Track ──────────────────────────────────────
+
+    fun fetchWatchProviders(media: MediaItem, forceRefresh: Boolean = false) {
+        val mediaId = media.id
+        if (!forceRefresh && _watchProvidersByMediaId.value.containsKey(mediaId)) return
+        if (_watchProvidersLoadingMediaId.value == mediaId) return
+
+        val region = WatchProviderHelper.detectRegion()
+        val tmdbId = WatchProviderHelper.extractTmdbId(media)
+        if (tmdbId == null) {
+            val fallback = WatchProvidersResponse(
+                provider = "fallback",
+                region = region,
+                flatrate = WatchProviderHelper.fallbackSearchProviders(media.title, region),
+            )
+            _watchProvidersByMediaId.value = _watchProvidersByMediaId.value + (mediaId to fallback)
+            _watchProvidersFallbackMediaIds.value = _watchProvidersFallbackMediaIds.value + mediaId
+            return
+        }
+
+        viewModelScope.launch {
+            _watchProvidersLoadingMediaId.value = mediaId
+            val liveResponse = runCatching {
+                NetworkModule.loopaApi.getWatchProviders(
+                    type = media.mediaType.name.lowercase(),
+                    id = tmdbId,
+                    region = region,
+                    title = media.title,
+                )
+            }.getOrNull()
+
+            if (liveResponse != null && liveResponse.hasAnyProvider) {
+                _watchProvidersByMediaId.value = _watchProvidersByMediaId.value + (mediaId to liveResponse)
+                _watchProvidersFallbackMediaIds.value = _watchProvidersFallbackMediaIds.value - mediaId
+            } else {
+                val fallback = WatchProvidersResponse(
+                    provider = "fallback",
+                    region = liveResponse?.region ?: region,
+                    link = liveResponse?.link,
+                    flatrate = WatchProviderHelper.fallbackSearchProviders(media.title, region),
+                )
+                _watchProvidersByMediaId.value = _watchProvidersByMediaId.value + (mediaId to fallback)
+                _watchProvidersFallbackMediaIds.value = _watchProvidersFallbackMediaIds.value + mediaId
+            }
+            if (_watchProvidersLoadingMediaId.value == mediaId) {
+                _watchProvidersLoadingMediaId.value = null
+            }
+        }
+    }
+
+    fun recordPendingWatchCheckIn(checkIn: PendingWatchCheckIn) {
+        _pendingWatchCheckIn.value = checkIn
+    }
+
+    fun clearPendingWatchCheckIn() {
+        _pendingWatchCheckIn.value = null
+    }
+
+    fun confirmPendingWatchCheckIn(movieMessage: String, episodeMessage: String) {
+        val checkIn = _pendingWatchCheckIn.value ?: return
+        _pendingWatchCheckIn.value = null
+        viewModelScope.launch {
+            val inCatalog = catalogGateway().getById(checkIn.mediaId) != null
+            if (!inCatalog) {
+                val external = uiState.value.findMediaById(checkIn.mediaId)
+                if (external != null) {
+                    syncRepo().addExternalMediaToLibrary(
+                        external,
+                        if (checkIn.mediaType == MediaType.MOVIE) WatchStatus.COMPLETED else WatchStatus.WATCHING,
+                        null,
+                    )
+                }
+            }
+            if (checkIn.mediaType == MediaType.MOVIE || checkIn.seasonNumber == null || checkIn.episodeNumber == null) {
+                syncRepo().updateWatchStatus(checkIn.mediaId, WatchStatus.COMPLETED)
+                _events.emit(LoopaUiEvent.ShowMessage(movieMessage))
+            } else {
+                val targetItem = catalogGateway().getById(checkIn.mediaId)
+                val targetEp = targetItem?.seasons
+                    ?.firstOrNull { it.seasonNumber == checkIn.seasonNumber }
+                    ?.episodes
+                    ?.firstOrNull { it.episodeNumber == checkIn.episodeNumber }
+                if (targetEp != null && !targetEp.watched) {
+                    syncRepo().toggleEpisodeWatched(checkIn.mediaId, checkIn.seasonNumber, checkIn.episodeNumber)
+                } else if (targetEp == null) {
+                    syncRepo().incrementEpisode(checkIn.mediaId)
+                }
+                _events.emit(LoopaUiEvent.ShowMessage(episodeMessage))
+            }
+        }
+    }
+
+    // ── Connected Trackers & Media Server Webhooks ────────────────────────────
+
+    fun prepareTrackerOAuthUrl(provider: TrackerProvider, clientId: String): String? =
+        trackerSyncManager.prepareOAuthUrl(provider, clientId.trim())
+
+    fun connectTrackerWithToken(
+        provider: TrackerProvider,
+        token: String,
+        accountId: String? = null,
+        username: String? = null,
+        clientId: String? = null,
+    ) {
+        val result = trackerSyncManager.connectWithPersonalToken(
+            provider = provider,
+            token = token.trim(),
+            accountId = accountId?.trim()?.takeIf { it.isNotEmpty() },
+            username = username?.trim()?.takeIf { it.isNotEmpty() },
+            clientId = clientId?.trim()?.takeIf { it.isNotEmpty() },
+        )
+        emitMessage(result.message)
+    }
+
+    fun handleOAuthCallback(uri: Uri) {
+        viewModelScope.launch {
+            val result = trackerSyncManager.handleCallback(uri.toString())
+            if (result.pulledItems.isNotEmpty()) {
+                syncRepo().mergeImportedItems(result.pulledItems)
+            }
+            _events.emit(LoopaUiEvent.ShowMessage(result.message))
+        }
+    }
+
+    fun syncTrackerProvider(provider: TrackerProvider) {
+        if (provider in _syncingTrackerProviders.value) return
+        viewModelScope.launch {
+            _syncingTrackerProviders.value = _syncingTrackerProviders.value + provider
+            try {
+                val result = trackerSyncManager.syncProvider(provider, uiState.value.catalog)
+                if (result.pulledItems.isNotEmpty()) {
+                    syncRepo().mergeImportedItems(result.pulledItems)
+                }
+                _events.emit(LoopaUiEvent.ShowMessage(result.message))
+            } finally {
+                _syncingTrackerProviders.value = _syncingTrackerProviders.value - provider
+            }
+        }
+    }
+
+    fun disconnectTrackerProvider(provider: TrackerProvider, feedbackMessage: String) {
+        connectedAccountsStore.disconnect(provider)
+        emitMessage(feedbackMessage)
+    }
+
+    fun buildWebhookEndpoints(): WebhookEndpoints =
+        trackerSyncManager.buildWebhookEndpoints()
+
     private fun computeUserStats(catalog: List<MediaItem>): UserStats {
         val tracked = catalog.filter { it.watchStatus != WatchStatus.NONE || it.watchedEpisodes > 0 }
         val active = tracked.count { it.watchStatus == WatchStatus.WATCHING }
@@ -929,6 +1125,15 @@ class LoopaViewModel(application: Application) : AndroidViewModel(application) {
         val prefs: ThemePreferences,
         val account: AccountBundle,
         val stats: UserStats,
+    )
+
+    private data class IntegrationsBundle(
+        val pendingCheckIn: PendingWatchCheckIn? = null,
+        val providersMap: Map<String, WatchProvidersResponse> = emptyMap(),
+        val loadingMediaId: String? = null,
+        val fallbackMediaIds: Set<String> = emptySet(),
+        val connectedAccounts: Map<TrackerProvider, ConnectedAccount> = emptyMap(),
+        val syncingProviders: Set<TrackerProvider> = emptySet(),
     )
 
     companion object {
